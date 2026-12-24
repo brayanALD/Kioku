@@ -25,6 +25,8 @@ pub enum ComicError {
     FileTooLarge,
     #[error("La página supera el tamaño máximo permitido.")]
     PageTooLarge,
+    #[error("Este contenido necesita demasiada memoria o demasiado tiempo.")]
+    TooDemanding,
     #[error("La página solicitada no existe.")]
     PageOutOfRange,
     #[error("La página no es una imagen válida.")]

@@ -1,4 +1,4 @@
-use std::{fs::File, io::Read};
+use std::{fs::File, io::Read, path::Path};
 
 use hayro::{
     PixmapSettings, RenderCache, RenderSettings,
@@ -38,7 +38,8 @@ pub(crate) struct PdfSource {
 }
 
 impl PdfSource {
-    pub(crate) fn open(mut file: File) -> Result<Self, ComicError> {
+    pub(crate) fn open(path: &Path) -> Result<Self, ComicError> {
+        let mut file = File::open(path)?;
         if file.metadata()?.len() > MAX_FILE_BYTES {
             return Err(ComicError::FileTooLarge);
         }

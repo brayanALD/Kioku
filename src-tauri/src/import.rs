@@ -1,12 +1,23 @@
 //! Importación de cómics a la biblioteca. Nunca copia ni modifica los archivos.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+        mpsc::sync_channel,
+    },
+    thread,
+};
 
 use comic_formats::ComicError;
 use comic_library::{AddOutcome, ScanResult, scan_folder};
 use serde::Serialize;
 
-use crate::state::{AppState, ImportPermit, absolute};
+use crate::state::{AppState, ImportPermit, NewComic, absolute, lock, open_source};
+
+const MAX_READERS: usize = 4;
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct ImportProgress {
@@ -75,16 +86,13 @@ fn import(
 
     let mut summary = ImportSummary::default();
     let total = files.len();
-    for (done, path) in files.iter().enumerate() {
-        if permit.is_cancelled() {
-            break;
-        }
+    let mut done = 0;
+    read_in_parallel(permit, files, |path, comic| {
         progress(ImportProgress { done, total });
-
-        let result = match comic_formats::open(path) {
-            Ok(mut comic) => absolute(path)
-                .and_then(|path| state.register(&path, comic.page_count(), comic.info())),
-            Err(ComicError::NoPages) if from_scan => continue,
+        done += 1;
+        let result = match comic {
+            Ok(comic) => state.register(&comic),
+            Err(Unreadable::NoPages) if from_scan => return,
             Err(error) => Err(error.to_string()),
         };
         match result {
@@ -96,9 +104,80 @@ fn import(
                 reason,
             }),
         }
-    }
+    });
     summary.cancelled = permit.is_cancelled();
     Ok(summary)
+}
+
+#[derive(Debug, thiserror::Error)]
+enum Unreadable {
+    #[error("{}", ComicError::NoPages)]
+    NoPages,
+    #[error("{0}")]
+    Other(String),
+}
+
+/// Lee varios cómics a la vez y los entrega en el orden de `files`.
+///
+/// Casi todo el tiempo se va en esperar al disco y al antivirus, así que leer
+/// varios a la vez acorta mucho la espera.
+fn read_in_parallel(
+    permit: &ImportPermit,
+    files: &[PathBuf],
+    mut deliver: impl FnMut(&Path, Result<NewComic, Unreadable>),
+) {
+    let threads = thread::available_parallelism().map_or(1, |count| count.get().min(MAX_READERS));
+    let next = AtomicUsize::new(0);
+    // Un PDF abierto está entero en memoria: de uno en uno.
+    let pdf_turn = Mutex::new(());
+    let (sender, receiver) = sync_channel(threads);
+
+    thread::scope(|scope| {
+        for _ in 0..threads {
+            let sender = sender.clone();
+            scope.spawn(|| {
+                let sender = sender;
+                while !permit.is_cancelled() {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(path) = files.get(index) else { break };
+                    if sender.send((index, read_comic(path, &pdf_turn))).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        // Solo quedan los envíos de los hilos: al acabar ellos, acaba el bucle.
+        drop(sender);
+
+        let mut early = BTreeMap::new();
+        let mut expected = 0;
+        for (index, comic) in receiver {
+            early.insert(index, comic);
+            while let Some(comic) = early.remove(&expected) {
+                if permit.is_cancelled() {
+                    break;
+                }
+                if let Some(path) = files.get(expected) {
+                    deliver(path, comic);
+                }
+                expected += 1;
+            }
+        }
+    });
+}
+
+fn read_comic(path: &Path, pdf_turn: &Mutex<()>) -> Result<NewComic, Unreadable> {
+    let is_pdf = path
+        .extension()
+        .is_some_and(|name| name.eq_ignore_ascii_case("pdf"));
+    let _turn = is_pdf.then(|| lock(pdf_turn));
+    let mut source = open_source(path).map_err(|error| match error {
+        ComicError::NoPages => Unreadable::NoPages,
+        error => Unreadable::Other(error.to_string()),
+    })?;
+    absolute(path)
+        .and_then(|path| NewComic::read(&path, &mut *source))
+        .map_err(Unreadable::Other)
 }
 
 fn display_name(path: &Path) -> String {

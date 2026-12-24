@@ -5,7 +5,7 @@ use std::{fs, io, path::Path};
 use comic_formats::PageImage;
 use comic_imaging::COVER;
 
-use crate::state::{AppState, lock};
+use crate::state::{AppState, NewComic, new_id, open_source};
 
 /// Páginas que se prueban si las primeras están dañadas.
 const ATTEMPTS: usize = 3;
@@ -16,7 +16,8 @@ pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
         Some(fingerprint) => state.covers_dir.join(format!("{fingerprint}.jpg")),
         // Lectura guardada por una versión anterior: ahora se completa su ficha.
         None => {
-            let (comic, _) = state.register(&comic.path, comic.page_count, None)?;
+            let mut source = open_source(&comic.path).map_err(|error| error.to_string())?;
+            let (comic, _) = state.register(&NewComic::read(&comic.path, &mut *source)?)?;
             let fingerprint = comic.fingerprint.unwrap_or_default();
             state.covers_dir.join(format!("{fingerprint}.jpg"))
         }
@@ -25,12 +26,12 @@ pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
         return Ok(cover);
     }
 
-    let _turn = lock(&state.cover_turn);
+    let _turn = state.cover_turns.take();
     // Otra petición pudo crearla mientras se esperaba el turno.
     if let Some(cover) = read_cached(&cached) {
         return Ok(cover);
     }
-    let mut source = comic_formats::open(&comic.path).map_err(|error| error.to_string())?;
+    let mut source = open_source(&comic.path).map_err(|error| error.to_string())?;
     let page = (0..source.page_count().min(ATTEMPTS))
         .find_map(|index| source.read_page(index).ok())
         .ok_or("Ninguna de las primeras páginas se puede leer.")?;
@@ -61,7 +62,8 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let partial = path.with_extension("part");
+    // Nombre único: la misma portada podría estar creándose dos veces.
+    let partial = path.with_extension(format!("{}.part", new_id()));
     fs::write(&partial, bytes)?;
     fs::rename(partial, path)
 }
@@ -78,7 +80,9 @@ mod tests {
         let path = dir.path().join("a.cbz");
         fs::write(&path, cbz(&["1.png"])).unwrap();
         let state = state(&dir);
-        let (comic, _) = state.register(&path, 1, None).unwrap();
+        let mut source = open_source(&path).unwrap();
+        let comic = NewComic::read(&path, &mut *source).unwrap();
+        let (comic, _) = state.register(&comic).unwrap();
 
         let first = cover(&state, comic.id).unwrap();
         assert_eq!(first.mime, "image/jpeg");

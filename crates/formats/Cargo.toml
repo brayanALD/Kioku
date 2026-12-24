@@ -23,6 +23,10 @@ tar = { version = "0.4.46", default-features = false }
 # Para ComicInfo.xml. No admite DTD, así evita los ataques habituales con XML.
 roxmltree = "0.21.2"
 
+[[test]]
+name = "pdf_worker"
+harness = false
+
 [dev-dependencies]
 # Para crear los RAR de las pruebas.
 rars = { version = "=0.13.4", default-features = false, features = ["write"] }

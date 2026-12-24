@@ -16,6 +16,16 @@ comic-library.workspace = true
 serde = { version = "1.0.228", features = ["derive"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
+thiserror.workspace = true
+
+# Para limitar la memoria del proceso que lee los PDF. Es la misma que usa Tauri.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 tempfile.workspace = true

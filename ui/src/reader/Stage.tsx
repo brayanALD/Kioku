@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { pageUrl, type PageSize } from "../engine";
 import type { Fit } from "../preferences";
+import { PageCanvas, type Box } from "./PageCanvas";
 import { ZOOM_STEP, type Point } from "./zoom";
 
 const WHEEL_PAUSE_MS = 250;
@@ -13,8 +14,8 @@ interface Props {
   openedId: number;
   /** Páginas visibles, en orden de lectura. */
   spread: number[];
-  /** Páginas cercanas que conviene tener listas. */
-  preload: number[];
+  /** Vistas vecinas, que conviene tener listas. */
+  neighbors: number[][];
   rightToLeft: boolean;
   fit: Fit;
   zoom: number;
@@ -27,15 +28,33 @@ interface Props {
 
 /** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
 export function Stage(props: Props) {
-  const { ref, openedId, spread, preload, rightToLeft, fit, zoom, enterAtEnd, onTurn, onZoom } = props;
+  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, enterAtEnd, onTurn, onZoom } = props;
   const view = useSize(ref);
-  // Tamaño real de cada página ya cargada, o "error" si no se pudo mostrar.
+  // Tamaño original de cada página ya cargada, o "error" si no se pudo mostrar.
   const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
   const mark = (page: number, result: PageSize | "error") =>
     setLoaded((current) => ({ ...current, [page]: result }));
 
-  const ready = view !== null && spread.every((page) => loaded[page]);
-  const boxes = view && layout(spread.map((page) => sizeOf(loaded[page])), view, fit, zoom);
+  const [painted, setPainted] = useState<ReadonlySet<number>>(new Set());
+  const markPainted = (page: number, isPainted: boolean) =>
+    setPainted((current) => {
+      const next = new Set(current);
+      if (isPainted) next.add(page);
+      else next.delete(page);
+      return next;
+    });
+
+  const ready = spread.every((page) => loaded[page] === "error" || painted.has(page));
+  const boxes = new Map<number, Box>();
+  for (const pages of [...neighbors, spread]) {
+    if (!view || !pages.every((page) => loaded[page])) continue;
+    // Las vecinas se preparan sin ampliar: así ocupan poco.
+    const boxZoom = pages === spread ? zoom : Math.min(zoom, 1);
+    layout(pages.map((page) => sizeOf(loaded[page])), view, fit, boxZoom).forEach((box, index) => {
+      const page = pages[index];
+      if (page !== undefined) boxes.set(page, box);
+    });
+  }
 
   const spreadKey = spread.join();
   useLayoutEffect(() => {
@@ -112,7 +131,7 @@ export function Stage(props: Props) {
     onTurn(onRight === rightToLeft ? -1 : 1);
   }
 
-  const mounted = [...new Set([...spread, ...preload])].sort((a, b) => a - b);
+  const mounted = [...new Set([...spread, ...neighbors.flat()])].sort((a, b) => a - b);
   return (
     <div
       ref={ref}
@@ -125,21 +144,27 @@ export function Stage(props: Props) {
     >
       <div className={rightToLeft ? "spread right-to-left" : "spread"}>
         {mounted.map((page) => {
-          const box = ready ? boxes?.[spread.indexOf(page)] : undefined;
-          const className = box ? "page" : "page waiting";
+          const visible = ready && spread.includes(page);
+          const box = boxes.get(page);
           return loaded[page] === "error" ? (
-            <p key={page} className={`${className} page-error`} style={box} role={box && "alert"}>
+            <p
+              key={page}
+              className={visible ? "page page-error" : "page waiting"}
+              style={visible ? box : undefined}
+              role={visible ? "alert" : undefined}
+            >
               No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
             </p>
           ) : (
-            <img
+            <PageCanvas
               key={page}
-              className={className}
-              style={box}
               src={pageUrl(openedId, page)}
-              alt={`Página ${page + 1}`}
-              draggable={false}
-              onLoad={({ currentTarget: image }) => mark(page, [image.naturalWidth, image.naturalHeight])}
+              label={`Página ${page + 1}`}
+              box={box}
+              visible={visible}
+              onSize={(size) => mark(page, size)}
+              onPainted={() => markPainted(page, true)}
+              onUnmount={() => markPainted(page, false)}
               onError={() => mark(page, "error")}
             />
           );

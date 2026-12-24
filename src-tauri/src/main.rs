@@ -4,18 +4,43 @@
 mod commands;
 mod covers;
 mod import;
+mod memory;
 mod page_protocol;
 mod state;
 #[cfg(test)]
 mod test_support;
+mod turns;
 
-use std::path::PathBuf;
+use std::{env, path::PathBuf, process::ExitCode};
 
+use comic_formats::{PDF_WORKER_ARGUMENT, serve_pdf};
 use tauri::Manager;
 
 use state::AppState;
 
-fn main() {
+fn main() -> ExitCode {
+    let mut arguments = env::args_os().skip(1);
+    let first = arguments.next();
+    if first.as_deref() == Some(PDF_WORKER_ARGUMENT.as_ref()) {
+        return read_pdf(arguments.next().map(PathBuf::from));
+    }
+    run_application(first.map(PathBuf::from));
+    ExitCode::SUCCESS
+}
+
+/// Este mismo programa, sin ventana y con la memoria limitada, lee los PDF.
+fn read_pdf(path: Option<PathBuf>) -> ExitCode {
+    let Some(path) = path else {
+        return ExitCode::FAILURE;
+    };
+    // Sin límite, un PDF malicioso podría dejar el equipo sin memoria.
+    match memory::limit_this_process().and_then(|()| serve_pdf(&path)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::FAILURE,
+    }
+}
+
+fn run_application(startup_file: Option<PathBuf>) {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(
@@ -29,11 +54,10 @@ fn main() {
                 });
             },
         )
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app.path().app_data_dir()?;
             let cache_dir = app.path().app_cache_dir()?;
-            let startup_file = std::env::args_os().nth(1).map(PathBuf::from);
-            app.manage(AppState::new(&data_dir, &cache_dir, startup_file));
+            app.manage(AppState::new(&data_dir, &cache_dir, startup_file.clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -10,12 +10,16 @@ use std::{
 };
 
 use comic_core::Details;
-use comic_formats::{ComicError, ComicInfo, ComicSource, PageImage};
+use comic_formats::{ComicError, ComicSource, PageImage};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
     AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint, folder_fingerprint,
 };
 use serde::Serialize;
+
+use crate::turns::Turns;
+
+const COVERS_AT_ONCE: usize = 3;
 
 /// Cómic abierto. El `id` cambia en cada apertura para no mezclar páginas.
 pub struct OpenBook {
@@ -63,8 +67,8 @@ impl OpenBook {
         comic_imaging::dimensions(&start).map(|(width, height)| PageSize(width, height))
     }
 
-    /// Miniatura de una página. `turn` evita reducir varias imágenes a la vez.
-    fn thumbnail(&self, index: usize, turn: &Mutex<()>) -> Result<PageImage, ComicError> {
+    /// Miniatura de una página. `turns` limita cuántas se reducen a la vez.
+    fn thumbnail(&self, index: usize, turns: &Turns) -> Result<PageImage, ComicError> {
         let cached = || lock(&self.thumbnails).get(&index).cloned();
         let jpeg = |bytes| PageImage {
             mime: "image/jpeg",
@@ -73,7 +77,7 @@ impl OpenBook {
         if let Some(bytes) = cached() {
             return Ok(jpeg(bytes));
         }
-        let _turn = lock(turn);
+        let _turn = turns.take();
         if let Some(bytes) = cached() {
             return Ok(jpeg(bytes));
         }
@@ -95,8 +99,8 @@ pub struct AppState {
     /// Archivo recibido al arrancar, por ejemplo con "Abrir con…".
     startup_file: Mutex<Option<PathBuf>>,
     pub covers_dir: PathBuf,
-    /// Permite crear una sola portada a la vez, para limitar la memoria.
-    pub cover_turn: Mutex<()>,
+    /// Limita cuántas imágenes se reducen a la vez, y con ello la memoria.
+    pub cover_turns: Turns,
     pub import: ImportControl,
 }
 
@@ -149,7 +153,7 @@ impl AppState {
             library,
             startup_file: Mutex::new(startup_file),
             covers_dir: cache_dir.join("covers"),
-            cover_turn: Mutex::new(()),
+            cover_turns: Turns::new(COVERS_AT_ONCE),
             import: ImportControl::default(),
         }
     }
@@ -170,37 +174,20 @@ impl AppState {
     }
 
     /// Guarda el cómic en la biblioteca, o actualiza su ficha si ya estaba.
-    ///
-    /// `info` son los datos que trae el propio cómic. Tienen preferencia sobre los
-    /// que se deducen del nombre, pero no sobre los corregidos a mano.
-    pub fn register(
-        &self,
-        path: &Path,
-        page_count: usize,
-        info: Option<ComicInfo>,
-    ) -> Result<(Comic, AddOutcome), String> {
-        let fingerprint = if path.is_dir() {
-            let pages = comic_formats::folder_pages(path).map_err(|error| error.to_string())?;
-            folder_fingerprint(&pages)
-        } else {
-            fingerprint(path)
-        }
-        .map_err(|error| format!("No se pudo leer el cómic: {error}"))?;
-        let info = info.unwrap_or_default();
-        let details = info.details.or(Details::from_path(path));
-
+    pub fn register(&self, comic: &NewComic) -> Result<(Comic, AddOutcome), String> {
         let library = self.library()?;
         let save = || -> Result<_, LibraryError> {
-            let (comic, outcome) = library.add(path, &fingerprint, page_count)?;
-            library.set_detected_details(comic.id, &details)?;
-            if outcome == AddOutcome::Added && info.right_to_left {
+            let (saved, outcome) =
+                library.add(&comic.path, &comic.fingerprint, comic.page_count)?;
+            library.set_detected_details(saved.id, &comic.details)?;
+            if outcome == AddOutcome::Added && comic.right_to_left {
                 let manga = ReadingMode {
                     right_to_left: true,
-                    ..library.reading_mode(comic.id)?
+                    ..library.reading_mode(saved.id)?
                 };
-                library.set_reading_mode(comic.id, manga)?;
+                library.set_reading_mode(saved.id, manga)?;
             }
-            Ok((library.comic(comic.id)?.unwrap_or(comic), outcome))
+            Ok((library.comic(saved.id)?.unwrap_or(saved), outcome))
         };
         save().map_err(|error| error.to_string())
     }
@@ -209,7 +196,7 @@ impl AppState {
     pub fn detect_details(&self, id: i64) -> Result<(), String> {
         let path = self.comic(id)?.path;
         // Si el archivo no está disponible, queda al menos lo que dice su nombre.
-        let info = comic_formats::open(&path)
+        let info = open_source(&path)
             .ok()
             .and_then(|mut source| source.info())
             .unwrap_or_default();
@@ -221,12 +208,13 @@ impl AppState {
     /// Abre un cómic y sustituye al anterior. Si falla, el anterior sigue abierto.
     pub fn open_book(&self, path: &Path) -> Result<Arc<OpenBook>, String> {
         let path = absolute(path)?;
-        let mut source = comic_formats::open(&path).map_err(|error| error.to_string())?;
+        let mut source = open_source(&path).map_err(|error| error.to_string())?;
         let page_count = source.page_count();
-        let (comic_id, start_page, title) = match self.register(&path, page_count, source.info()) {
-            Ok((comic, _)) => (Ok(comic.id), comic.page, comic.details.label(&path)),
-            Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
-        };
+        let (comic_id, start_page, title) =
+            match NewComic::read(&path, &mut *source).and_then(|comic| self.register(&comic)) {
+                Ok((comic, _)) => (Ok(comic.id), comic.page, comic.details.label(&path)),
+                Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
+            };
         let book = Arc::new(OpenBook {
             id: new_id(),
             title,
@@ -257,7 +245,7 @@ impl AppState {
     }
 
     pub fn thumbnail(&self, book: &OpenBook, index: usize) -> Result<PageImage, ComicError> {
-        book.thumbnail(index, &self.cover_turn)
+        book.thumbnail(index, &self.cover_turns)
     }
 
     pub fn save_progress(&self, id: u64, page: usize) -> Result<(), String> {
@@ -300,13 +288,53 @@ impl AppState {
     }
 }
 
+/// Lo que se guarda de un cómic al añadirlo a la biblioteca.
+pub struct NewComic {
+    path: PathBuf,
+    page_count: usize,
+    fingerprint: String,
+    details: Details,
+    right_to_left: bool,
+}
+
+impl NewComic {
+    /// Reúne los datos de un cómic ya abierto. Es la parte lenta: lee del disco.
+    ///
+    /// Los datos que trae el propio cómic tienen preferencia sobre los que se
+    /// deducen de su nombre.
+    pub fn read(path: &Path, source: &mut dyn ComicSource) -> Result<Self, String> {
+        let info = source.info().unwrap_or_default();
+        let fingerprint = if path.is_dir() {
+            let pages = comic_formats::folder_pages(path).map_err(|error| error.to_string())?;
+            folder_fingerprint(&pages)
+        } else {
+            fingerprint(path)
+        }
+        .map_err(|error| format!("No se pudo leer el cómic: {error}"))?;
+        Ok(Self {
+            page_count: source.page_count(),
+            fingerprint,
+            details: info.details.or(Details::from_path(path)),
+            right_to_left: info.right_to_left,
+            path: path.to_path_buf(),
+        })
+    }
+}
+
+/// Abre un cómic. Los PDF se leen en otro proceso, que es este mismo programa.
+pub fn open_source(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
+    // En las pruebas, el programa en marcha no es Kioku y no sabría leerlos.
+    let program = std::env::current_exe().ok().filter(|_| !cfg!(test));
+    comic_formats::open_isolating_pdf(path, program.as_deref())
+}
+
 pub fn absolute(path: &Path) -> Result<PathBuf, String> {
     std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))
 }
 
 /// Identificador distinto en cada apertura, también entre sesiones.
 /// En milisegundos cabe sin pérdida en un número de JavaScript.
-fn new_id() -> u64 {
+pub fn new_id() -> u64 {
     static LAST: Mutex<u64> = Mutex::new(0);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -71,6 +71,12 @@ fn build(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),
     );
+    // La interfaz tiene otro origen y necesita leer las páginas para reducirlas.
+    // Solo ella puede usar este protocolo: no existe fuera de la aplicación.
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        header::HeaderValue::from_static("*"),
+    );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         header::HeaderValue::from_static("nosniff"),

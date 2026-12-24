@@ -19,7 +19,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' comic: http://comic.localhost; style-src 'self' 'unsafe-inline'"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost comic: http://comic.localhost; img-src 'self' comic: http://comic.localhost; style-src 'self' 'unsafe-inline'"
     }
   },
   "bundle": {

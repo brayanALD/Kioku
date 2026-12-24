@@ -23,13 +23,16 @@ de forma sencilla y en español.
 - Cada formato implementa un trait común; añadir uno no debe cambiar los demás.
 - En PDF, una página que solo es un JPEG se entrega tal cual; las demás se dibujan con
   `hayro` (versión fija) y viajan en BMP, porque comprimirlas tarda más que dibujarlas.
+- Los PDF se leen en otro proceso (`pdf_worker.rs`), que es el mismo ejecutable con la
+  memoria limitada: uno malicioso solo se lleva por delante ese proceso.
 - Un PDF abierto está entero en memoria. No lo proyectes con `mmap`: al desconectar
   una memoria USB, Windows cerraría la aplicación.
 - En un RAR o 7Z sólido cada página depende de las anteriores: `solid.rs` continúa la
   lectura en marcha y guarda las últimas. Evita recorridos que salten hacia atrás.
 - No uses código de UnRAR: su licencia no es libre y ha tenido fallos de seguridad.
 - Nunca cargues todas las páginas en memoria. Las cachés tienen un límite.
-- El trabajo pesado no se ejecuta en el hilo de la ventana.
+- El trabajo pesado no se ejecuta en el hilo de la ventana, y `Turns` limita cuánto hay a
+  la vez.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
   lo recibido al arrancar o lo ya guardado.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
@@ -39,6 +42,8 @@ de forma sencilla y en español.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
   el nombre (`crates/core/src/naming.rs`). Importar nunca pisa una corrección.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
+- Las páginas se dibujan con `PageCanvas` al tamaño visible. Con `<img>`, el navegador
+  guardaría cada una a tamaño original (hasta 50 MB).
 - Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
@@ -50,6 +55,7 @@ de forma sencilla y en español.
 
 - Los cómics originales se abren en solo lectura. Nunca se modifican.
 - Un archivo dañado produce un error claro, no un cierre: sin `unwrap()` sobre datos externos.
+- El único código `unsafe` está en `src-tauri/src/memory.rs`. No añadas más sin justificarlo.
 - Valida las rutas internas y limita tamaño y número de entradas al descomprimir.
 - La lectura es local. No envíes archivos ni metadatos a Internet.
 - Concede a la ventana solo los permisos de Tauri que necesite.

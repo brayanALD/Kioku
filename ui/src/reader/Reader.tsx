@@ -36,7 +36,7 @@ export function Reader({ comic, onClose }: Props) {
   const position = spreads.findIndex((pages) => pages.includes(page));
   const spread = spreads[position] ?? [page];
   // Solo existen la vista actual y sus vecinas; el resto no ocupa memoria.
-  const preload = [...(spreads[position + 1] ?? []), ...(spreads[position - 1] ?? [])];
+  const neighbors = [1, 2, -1].map((step) => spreads[position + step] ?? []);
 
   const saver = useMemo(
     () =>
@@ -183,7 +183,7 @@ export function Reader({ comic, onClose }: Props) {
         ref={stage}
         openedId={comic.id}
         spread={spread}
-        preload={preload}
+        neighbors={neighbors}
         rightToLeft={mode.rightToLeft}
         fit={fit}
         zoom={zoom}

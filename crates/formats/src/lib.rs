@@ -9,6 +9,7 @@ mod error;
 mod folder_source;
 mod image;
 mod pdf_source;
+mod pdf_worker;
 mod rar_source;
 mod read;
 mod seven_zip_source;
@@ -29,6 +30,7 @@ pub use comic_info::ComicInfo;
 pub use error::ComicError;
 pub use folder_source::{folder_pages, is_comic_folder};
 pub use image::PageImage;
+pub use pdf_worker::{PDF_WORKER_ARGUMENT, serve_pdf};
 
 /// Contrato que cumple cualquier formato: contar páginas y leer una concreta.
 pub trait ComicSource: Send {
@@ -60,6 +62,17 @@ pub fn is_supported(path: &Path) -> bool {
 /// Abre un archivo o una carpeta de imágenes, eligiendo el lector por su
 /// contenido y no por su extensión.
 pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
+    open_isolating_pdf(path, None)
+}
+
+/// Como [`open`], pero lee los PDF en otro proceso, para que uno malicioso no pueda
+/// cerrar la aplicación.
+///
+/// `program` debe llamar a [`serve_pdf`] al recibir [`PDF_WORKER_ARGUMENT`].
+pub fn open_isolating_pdf(
+    path: &Path,
+    program: Option<&Path>,
+) -> Result<Box<dyn ComicSource>, ComicError> {
     if fs::metadata(path)?.is_dir() {
         return Ok(Box::new(folder_source::FolderSource::open(path)?));
     }
@@ -75,7 +88,10 @@ pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
         Some(ComicFormat::Zip) => Ok(Box::new(zip_source::ZipSource::open(File::open(path)?)?)),
         Some(ComicFormat::Rar) => Ok(Box::new(rar_source::RarSource::open(File::open(path)?)?)),
         Some(ComicFormat::Tar) => Ok(Box::new(tar_source::TarSource::open(File::open(path)?)?)),
-        Some(ComicFormat::Pdf) => Ok(Box::new(pdf_source::PdfSource::open(File::open(path)?)?)),
+        Some(ComicFormat::Pdf) => Ok(match program {
+            Some(program) => Box::new(pdf_worker::IsolatedPdf::open(program, path)?),
+            None => Box::new(pdf_source::PdfSource::open(path)?),
+        }),
         Some(ComicFormat::SevenZip) => Ok(Box::new(seven_zip_source::SevenZipSource::open(path)?)),
         None => Err(ComicError::Unrecognized),
     }
