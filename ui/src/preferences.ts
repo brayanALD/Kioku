@@ -26,3 +26,8 @@ export function useTheme() {
 export const FITS = ["screen", "width", "height", "original"] as const;
 export type Fit = (typeof FITS)[number];
 export const useFit = () => usePreference<Fit>("fit", FITS);
+
+/** Movimiento breve al pasar página. "system" sigue la preferencia de animaciones del equipo. */
+const PAGE_TRANSITIONS = ["system", "on", "off"] as const;
+export type PageTransition = (typeof PAGE_TRANSITIONS)[number];
+export const usePageTransition = () => usePreference<PageTransition>("pageTransition", PAGE_TRANSITIONS);

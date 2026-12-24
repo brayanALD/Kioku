@@ -1,6 +1,7 @@
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReadingMode } from "../engine";
-import { FITS, type Fit } from "../preferences";
+import { FITS, type Fit, type PageTransition } from "../preferences";
 import { Choice } from "./Choice";
 import { PageIndex } from "./PageIndex";
 import { ShortcutList } from "./ShortcutList";
@@ -28,6 +29,8 @@ interface Props {
   onMode: (mode: ReadingMode) => void;
   fit: Fit;
   onFit: (fit: Fit) => void;
+  transition: PageTransition;
+  onTransition: (transition: PageTransition) => void;
   shortcuts: Shortcuts;
   onAssign: (action: Action, key: string) => void;
   onRestore: () => void;
@@ -49,6 +52,7 @@ export function Panel(props: Props) {
           onChange={onTab}
         />
         <button className="button" onClick={onClose}>
+          <X />
           Cerrar
         </button>
       </div>
@@ -59,7 +63,7 @@ export function Panel(props: Props) {
   );
 }
 
-function Settings({ mode, onMode, fit, onFit }: Props) {
+function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props) {
   return (
     <div className="panel-body settings">
       <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
@@ -100,6 +104,18 @@ function Settings({ mode, onMode, fit, onFit }: Props) {
           value={fit}
           options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
           onChange={onFit}
+        />
+      </Field>
+      <Field title="Transición al pasar página">
+        <Choice
+          label="Transición al pasar página"
+          value={transition}
+          options={[
+            ["system", "Como el sistema"],
+            ["on", "Suave"],
+            ["off", "Ninguna"],
+          ]}
+          onChange={onTransition}
         />
       </Field>
     </div>

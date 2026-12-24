@@ -1,3 +1,15 @@
+import {
+  Building2,
+  Clock,
+  Folder,
+  Layers,
+  LibraryBig,
+  PenTool,
+  Plus,
+  Star,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
 import type { Collection, Comic } from "../engine";
 import { Logo } from "../Logo";
 import { THEMES, type Theme } from "../preferences";
@@ -10,6 +22,12 @@ export const FIELD_NAMES: Record<Field, string> = {
   author: "Autores",
   publisher: "Editoriales",
   genre: "Géneros",
+};
+const FIELD_ICONS: Record<Field, LucideIcon> = {
+  series: Layers,
+  author: PenTool,
+  publisher: Building2,
+  genre: Tag,
 };
 const THEME_NAMES: Record<Theme, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 
@@ -32,12 +50,18 @@ interface Props {
   onTheme: (theme: Theme) => void;
 }
 
+function iconOf(place: Place): LucideIcon {
+  if (place.kind === "groups" || place.kind === "group") return FIELD_ICONS[place.field];
+  return { all: LibraryBig, favorites: Star, recent: Clock, collection: Folder }[place.kind];
+}
+
 export function Sidebar(props: Props) {
   const { place, entries, collections, onPlace, onNewCollection, current, onOpen, theme, onTheme } = props;
 
   function item({ place: target, name, count }: NavEntry) {
     const inside =
       place?.kind === "group" && target.kind === "groups" && place.field === target.field;
+    const Icon = iconOf(target);
     const active = place !== null && (inside || placeKey(target) === placeKey(place));
     return (
       <button
@@ -46,6 +70,7 @@ export function Sidebar(props: Props) {
         aria-current={active ? "page" : undefined}
         onClick={() => onPlace(target)}
       >
+        <Icon />
         <strong>{name}</strong>
         <span>{count}</span>
       </button>
@@ -73,6 +98,7 @@ export function Sidebar(props: Props) {
         <div className="nav-title">
           <h2>Colecciones</h2>
           <button className="button" onClick={onNewCollection}>
+            <Plus />
             Nueva
           </button>
         </div>

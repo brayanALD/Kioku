@@ -1,3 +1,4 @@
+import { ArrowLeft, FilePlus, FolderInput, LayoutGrid, List, Pencil, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { engine, type Collection, type Comic, type ImportKind } from "../engine";
 import { Logo } from "../Logo";
@@ -18,6 +19,7 @@ const SORT_NAMES: Record<Sort, string> = {
 };
 const VIEWS = ["grid", "list"] as const;
 const VIEW_NAMES: Record<View, string> = { grid: "Cuadrícula", list: "Lista" };
+const VIEW_ICONS = { grid: LayoutGrid, list: List };
 
 /** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
 type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
@@ -142,9 +144,11 @@ export function Library(props: Props) {
   const importButtons = (
     <>
       <button className="button primary" disabled={running} onClick={() => void runImport("folder")}>
+        <FolderInput />
         Importar carpeta
       </button>
       <button className="button" disabled={running} onClick={() => void runImport("files")}>
+        <FilePlus />
         Importar archivos
       </button>
     </>
@@ -167,22 +171,25 @@ export function Library(props: Props) {
         <header className="toolbar">
           {place.kind === "group" && !searching && (
             <button className="button" onClick={() => goTo({ kind: "groups", field: place.field })}>
-              ← {FIELD_NAMES[place.field]}
+              <ArrowLeft />
+              {FIELD_NAMES[place.field]}
             </button>
           )}
           <h1 title={title}>{title}</h1>
           {comics.length > 0 && (
             <>
-              <input
+              <label className="search">
+                <Search />
+                <input
                 ref={searchBox}
                 type="search"
-                className="search"
                 placeholder="Buscar (Ctrl+F)"
                 aria-label="Buscar en toda la biblioteca"
                 value={query}
                 onChange={(event) => restartScroll(() => onQuery(event.target.value))}
                 onKeyDown={(event) => event.key === "Escape" && onQuery("")}
-              />
+                />
+              </label>
               {place.kind === "all" && !searching && importButtons}
             </>
           )}
@@ -255,19 +262,25 @@ export function Library(props: Props) {
               {collection && !searching && (
                 <>
                   <button className="button" onClick={() => setNaming({ kind: "rename", collection })}>
+                    <Pencil />
                     Renombrar
                   </button>
                   <button className="button" onClick={() => setDeleting(true)}>
+                    <Trash2 />
                     Eliminar colección
                   </button>
                 </>
               )}
               <div className="segmented" role="group" aria-label="Vista">
-                {VIEWS.map((name) => (
-                  <button key={name} aria-pressed={view === name} onClick={() => restartScroll(() => setView(name))}>
-                    {VIEW_NAMES[name]}
-                  </button>
-                ))}
+                {VIEWS.map((name) => {
+                  const Icon = VIEW_ICONS[name];
+                  return (
+                    <button key={name} aria-pressed={view === name} onClick={() => restartScroll(() => setView(name))}>
+                      <Icon />
+                      {VIEW_NAMES[name]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             {showGroups && place.kind === "groups" ? (

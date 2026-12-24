@@ -64,6 +64,9 @@ de forma sencilla y en español.
 
 - Código e identificadores en inglés; interfaz y documentación en español.
 - Versiones estables y dependencias justificadas. Conserva los archivos `lock`.
+- Los iconos son de Lucide y acompañan a un texto; si solo se ve el icono, el botón lleva
+  `aria-label` y `title`.
+- Las animaciones son breves y respetan la preferencia del sistema.
 - Sin botones decorativos ni datos simulados presentados como funciones terminadas.
 - No sobrescribas código funcional ni hagas cambios destructivos sin autorización.
 

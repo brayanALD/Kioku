@@ -1,3 +1,4 @@
+import { Star } from "lucide-react";
 import { useState } from "react";
 import { coverUrl, type Comic } from "../engine";
 import { SmallImage } from "../SmallImage";
@@ -24,7 +25,7 @@ export function Cover({ comic, plain = false }: Props) {
       )}
       {!plain && comic.favorite && (
         <span className="cover-favorite" role="img" aria-label="Favorito">
-          ★
+          <Star fill="currentColor" />
         </span>
       )}
       {!plain && comic.readOrder !== null && (

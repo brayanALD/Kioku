@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Images,
+  Maximize,
+  Minimize,
+  SlidersHorizontal,
+  ZoomIn,
+  ZoomOut,
+  type LucideIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps } from "react";
 import { engine, type OpenedComic, type PageSize, type ReadingMode } from "../engine";
-import { FITS, useFit, type Fit } from "../preferences";
+import { FITS, useFit, usePageTransition, type Fit } from "../preferences";
 import { Panel, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
@@ -22,6 +33,7 @@ export function Reader({ comic, onClose }: Props) {
   const [mode, setMode] = useState(comic.mode);
   const [bookmarks, setBookmarks] = useState(comic.bookmarks);
   const [fit, setFit] = useFit();
+  const [transition, setTransition] = usePageTransition();
   const [panel, setPanel] = useState<PanelTab | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,36 +199,39 @@ export function Reader({ comic, onClose }: Props) {
         rightToLeft={mode.rightToLeft}
         fit={fit}
         zoom={zoom}
+        transition={transition}
         enterAtEnd={enterAtEnd}
         onTurn={turn}
         onZoom={zoomBy}
       />
 
       <header className="bar bar-top">
-        <button className="button" onClick={() => void close()}>
-          Volver
-        </button>
+        <BarButton icon={ArrowLeft} label="Volver" onClick={() => void close()} />
         <h1 title={comic.title}>{comic.title}</h1>
-        <button className="button" aria-pressed={markedHere.length > 0} onClick={() => void toggleBookmark()}>
-          {markedHere.length > 0 ? "Marcada" : "Marcar"}
-        </button>
-        <button
-          className="button"
+        <BarButton
+          icon={Bookmark}
+          filled={markedHere.length > 0}
+          label={markedHere.length > 0 ? "Marcada" : "Marcar"}
+          aria-pressed={markedHere.length > 0}
+          onClick={() => void toggleBookmark()}
+        />
+        <BarButton
+          icon={Images}
+          label="Páginas"
           aria-expanded={panel === "pages"}
           onClick={() => setPanel(panel === "pages" ? null : "pages")}
-        >
-          Páginas
-        </button>
-        <button
-          className="button"
+        />
+        <BarButton
+          icon={SlidersHorizontal}
+          label="Ajustes"
           aria-expanded={panel === "settings"}
           onClick={() => setPanel(panel === "settings" ? null : "settings")}
-        >
-          Ajustes
-        </button>
-        <button className="button" onClick={() => void changeFullscreen(!fullscreen)}>
-          {fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-        </button>
+        />
+        <BarButton
+          icon={fullscreen ? Minimize : Maximize}
+          label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+          onClick={() => void changeFullscreen(!fullscreen)}
+        />
       </header>
       {panel && (
         <Panel
@@ -232,6 +247,8 @@ export function Reader({ comic, onClose }: Props) {
           onMode={changeMode}
           fit={fit}
           onFit={changeFit}
+          transition={transition}
+          onTransition={setTransition}
           shortcuts={shortcuts}
           onAssign={assign}
           onRestore={restore}
@@ -254,13 +271,13 @@ export function Reader({ comic, onClose }: Props) {
         </output>
         <div className="zoom" role="group" aria-label="Zoom">
           <button className="button" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
-            −
+            <ZoomOut />
           </button>
           <button className="button" title="Quitar el zoom" onClick={resetZoom}>
             {Math.round(zoom * 100)} %
           </button>
           <button className="button" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
-            +
+            <ZoomIn />
           </button>
         </div>
       </footer>
@@ -270,6 +287,22 @@ export function Reader({ comic, onClose }: Props) {
         </p>
       )}
     </main>
+  );
+}
+
+interface BarButtonProps extends ComponentProps<"button"> {
+  icon: LucideIcon;
+  label: string;
+  filled?: boolean;
+}
+
+/** Botón de la barra. Con poco ancho solo se ve el icono. */
+function BarButton({ icon: Icon, label, filled = false, ...button }: BarButtonProps) {
+  return (
+    <button className="button" aria-label={label} title={label} {...button}>
+      <Icon fill={filled ? "currentColor" : "none"} />
+      <span className="button-label">{label}</span>
+    </button>
   );
 }
 

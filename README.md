@@ -38,7 +38,8 @@ elimina su ficha: progreso, marcadores, datos corregidos y colecciones.
 | Pantalla completa | `F` o `F11` |
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
-En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos.
+Al pasar página hay una transición breve si el equipo tiene activadas las animaciones;
+se puede cambiar en Ajustes. En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos.
 
 ## Desarrollo en Windows
 

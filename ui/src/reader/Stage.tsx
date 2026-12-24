@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { pageUrl, type PageSize } from "../engine";
-import type { Fit } from "../preferences";
+import type { Fit, PageTransition } from "../preferences";
 import { PageCanvas, type Box } from "../PageCanvas";
 import { ZOOM_STEP, type Point } from "./zoom";
 
 const WHEEL_PAUSE_MS = 250;
 const DRAG_START_PX = 5;
+const TURN_MS = 160;
+const TURN_PX = 36;
 /** Tamaño supuesto de una página que no se pudo leer. */
 const UNKNOWN_SIZE: PageSize = [1000, 1500];
 
@@ -19,6 +21,8 @@ interface Props {
   rightToLeft: boolean;
   fit: Fit;
   zoom: number;
+  /** Al pasar página, la nueva entra con un movimiento breve. */
+  transition: PageTransition;
   /** Al retroceder leyendo, la página anterior se muestra desde su final. */
   enterAtEnd: RefObject<boolean>;
   /** Avanza (1) o retrocede (-1) una vista. */
@@ -28,7 +32,7 @@ interface Props {
 
 /** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
 export function Stage(props: Props) {
-  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, enterAtEnd, onTurn, onZoom } = props;
+  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, transition, enterAtEnd, onTurn, onZoom } = props;
   const view = useSize(ref);
   // Tamaño original de cada página ya cargada, o "error" si no se pudo mostrar.
   const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
@@ -69,6 +73,25 @@ export function Stage(props: Props) {
       behavior: "instant",
     });
   }, [ref, spreadKey, ready, fit, rightToLeft, enterAtEnd]);
+
+  // La página nueva llega desde el lado hacia el que se avanza.
+  const shownBefore = useRef<number | null>(null);
+  const animateTurn = useEffectEvent(() => {
+    const first = spread[0] ?? 0;
+    const previous = shownBefore.current;
+    shownBefore.current = first;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animated = transition === "on" || (transition === "system" && !calm);
+    if (!animated || previous === null || previous === first) return;
+    const side = first > previous === rightToLeft ? -1 : 1;
+    ref.current?.firstElementChild?.animate(
+      [{ transform: `translateX(${side * TURN_PX}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }],
+      { duration: TURN_MS, easing: "ease-out" },
+    );
+  });
+  useLayoutEffect(() => {
+    if (ready) animateTurn();
+  }, [spreadKey, ready]);
 
   const lastWheel = useRef(0);
   const onWheel = useEffectEvent((event: WheelEvent) => {

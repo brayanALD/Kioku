@@ -1,3 +1,4 @@
+import { BookOpen, Check, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { Collection, Comic, ComicDetails } from "../engine";
 import { isFinished, readingDay, readingStatus } from "./collection";
@@ -54,15 +55,19 @@ export function Details(props: Props) {
         {day && ` · última lectura: ${day}`}
       </p>
       <button className="button primary" autoFocus onClick={onOpen}>
+        <BookOpen />
         {started ? "Continuar leyendo" : "Leer"}
       </button>
       <button className="button" aria-pressed={comic.favorite} onClick={() => onFavorite(!comic.favorite)}>
-        {comic.favorite ? "★ En favoritos" : "☆ Añadir a favoritos"}
+        <Star fill={comic.favorite ? "currentColor" : "none"} />
+        {comic.favorite ? "En favoritos" : "Añadir a favoritos"}
       </button>
       <button className="button" onClick={() => onRead(!finished)}>
+        {finished ? <RotateCcw /> : <Check />}
         {finished ? "Marcar como no leído" : "Marcar como leído"}
       </button>
       <button className="button" onClick={onClose}>
+        <X />
         Cerrar detalles
       </button>
 
@@ -99,6 +104,7 @@ export function Details(props: Props) {
               ))}
           </dl>
           <button className="button" onClick={() => setEditing(true)}>
+            <Pencil />
             Editar datos
           </button>
         </>
@@ -116,6 +122,7 @@ export function Details(props: Props) {
         </label>
       ))}
       <button className="button" onClick={onNewCollection}>
+        <Plus />
         Nueva colección…
       </button>
 
@@ -133,6 +140,7 @@ export function Details(props: Props) {
         </div>
       ) : (
         <button className="button" onClick={() => setConfirming(true)}>
+          <Trash2 />
           Quitar de la biblioteca
         </button>
       )}
