@@ -18,7 +18,10 @@ fn builder(version: ArchiveVersion, solid: bool) -> Builder {
     for (name, data) in [
         ("tomo/p10.jpg", jpeg(10)),
         ("tomo/p2.jpg", jpeg(2)),
-        ("tomo/ComicInfo.xml", b"<x/>".to_vec()),
+        (
+            "tomo/ComicInfo.xml",
+            b"<ComicInfo><Series>Akira</Series></ComicInfo>".to_vec(),
+        ),
         ("tomo/p1.jpg", jpeg(1)),
         ("tomo/p3.jpg", jpeg(3)),
     ] {
@@ -44,6 +47,8 @@ fn reads_any_page_of_every_kind_of_rar() {
             let bytes = builder(version, solid).to_bytes().unwrap();
             let mut comic = open_bytes(&bytes).unwrap();
             assert_eq!(comic.page_count(), 4, "{case}");
+            // En los sólidos se omite: obligaría a descomprimir las páginas anteriores.
+            assert_eq!(comic.info().is_some(), !solid, "{case}");
             // Avanzar, retroceder y saltar deben dar siempre la página pedida.
             for (index, number) in [(0, 1), (1, 2), (3, 10), (0, 1), (2, 3), (3, 10)] {
                 let page = comic.read_page(index).unwrap();

@@ -7,7 +7,8 @@ use comic_core::natural_cmp;
 use zip::{ZipArchive, read::ZipFile, result::ZipError};
 
 use crate::{
-    ComicError, ComicSource, PageImage,
+    ComicError, ComicInfo, ComicSource, PageImage,
+    comic_info::{self, MAX_INFO_BYTES, is_info_name},
     image::{detect_mime, is_page_name},
     read::{MAX_ENTRIES, MAX_PAGE_BYTES, read_limited},
 };
@@ -17,6 +18,7 @@ pub(crate) struct ZipSource {
     archive: ZipArchive<BufReader<File>>,
     /// Posición de cada página dentro del ZIP, en orden de lectura.
     pages: Vec<usize>,
+    info: Option<usize>,
 }
 
 impl ZipSource {
@@ -26,6 +28,10 @@ impl ZipSource {
             return Err(ComicError::TooManyEntries);
         }
 
+        let info = (0..archive.len()).find(|&index| {
+            let name = archive.name_for_index(index);
+            name.is_some_and(|name| name.is_ok_and(|name| is_info_name(&name)))
+        });
         let mut pages: Vec<_> = (0..archive.len())
             .filter_map(|index| Some((index, archive.name_for_index(index)?.ok()?)))
             .filter(|(_, name)| is_page_name(name))
@@ -36,7 +42,11 @@ impl ZipSource {
         pages.sort_by(|(_, a), (_, b)| natural_cmp(a, b));
 
         let pages = pages.into_iter().map(|(index, _)| index).collect();
-        Ok(Self { archive, pages })
+        Ok(Self {
+            archive,
+            pages,
+            info,
+        })
     }
 
     fn entry(&mut self, index: usize) -> Result<ZipFile<'_, BufReader<File>>, ComicError> {
@@ -58,6 +68,11 @@ impl ComicSource for ZipSource {
 
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError> {
         read_limited(self.entry(index)?.take(limit), limit)
+    }
+
+    fn info(&mut self) -> Option<ComicInfo> {
+        let entry = self.archive.by_index(self.info?).ok()?;
+        comic_info::parse(&read_limited(entry, MAX_INFO_BYTES).ok()?)
     }
 }
 

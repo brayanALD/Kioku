@@ -61,10 +61,10 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
     }
   }
 
-  async function remove(id: number) {
+  /** Aplica un cambio y vuelve a leer la biblioteca, también si falla. */
+  async function change(request: Promise<unknown>) {
     try {
-      await engine.removeComic(id);
-      setSelectedId(null);
+      await request;
     } catch (reason) {
       setError(String(reason));
     }
@@ -182,7 +182,12 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
           key={selected.id}
           comic={selected}
           onOpen={() => onOpen(selected.id)}
-          onRemove={() => void remove(selected.id)}
+          onEdit={(details) => void change(engine.editDetails(selected.id, details))}
+          onDetect={() => void change(engine.detectDetails(selected.id))}
+          onRemove={() => {
+            setSelectedId(null);
+            void change(engine.removeComic(selected.id));
+          }}
           onClose={() => setSelectedId(null)}
         />
       )}

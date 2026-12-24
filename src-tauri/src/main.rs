@@ -41,6 +41,8 @@ fn main() {
             commands::library_comics,
             commands::open_comic,
             commands::remove_comic,
+            commands::edit_details,
+            commands::detect_details,
             commands::import_files,
             commands::import_folder,
             commands::cancel_import,

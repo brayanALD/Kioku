@@ -486,6 +486,58 @@ progress {
   user-select: text;
 }
 
+.details dl {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.details dt {
+  color: var(--ink-soft);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.details-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.details-form > * {
+  grid-column: 1 / -1;
+}
+
+.details-form .short {
+  grid-column: auto;
+}
+
+.details-form label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.library input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  user-select: text;
+}
+
 .details-confirm {
   display: grid;
   gap: 0.5rem;

@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod bmp;
+mod comic_info;
 mod error;
 mod folder_source;
 mod image;
@@ -22,6 +23,7 @@ use std::{
 
 use comic_core::ComicFormat;
 
+pub use comic_info::ComicInfo;
 pub use error::ComicError;
 pub use folder_source::{folder_pages, is_comic_folder};
 pub use image::PageImage;
@@ -36,6 +38,11 @@ pub trait ComicSource: Send {
     /// Lee como mucho los primeros `limit` bytes de una página, sin validarla.
     /// Basta para conocer su tamaño sin descomprimirla entera.
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError>;
+
+    /// Datos que el propio cómic trae en `ComicInfo.xml`, si los tiene.
+    fn info(&mut self) -> Option<ComicInfo> {
+        None
+    }
 }
 
 /// Un fallo interno de una biblioteca solo afecta a lo pedido, no cierra Kioku.

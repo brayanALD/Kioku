@@ -82,7 +82,8 @@ fn import(
         progress(ImportProgress { done, total });
 
         let result = match comic_formats::open(path) {
-            Ok(comic) => absolute(path).and_then(|path| state.register(&path, comic.page_count())),
+            Ok(mut comic) => absolute(path)
+                .and_then(|path| state.register(&path, comic.page_count(), comic.info())),
             Err(ComicError::NoPages) if from_scan => continue,
             Err(error) => Err(error.to_string()),
         };
@@ -112,10 +113,8 @@ mod tests {
     use std::{cell::Cell, fs};
 
     use super::*;
-    use crate::{
-        state::title,
-        test_support::{PIXEL, cbz, state},
-    };
+    use crate::test_support::{PIXEL, cbz, state};
+    use comic_core::Details;
     use tempfile::TempDir;
 
     #[test]
@@ -161,7 +160,7 @@ mod tests {
         let first = import_folder(&state, &permit, &comics, |_| {}).unwrap();
         assert_eq!((first.added, first.failed.len()), (1, 0));
         let book = state.open_book(&volume).unwrap();
-        assert_eq!((book.page_count, title(&volume)), (3, "Vol. 2".into()));
+        assert_eq!((book.page_count, book.title.as_str()), (3, "Serie Vol. 2"));
         state.save_progress(book.id, 1).unwrap();
         state.close_book(book.id);
 
@@ -170,6 +169,39 @@ mod tests {
         let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
         assert_eq!((again.added, again.moved), (0, 1));
         assert_eq!(state.open_book(&moved).unwrap().start_page, 1);
+    }
+
+    #[test]
+    fn uses_the_data_inside_the_comic_until_someone_corrects_it() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("Nombre 05.cbz");
+        fs::write(&path, cbz(&["1.png", "ComicInfo.xml"])).unwrap();
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+        let import = || import_files(&state, &permit, std::slice::from_ref(&path), |_| {}).unwrap();
+        import();
+
+        let read = || state.library().unwrap().comics().unwrap().remove(0);
+        let comic = read();
+        // El número sale del nombre; el resto, de ComicInfo.xml.
+        assert_eq!(comic.details.label(&path), "Akira #5");
+        assert_eq!(comic.details.author, "Otomo");
+        let mode = state.library().unwrap().reading_mode(comic.id).unwrap();
+        assert!(mode.right_to_left);
+
+        let corrected = Details {
+            series: "AKIRA".into(),
+            ..comic.details
+        };
+        state
+            .library()
+            .unwrap()
+            .edit_details(comic.id, &corrected)
+            .unwrap();
+        import();
+        assert_eq!(read().details, corrected);
+        state.detect_details(comic.id).unwrap();
+        assert_eq!(read().details.series, "Akira");
     }
 
     #[test]

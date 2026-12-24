@@ -7,7 +7,8 @@ use std::{
 use comic_core::natural_cmp;
 
 use crate::{
-    ComicError, ComicSource, PageImage,
+    ComicError, ComicInfo, ComicSource, PageImage,
+    comic_info::{self, MAX_INFO_BYTES},
     image::{detect_mime, is_page_name},
     is_supported,
     read::{MAX_ENTRIES, MAX_PAGE_BYTES, read_limited},
@@ -19,6 +20,7 @@ const MIN_PAGES: usize = 3;
 /// Lector de carpetas de imágenes. No entra en las subcarpetas.
 pub(crate) struct FolderSource {
     pages: Vec<PathBuf>,
+    folder: PathBuf,
 }
 
 impl FolderSource {
@@ -27,7 +29,10 @@ impl FolderSource {
         if pages.is_empty() {
             return Err(ComicError::NoPages);
         }
-        Ok(Self { pages })
+        Ok(Self {
+            pages,
+            folder: folder.to_path_buf(),
+        })
     }
 
     fn file(&self, index: usize) -> Result<File, ComicError> {
@@ -49,6 +54,11 @@ impl ComicSource for FolderSource {
 
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError> {
         read_limited(self.file(index)?.take(limit), limit)
+    }
+
+    fn info(&mut self) -> Option<ComicInfo> {
+        let file = File::open(self.folder.join("ComicInfo.xml")).ok()?;
+        comic_info::parse(&read_limited(file, MAX_INFO_BYTES).ok()?)
     }
 }
 

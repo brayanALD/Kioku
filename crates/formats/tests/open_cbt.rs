@@ -44,11 +44,15 @@ fn reads_pages_in_order_even_with_long_names() {
         ("p10.jpg", jpeg("diez")),
         (long.as_str(), jpeg("larga")),
         ("p2.jpg", jpeg("dos")),
-        ("ComicInfo.xml", b"<x/>".to_vec()),
+        (
+            "ComicInfo.xml",
+            b"<ComicInfo><Series>Akira</Series></ComicInfo>".to_vec(),
+        ),
         ("p1.jpg", jpeg("uno")),
     ];
     let mut comic = open_named("a.cbt", &cbt(&entries, false)).unwrap();
     assert_eq!(comic.page_count(), 4);
+    assert_eq!(comic.info().unwrap().details.series, "Akira");
     let found: Vec<_> = (0..4)
         .map(|index| comic.read_page(index).unwrap().bytes)
         .collect();

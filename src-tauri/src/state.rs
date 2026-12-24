@@ -9,7 +9,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use comic_formats::{ComicError, ComicSource, PageImage};
+use comic_core::Details;
+use comic_formats::{ComicError, ComicInfo, ComicSource, PageImage};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
     AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint, folder_fingerprint,
@@ -19,7 +20,7 @@ use serde::Serialize;
 /// Cómic abierto. El `id` cambia en cada apertura para no mezclar páginas.
 pub struct OpenBook {
     pub id: u64,
-    pub path: PathBuf,
+    pub title: String,
     pub page_count: usize,
     pub start_page: usize,
     /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
@@ -169,7 +170,15 @@ impl AppState {
     }
 
     /// Guarda el cómic en la biblioteca, o actualiza su ficha si ya estaba.
-    pub fn register(&self, path: &Path, page_count: usize) -> Result<(Comic, AddOutcome), String> {
+    ///
+    /// `info` son los datos que trae el propio cómic. Tienen preferencia sobre los
+    /// que se deducen del nombre, pero no sobre los corregidos a mano.
+    pub fn register(
+        &self,
+        path: &Path,
+        page_count: usize,
+        info: Option<ComicInfo>,
+    ) -> Result<(Comic, AddOutcome), String> {
         let fingerprint = if path.is_dir() {
             let pages = comic_formats::folder_pages(path).map_err(|error| error.to_string())?;
             folder_fingerprint(&pages)
@@ -177,23 +186,50 @@ impl AppState {
             fingerprint(path)
         }
         .map_err(|error| format!("No se pudo leer el cómic: {error}"))?;
+        let info = info.unwrap_or_default();
+        let details = info.details.or(Details::from_path(path));
+
+        let library = self.library()?;
+        let save = || -> Result<_, LibraryError> {
+            let (comic, outcome) = library.add(path, &fingerprint, page_count)?;
+            library.set_detected_details(comic.id, &details)?;
+            if outcome == AddOutcome::Added && info.right_to_left {
+                let manga = ReadingMode {
+                    right_to_left: true,
+                    ..library.reading_mode(comic.id)?
+                };
+                library.set_reading_mode(comic.id, manga)?;
+            }
+            Ok((library.comic(comic.id)?.unwrap_or(comic), outcome))
+        };
+        save().map_err(|error| error.to_string())
+    }
+
+    /// Descarta las correcciones de un cómic y vuelve a detectar sus datos.
+    pub fn detect_details(&self, id: i64) -> Result<(), String> {
+        let path = self.comic(id)?.path;
+        // Si el archivo no está disponible, queda al menos lo que dice su nombre.
+        let info = comic_formats::open(&path)
+            .ok()
+            .and_then(|mut source| source.info())
+            .unwrap_or_default();
         self.library()?
-            .add(path, &fingerprint, page_count)
+            .restore_details(id, &info.details.or(Details::from_path(&path)))
             .map_err(|error| error.to_string())
     }
 
     /// Abre un cómic y sustituye al anterior. Si falla, el anterior sigue abierto.
     pub fn open_book(&self, path: &Path) -> Result<Arc<OpenBook>, String> {
         let path = absolute(path)?;
-        let source = comic_formats::open(&path).map_err(|error| error.to_string())?;
+        let mut source = comic_formats::open(&path).map_err(|error| error.to_string())?;
         let page_count = source.page_count();
-        let (comic_id, start_page) = match self.register(&path, page_count) {
-            Ok((comic, _)) => (Ok(comic.id), comic.page),
-            Err(reason) => (Err(reason), 0),
+        let (comic_id, start_page, title) = match self.register(&path, page_count, source.info()) {
+            Ok((comic, _)) => (Ok(comic.id), comic.page, comic.details.label(&path)),
+            Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
         };
         let book = Arc::new(OpenBook {
             id: new_id(),
-            path,
+            title,
             page_count,
             start_page,
             comic_id,
@@ -266,19 +302,6 @@ impl AppState {
 
 pub fn absolute(path: &Path) -> Result<PathBuf, String> {
     std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))
-}
-
-/// Nombre visible de un cómic: el de su carpeta o el del archivo sin la extensión.
-pub fn title(path: &Path) -> String {
-    // "Vol. 2" es el nombre completo de una carpeta: no tiene extensión que quitar.
-    let name = if comic_formats::is_supported(path) {
-        path.file_stem()
-    } else {
-        path.file_name()
-    };
-    name.unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
 }
 
 /// Identificador distinto en cada apertura, también entre sesiones.

@@ -23,15 +23,32 @@ export interface OpenedComic {
   bookmarks: number[];
 }
 
+/** Datos descriptivos. Un texto vacío significa que no se conoce. */
+export interface ComicDetails {
+  series: string;
+  volume: string;
+  number: string;
+  title: string;
+  author: string;
+  publisher: string;
+  genre: string;
+}
+
 /** Ficha de la biblioteca. Un `id` mayor significa añadido más tarde. */
 export interface Comic {
   id: number;
+  /** Nombre completo, ya compuesto a partir de `details`. */
   title: string;
+  details: ComicDetails;
+  /** Sus datos se corrigieron a mano. */
+  edited: boolean;
   path: string;
   page: number;
   pageCount: number;
   /** Mayor es más reciente; `null` si nunca se abrió. */
   readOrder: number | null;
+  /** Última lectura, en segundos desde 1970. */
+  readAt: number | null;
 }
 
 export interface ImportProgress {
@@ -54,6 +71,8 @@ export const engine = {
   libraryComics: () => invoke<Comic[]>("library_comics"),
   openComic: (id: number) => invoke<OpenedComic>("open_comic", { id }),
   removeComic: (id: number) => invoke<void>("remove_comic", { id }),
+  editDetails: (id: number, details: ComicDetails) => invoke<void>("edit_details", { id, details }),
+  detectDetails: (id: number) => invoke<void>("detect_details", { id }),
   import(kind: ImportKind, listener: (progress: ImportProgress) => void) {
     const onProgress = new Channel<ImportProgress>(listener);
     return invoke<ImportSummary | null>(`import_${kind}`, { onProgress });

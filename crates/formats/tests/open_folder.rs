@@ -17,10 +17,13 @@ fn reads_the_images_of_a_folder_in_order() {
     }
     fs::write(folder.join("falsa.png"), "no soy una imagen").unwrap();
     fs::write(folder.join("Thumbs.db"), "x").unwrap();
+    let info = "<ComicInfo><Series>Akira</Series></ComicInfo>";
+    fs::write(folder.join("ComicInfo.xml"), info).unwrap();
     fs::write(folder.join("extras/0.jpg"), JPEG).unwrap();
 
     let mut comic = open(&folder).unwrap();
     assert_eq!(comic.page_count(), 4);
+    assert_eq!(comic.info().unwrap().details.series, "Akira");
     for (index, tag) in ["1", "2", "10"].into_iter().enumerate() {
         let page = comic.read_page(index).unwrap();
         assert!(page.bytes.ends_with(tag.as_bytes()));

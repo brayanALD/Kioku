@@ -9,6 +9,7 @@ rust-version.workspace = true
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+comic-core.workspace = true
 comic-formats.workspace = true
 comic-imaging.workspace = true
 comic-library.workspace = true

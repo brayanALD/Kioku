@@ -43,7 +43,10 @@ fn reads_pages_in_order_without_changing_the_file() {
     let bytes = zip_bytes(
         &[
             ("p10.jpg", jpeg("diez")),
-            ("ComicInfo.xml", b"<x/>".to_vec()),
+            (
+                "ComicInfo.xml",
+                b"<ComicInfo><Series>Akira</Series></ComicInfo>".to_vec(),
+            ),
             ("p2.jpg", jpeg("dos")),
             ("__MACOSX/p1.jpg", jpeg("basura")),
             ("p1.jpg", jpeg("uno")),
@@ -54,6 +57,7 @@ fn reads_pages_in_order_without_changing_the_file() {
 
     let mut comic = open(&path).unwrap();
     assert_eq!(comic.page_count(), 3);
+    assert_eq!(comic.info().unwrap().details.series, "Akira");
     for (index, tag) in ["uno", "dos", "diez"].into_iter().enumerate() {
         let page = comic.read_page(index).unwrap();
         assert_eq!(page.mime, "image/jpeg");

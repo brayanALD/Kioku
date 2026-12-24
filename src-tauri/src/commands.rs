@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use comic_core::Details;
 use comic_library::{Comic, ReadingMode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow, ipc::Channel};
@@ -16,7 +17,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::{
     import::{self, ImportProgress, ImportSummary},
-    state::{AppState, PageSize, title},
+    state::{AppState, PageSize},
 };
 
 const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
@@ -61,27 +62,77 @@ impl From<Mode> for ReadingMode {
     }
 }
 
+/// Datos descriptivos tal como los ve la interfaz.
+#[derive(Serialize, Deserialize)]
+pub struct ComicDetails {
+    series: String,
+    volume: String,
+    number: String,
+    title: String,
+    author: String,
+    publisher: String,
+    genre: String,
+}
+
+impl From<Details> for ComicDetails {
+    fn from(details: Details) -> Self {
+        Self {
+            series: details.series,
+            volume: details.volume,
+            number: details.number,
+            title: details.title,
+            author: details.author,
+            publisher: details.publisher,
+            genre: details.genre,
+        }
+    }
+}
+
+impl From<ComicDetails> for Details {
+    fn from(details: ComicDetails) -> Self {
+        let clean = |text: String| text.trim().to_owned();
+        Self {
+            series: clean(details.series),
+            volume: clean(details.volume),
+            number: clean(details.number),
+            title: clean(details.title),
+            author: clean(details.author),
+            publisher: clean(details.publisher),
+            genre: clean(details.genre),
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComicSummary {
     id: i64,
+    /// Nombre completo, ya compuesto a partir de `details`.
     title: String,
+    details: ComicDetails,
+    /// Sus datos se corrigieron a mano.
+    edited: bool,
     /// Solo para mostrarla; la interfaz no puede abrir rutas.
     path: String,
     page: usize,
     page_count: usize,
     read_order: Option<i64>,
+    /// Segundos desde 1970.
+    read_at: Option<i64>,
 }
 
 impl From<Comic> for ComicSummary {
     fn from(comic: Comic) -> Self {
         Self {
             id: comic.id,
-            title: title(&comic.path),
+            title: comic.details.label(&comic.path),
+            details: comic.details.into(),
+            edited: comic.edited,
             path: comic.path.to_string_lossy().into_owned(),
             page: comic.page,
             page_count: comic.page_count,
             read_order: comic.read_order,
+            read_at: comic.read_at,
         }
     }
 }
@@ -116,6 +167,24 @@ pub fn remove_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
         .library()?
         .remove(id)
         .map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn edit_details(
+    state: State<'_, AppState>,
+    id: i64,
+    details: ComicDetails,
+) -> Result<(), String> {
+    state
+        .library()?
+        .edit_details(id, &details.into())
+        .map_err(|error| error.to_string())
+}
+
+/// Descarta las correcciones y vuelve a detectar los datos.
+#[tauri::command(async)]
+pub fn detect_details(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    state.detect_details(id)
 }
 
 /// Pide archivos y los importa. Devuelve `None` si se cancela el diálogo.
@@ -213,7 +282,7 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     let (mode, bookmarks) = state.reading_data(&book);
     Ok(OpenedComic {
         id: book.id,
-        title: title(&book.path),
+        title: book.title.clone(),
         page_count: book.page_count,
         start_page: book.start_page,
         mode: mode.into(),

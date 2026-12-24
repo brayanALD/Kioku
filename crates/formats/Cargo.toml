@@ -18,6 +18,8 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 
 # Solo para localizar las páginas de un CBT; no se extrae nada al disco.
 tar = { version = "0.4.46", default-features = false }
+# Para ComicInfo.xml. No admite DTD, así evita los ataques habituales con XML.
+roxmltree = "0.21.2"
 
 [dev-dependencies]
 # Para crear los RAR de las pruebas.

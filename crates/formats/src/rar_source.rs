@@ -8,7 +8,9 @@ use comic_core::natural_cmp;
 use rars::{Archive, ArchiveReadOptions, ArchiveReader, Error, ErrorKind, MembersIter};
 
 use crate::{
-    ComicError, ComicSource, PageImage, guard,
+    ComicError, ComicInfo, ComicSource, PageImage,
+    comic_info::{self, MAX_INFO_BYTES, is_info_name},
+    guard,
     image::{detect_mime, is_page_name},
     read::{MAX_ENTRIES, MAX_PAGE_BYTES},
 };
@@ -24,6 +26,7 @@ pub(crate) struct RarSource {
     archive: Archive,
     /// Posición de cada página dentro del RAR, en orden de lectura.
     pages: Vec<usize>,
+    info: Option<usize>,
     /// Solo en los RAR sólidos, cuyas páginas dependen de las anteriores.
     solid: Option<SolidReader>,
 }
@@ -43,12 +46,20 @@ impl RarSource {
             if archive.is_volume() {
                 return Err(ComicError::MultiVolume);
             }
+            // Mejor avisar que mostrar como completo un cómic al que le faltan páginas.
+            if archive.truncation().is_some() {
+                return Err(ComicError::Damaged);
+            }
 
             let mut encrypted = false;
             let mut pages = Vec::new();
+            let mut info = None;
             for (index, member) in archive.members().enumerate() {
                 let raw_name = member.decoded_name(None).unwrap_or_default();
                 let name = String::from_utf8_lossy(&raw_name).into_owned();
+                if info.is_none() && !member.meta.is_encrypted && is_info_name(&name) {
+                    info = Some(index);
+                }
                 if member.meta.has_payload() && is_page_name(&name) {
                     encrypted |= member.meta.is_encrypted;
                     pages.push((index, name));
@@ -69,6 +80,7 @@ impl RarSource {
             Ok(Self {
                 pages: pages.into_iter().map(|(index, _)| index).collect(),
                 archive,
+                info,
                 solid,
             })
         })
@@ -123,6 +135,21 @@ impl ComicSource for RarSource {
                 Ok(start)
             }
         })
+    }
+
+    fn info(&mut self) -> Option<ComicInfo> {
+        let member = self.info?;
+        // En un RAR sólido suele ir al final: habría que descomprimirlo entero.
+        if self.solid.is_some() && self.pages.iter().any(|page| *page < member) {
+            return None;
+        }
+        let limited = options().with_max_member_output_bytes(MAX_INFO_BYTES);
+        let read = || {
+            self.archive
+                .read_member_at_with_options(member, limited)
+                .map_err(from_rar_error)
+        };
+        comic_info::parse(&guard(read).ok()??)
     }
 }
 

@@ -16,7 +16,7 @@ pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
         Some(fingerprint) => state.covers_dir.join(format!("{fingerprint}.jpg")),
         // Lectura guardada por una versión anterior: ahora se completa su ficha.
         None => {
-            let (comic, _) = state.register(&comic.path, comic.page_count)?;
+            let (comic, _) = state.register(&comic.path, comic.page_count, None)?;
             let fingerprint = comic.fingerprint.unwrap_or_default();
             state.covers_dir.join(format!("{fingerprint}.jpg"))
         }
@@ -78,7 +78,7 @@ mod tests {
         let path = dir.path().join("a.cbz");
         fs::write(&path, cbz(&["1.png"])).unwrap();
         let state = state(&dir);
-        let (comic, _) = state.register(&path, 1).unwrap();
+        let (comic, _) = state.register(&path, 1, None).unwrap();
 
         let first = cover(&state, comic.id).unwrap();
         assert_eq!(first.mime, "image/jpeg");

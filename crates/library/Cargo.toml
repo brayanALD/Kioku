@@ -8,6 +8,7 @@ rust-version.workspace = true
 [dependencies]
 # Huella del contenido, para reconocer un cómic aunque cambie de lugar.
 blake3 = "1.8.9"
+comic-core.workspace = true
 # "bundled" incluye SQLite: no hace falta instalarlo aparte.
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 thiserror.workspace = true

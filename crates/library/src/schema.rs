@@ -35,9 +35,24 @@ const MIGRATIONS: &[&str] = &[
          page     INTEGER NOT NULL,
          PRIMARY KEY (comic_id, page)
      ) WITHOUT ROWID;",
+    // 4: datos descriptivos (vacío: desconocido) y fecha de la última lectura.
+    // `Library::open` detecta los de los cómics que ya estaban.
+    "ALTER TABLE comics ADD COLUMN series TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN volume TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN number TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN title TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN author TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN publisher TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN genre TEXT NOT NULL DEFAULT '';
+     ALTER TABLE comics ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE comics ADD COLUMN read_at INTEGER;",
 ];
 
-pub(crate) fn migrate(connection: &mut Connection) -> Result<(), LibraryError> {
+/// Versión desde la que los cómics guardan sus datos descriptivos.
+pub(crate) const WITH_DETAILS: usize = 4;
+
+/// Actualiza la base de datos y devuelve la versión que tenía.
+pub(crate) fn migrate(connection: &mut Connection) -> Result<usize, LibraryError> {
     let version: usize =
         connection.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))? as usize;
     if version > MIGRATIONS.len() {
@@ -50,7 +65,7 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), LibraryError> {
         transaction.pragma_update(None, "user_version", index as u32 + 1)?;
         transaction.commit()?;
     }
-    Ok(())
+    Ok(version)
 }
 
 #[cfg(test)]
@@ -81,6 +96,7 @@ mod tests {
             summary,
             [("C:/a.cbz", 7, Some(1)), ("C:/b.cbz", 3, Some(2))]
         );
+        assert_eq!(comics[0].details.series, "a", "se detectan sus datos");
         assert_eq!(Library::open(&file).unwrap().comics().unwrap(), comics);
     }
 

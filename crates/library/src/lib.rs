@@ -1,6 +1,7 @@
 //! Biblioteca personal: cómics conocidos y progreso de lectura, en SQLite.
 #![forbid(unsafe_code)]
 
+mod details;
 mod fingerprint;
 mod reading;
 mod scan;
@@ -8,11 +9,14 @@ mod schema;
 
 use std::path::{Path, PathBuf};
 
+use comic_core::Details;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 pub use fingerprint::{fingerprint, folder_fingerprint};
 pub use reading::ReadingMode;
 pub use scan::{ScanResult, scan_folder};
+
+use details::{DETAILS, read_details};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -35,6 +39,11 @@ pub struct Comic {
     pub page_count: usize,
     /// Orden de la última lectura; `None` si nunca se abrió.
     pub read_order: Option<i64>,
+    /// Fecha de la última lectura, en segundos desde 1970.
+    pub read_at: Option<i64>,
+    pub details: Details,
+    /// Sus datos se corrigieron a mano.
+    pub edited: bool,
 }
 
 /// Qué ocurrió al añadir un cómic.
@@ -50,19 +59,23 @@ pub struct Library {
     connection: Connection,
 }
 
-const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order";
+const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
     pub fn open(path: &Path) -> Result<Self, LibraryError> {
         let mut connection = Connection::open(path)?;
-        schema::migrate(&mut connection)?;
+        let previous = schema::migrate(&mut connection)?;
         // Escrituras rápidas sin riesgo de dañar los datos ante un corte.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         // Al quitar un cómic se van también sus marcadores.
         connection.pragma_update(None, "foreign_keys", true)?;
-        Ok(Self { connection })
+        let library = Self { connection };
+        if previous < schema::WITH_DETAILS {
+            library.detect_all_details()?;
+        }
+        Ok(library)
     }
 
     /// Añade un cómic o actualiza sus datos si ya se conocía.
@@ -100,7 +113,7 @@ impl Library {
     /// Si el archivo anterior sigue ahí, es una copia y no un traslado.
     fn moved_from(&self, fingerprint: &str) -> Result<Option<Comic>, LibraryError> {
         let mut statement = self.connection.prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM comics WHERE fingerprint = ?1"
+            "SELECT {COLUMNS}, {DETAILS} FROM comics WHERE fingerprint = ?1"
         ))?;
         let candidates = statement
             .query_map([fingerprint], read_comic)?
@@ -114,7 +127,8 @@ impl Library {
     pub fn save_progress(&self, id: i64, page: usize) -> Result<(), LibraryError> {
         self.connection.execute(
             "UPDATE comics SET page = MIN(?2, page_count - 1),
-                 read_order = (SELECT COALESCE(MAX(read_order), 0) + 1 FROM comics)
+                 read_order = (SELECT COALESCE(MAX(read_order), 0) + 1 FROM comics),
+                 read_at = unixepoch()
              WHERE id = ?1",
             params![id, page as i64],
         )?;
@@ -122,9 +136,9 @@ impl Library {
     }
 
     pub fn comics(&self) -> Result<Vec<Comic>, LibraryError> {
-        let mut statement = self
-            .connection
-            .prepare_cached(&format!("SELECT {COLUMNS} FROM comics ORDER BY id"))?;
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT {COLUMNS}, {DETAILS} FROM comics ORDER BY id"
+        ))?;
         let comics = statement
             .query_map([], read_comic)?
             .collect::<Result<_, _>>()?;
@@ -148,9 +162,9 @@ impl Library {
         condition: &str,
         value: impl rusqlite::ToSql,
     ) -> Result<Option<Comic>, LibraryError> {
-        let mut statement = self
-            .connection
-            .prepare_cached(&format!("SELECT {COLUMNS} FROM comics WHERE {condition}"))?;
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT {COLUMNS}, {DETAILS} FROM comics WHERE {condition}"
+        ))?;
         Ok(statement.query_row([value], read_comic).optional()?)
     }
 }
@@ -167,6 +181,9 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         page: row.get::<_, u32>(3)? as usize,
         page_count: row.get::<_, u32>(4)? as usize,
         read_order: row.get(5)?,
+        read_at: row.get(6)?,
+        edited: row.get(7)?,
+        details: read_details(row, 8)?,
     })
 }
 
@@ -199,6 +216,7 @@ mod tests {
         );
         assert_eq!((a.page, b.page), (7, 4), "la página no supera el final");
         assert!(a.read_order > b.read_order);
+        assert!(a.read_at.is_some());
         assert_eq!(library.comics().unwrap(), [a, b]);
     }
 

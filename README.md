@@ -13,6 +13,10 @@ ni CB7.
 Una carpeta cuenta como cómic si contiene al menos tres imágenes, son mayoría entre
 sus archivos y no hay otros cómics en ella. Cada subcarpeta se valora por separado.
 
+Kioku deduce la serie, el volumen y el número por el nombre del archivo y sus carpetas,
+y lee el autor, la editorial y el género de `ComicInfo.xml` si el cómic lo incluye.
+Puedes corregirlos en Detalles; el archivo no cambia.
+
 Kioku no copia, mueve ni modifica tus cómics. "Quitar de la biblioteca" solo
 elimina la ficha y su progreso.
 
