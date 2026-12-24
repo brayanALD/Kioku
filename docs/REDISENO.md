@@ -3,7 +3,8 @@
 Plan de la segunda gran fase de Kioku. Recoge la auditoría, el análisis de Folio, la matriz
 de funcionalidades, la arquitectura y el orden de trabajo.
 
-**Estado:** Fase 1 (auditoría) terminada el 24-12-2026. Fases 2 a 6 pendientes.
+**Estado:** Fase 1 (auditoría) terminada y Fase 2 (diseño) propuesta el 24-12-2026, a falta de
+aprobación. Fases 3 a 6 pendientes.
 
 ## 1. Auditoría de Kioku
 
@@ -198,3 +199,53 @@ ui/src/
 | 6. Validación | Temas, resoluciones, memoria y regresión | Resultados anotados en este documento |
 
 No se publica nada en GitHub hasta la autorización expresa.
+
+## 8. Propuesta de diseño
+
+Preparada en Claude Design: biblioteca en los cuatro temas, Organizar, Apariencia, controles,
+lector y modo libro interactivo.
+
+### Principios
+
+- **La portada manda.** La interfaz usa grises casi neutros y un solo acento, el bermellón del
+  logo. El color lo ponen los cómics.
+- **Nada tapa una portada.** Los datos van debajo o al lado, nunca sobre el título.
+- **Un solo tipo de letra:** M PLUS 1, de la misma familia que el logo, con pesos de 500 a 800.
+  Tamaño mínimo de 13 px.
+- **Formas:** 24 px de radio en paneles, 22 en tarjetas, 14 en botones y 12 dentro de ellos.
+
+### Temas
+
+| | Oscuro | Claro | Cristal oscuro | Cristal claro |
+|---|---|---|---|---|
+| Fondo | `#141416` | `#e8e7ea` | `#0c0d13` y malla | `#eceef4` y malla |
+| Panel | `#1c1c1f` | `#f2f1f4` | `#101119` al 60 % | blanco al 62 % |
+| Texto | `#f4f2ef` | `#1a191d` | `#ffffff` | `#17181f` |
+| Texto secundario | `#b6b3ba` | `#55525c` | `#e3e4ec` | `#424552` |
+| Acento | `#ff6d50` | `#b32812` | `#ff9a82` | `#ad2511` |
+| Menor contraste de texto | 4,9 | 4,7 | 4,8 | 4,7 |
+
+El contraste se ha calculado en el peor punto de la malla inicial. Con mallas propias, el
+editor lo recalcula y avisa si baja de 4,5.
+
+### Relieve
+
+Solo en controles: botones, selectores, interruptores y deslizadores. Siempre llevan borde. Al
+pulsar, la sombra pasa de fuera a dentro y el icono toma el color de acento; el estado inactivo
+pierde la sombra y su borde es discontinuo. Sobre ilustraciones no hay luz blanca alrededor.
+
+### Biblioteca
+
+- El panel lateral flota y agrupa secciones, colecciones, tema y configuración.
+- Bento de ocho columnas. Tamaños: pequeña 1×2, media 2×2, vertical 2×3, alta 2×4, ancha 3×3 y
+  grande 4×4. Con menos de 820 px pasa a cuatro columnas.
+- Organizar es un modo aparte: arrastrar, mover con botones, cambiar tamaño, destacar, quitar,
+  espaciado, varias distribuciones y restaurar.
+
+### Lector
+
+- Controles flotantes de cristal que se ocultan solos; la página ocupa todo el alto.
+- El selector Una, Dos y Libro está siempre a la vista. Manga es un interruptor aparte, porque
+  se combina con los tres.
+- Libro: cuatro ambientes de luz, intensidad, dirección, sombras, conservación del color,
+  inclinación y duración.
