@@ -255,7 +255,7 @@ pub fn remove_from_collection(
 }
 
 /// Hace algo con la biblioteca y convierte sus errores en mensajes.
-fn with_library<T>(
+pub fn with_library<T>(
     state: &AppState,
     work: impl FnOnce(&Library) -> Result<T, LibraryError>,
 ) -> Result<T, String> {

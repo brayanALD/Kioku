@@ -4,6 +4,7 @@
 mod collections;
 mod details;
 mod fingerprint;
+mod layouts;
 mod reading;
 mod scan;
 mod schema;
@@ -15,6 +16,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 pub use collections::Collection;
 pub use fingerprint::{fingerprint, folder_fingerprint};
+pub use layouts::{Layout, Tile, TileSize, TileTarget};
 pub use reading::ReadingMode;
 pub use scan::{ScanResult, scan_folder};
 
@@ -28,9 +30,9 @@ pub enum LibraryError {
     NewerSchema,
     #[error("La ruta del archivo contiene caracteres no válidos.")]
     InvalidPath,
-    #[error("Escribe un nombre para la colección.")]
+    #[error("Escribe un nombre.")]
     EmptyName,
-    #[error("Ya existe una colección con ese nombre.")]
+    #[error("Ese nombre ya está en uso.")]
     RepeatedName,
 }
 

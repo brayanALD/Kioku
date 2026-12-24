@@ -2,6 +2,7 @@
 //! - `comic://localhost/page/<apertura>/<página>`: página del cómic abierto.
 //! - `comic://localhost/thumb/<apertura>/<página>`: su miniatura.
 //! - `comic://localhost/cover/<cómic>`: portada de la biblioteca.
+//! - `comic://localhost/cover-large/<cómic>`: la misma, para tarjetas grandes.
 //!
 //! Así viajan los bytes originales, sin convertirlos a texto ni copiarlos al disco.
 
@@ -21,7 +22,7 @@ pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
                 .thumbnail(&book, index)
                 .map_err(|error| error.to_string())
         }),
-        Some(Address::Cover(comic)) => Some(covers::cover(state, comic)),
+        Some(Address::Cover { comic, large }) => Some(covers::cover(state, comic, large)),
         None => None,
     };
     match image {
@@ -39,7 +40,7 @@ pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
 enum Address {
     Page { book: u64, index: usize },
     Thumbnail { book: u64, index: usize },
-    Cover(i64),
+    Cover { comic: i64, large: bool },
 }
 
 fn parse(path: &str) -> Option<Address> {
@@ -54,7 +55,10 @@ fn parse(path: &str) -> Option<Address> {
                 Address::Thumbnail { book, index }
             })
         }
-        "cover" => Some(Address::Cover(rest.parse().ok()?)),
+        "cover" | "cover-large" => Some(Address::Cover {
+            comic: rest.parse().ok()?,
+            large: kind == "cover-large",
+        }),
         _ => None,
     }
 }
@@ -98,7 +102,9 @@ mod tests {
             parse("/thumb/17/3"),
             Some(Address::Thumbnail { book: 17, index: 3 })
         );
-        assert_eq!(parse("/cover/5"), Some(Address::Cover(5)));
+        for (path, large) in [("/cover/5", false), ("/cover-large/5", true)] {
+            assert_eq!(parse(path), Some(Address::Cover { comic: 5, large }));
+        }
         for path in [
             "",
             "/",

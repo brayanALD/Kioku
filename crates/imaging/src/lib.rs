@@ -16,6 +16,11 @@ pub const COVER: MaxSize = MaxSize {
     width: 400,
     height: 600,
 };
+/// Portada para las tarjetas grandes de la biblioteca.
+pub const LARGE_COVER: MaxSize = MaxSize {
+    width: 900,
+    height: 1350,
+};
 /// Miniatura para el índice de páginas.
 pub const THUMBNAIL: MaxSize = MaxSize {
     width: 200,

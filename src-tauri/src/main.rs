@@ -4,6 +4,7 @@
 mod commands;
 mod covers;
 mod import;
+mod layouts;
 mod memory;
 mod page_protocol;
 mod state;
@@ -94,6 +95,9 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::delete_collection,
             commands::add_to_collection,
             commands::remove_from_collection,
+            layouts::layouts,
+            layouts::save_layout,
+            layouts::delete_layout,
             commands::import_files,
             commands::import_folder,
             commands::cancel_import,

@@ -58,6 +58,28 @@ const MIGRATIONS: &[&str] = &[
          PRIMARY KEY (collection_id, comic_id)
      ) WITHOUT ROWID;
      CREATE INDEX collection_comics_comic ON collection_comics (comic_id);",
+    // 6: distribuciones Bento. Una tarjeta sin cómic, colección ni serie muestra
+    // la lectura a medias.
+    "CREATE TABLE bento_layouts (
+         id        INTEGER PRIMARY KEY AUTOINCREMENT,
+         name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+         cell      INTEGER NOT NULL,
+         gap       INTEGER NOT NULL,
+         dense     INTEGER NOT NULL,
+         show_rest INTEGER NOT NULL
+     );
+     CREATE TABLE bento_tiles (
+         layout_id     INTEGER NOT NULL REFERENCES bento_layouts (id) ON DELETE CASCADE,
+         position      INTEGER NOT NULL,
+         size          TEXT NOT NULL,
+         featured      INTEGER NOT NULL,
+         comic_id      INTEGER REFERENCES comics (id) ON DELETE CASCADE,
+         collection_id INTEGER REFERENCES collections (id) ON DELETE CASCADE,
+         series        TEXT,
+         PRIMARY KEY (layout_id, position)
+     ) WITHOUT ROWID;
+     CREATE INDEX bento_tiles_comic ON bento_tiles (comic_id);
+     CREATE INDEX bento_tiles_collection ON bento_tiles (collection_id);",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.

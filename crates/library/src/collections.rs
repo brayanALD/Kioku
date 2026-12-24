@@ -116,7 +116,7 @@ impl Library {
     }
 }
 
-fn valid_name(name: &str) -> Result<&str, LibraryError> {
+pub(crate) fn valid_name(name: &str) -> Result<&str, LibraryError> {
     let name = name.trim();
     if name.is_empty() {
         return Err(LibraryError::EmptyName);
@@ -124,7 +124,7 @@ fn valid_name(name: &str) -> Result<&str, LibraryError> {
     Ok(name)
 }
 
-fn name_error(error: rusqlite::Error) -> LibraryError {
+pub(crate) fn name_error(error: rusqlite::Error) -> LibraryError {
     if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) {
         LibraryError::RepeatedName
     } else {

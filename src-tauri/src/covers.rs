@@ -3,23 +3,28 @@
 use std::{fs, io, path::Path};
 
 use comic_formats::PageImage;
-use comic_imaging::COVER;
+use comic_imaging::{COVER, LARGE_COVER};
 
 use crate::state::{AppState, NewComic, new_id, open_source};
 
 /// Páginas que se prueban si las primeras están dañadas.
 const ATTEMPTS: usize = 3;
 
-pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
+pub fn cover(state: &AppState, comic_id: i64, large: bool) -> Result<PageImage, String> {
+    let (size, mark) = if large {
+        (LARGE_COVER, "-grande")
+    } else {
+        (COVER, "")
+    };
     let comic = state.comic(comic_id)?;
     let cached = match &comic.fingerprint {
-        Some(fingerprint) => state.covers_dir.join(format!("{fingerprint}.jpg")),
+        Some(fingerprint) => state.covers_dir.join(format!("{fingerprint}{mark}.jpg")),
         // Lectura guardada por una versión anterior: ahora se completa su ficha.
         None => {
             let mut source = open_source(&comic.path).map_err(|error| error.to_string())?;
             let (comic, _) = state.register(&NewComic::read(&comic.path, &mut *source)?)?;
             let fingerprint = comic.fingerprint.unwrap_or_default();
-            state.covers_dir.join(format!("{fingerprint}.jpg"))
+            state.covers_dir.join(format!("{fingerprint}{mark}.jpg"))
         }
     };
     if let Some(cover) = read_cached(&cached) {
@@ -36,7 +41,7 @@ pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
         .find_map(|index| source.read_page(index).ok())
         .ok_or("Ninguna de las primeras páginas se puede leer.")?;
     // AVIF y otras variantes que no sabemos reducir: las mostrará la propia ventana.
-    let Ok(bytes) = comic_imaging::reduce(&page.bytes, COVER) else {
+    let Ok(bytes) = comic_imaging::reduce(&page.bytes, size) else {
         return Ok(page);
     };
     // Sin caché todo funciona, solo que más lento la próxima vez.
@@ -84,13 +89,17 @@ mod tests {
         let comic = NewComic::read(&path, &mut *source).unwrap();
         let (comic, _) = state.register(&comic).unwrap();
 
-        let first = cover(&state, comic.id).unwrap();
+        let first = cover(&state, comic.id, false).unwrap();
         assert_eq!(first.mime, "image/jpeg");
         assert_eq!(fs::read_dir(&state.covers_dir).unwrap().count(), 1);
 
+        cover(&state, comic.id, true).unwrap();
+        assert_eq!(fs::read_dir(&state.covers_dir).unwrap().count(), 2);
+
         // Sin el archivo original, solo puede venir de la caché.
         fs::remove_file(&path).unwrap();
-        assert_eq!(cover(&state, comic.id).unwrap().bytes, first.bytes);
-        assert!(cover(&state, 999).is_err());
+        assert_eq!(cover(&state, comic.id, false).unwrap().bytes, first.bytes);
+        assert!(cover(&state, comic.id, true).is_ok());
+        assert!(cover(&state, 999, false).is_err());
     }
 }

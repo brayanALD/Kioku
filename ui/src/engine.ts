@@ -59,6 +59,36 @@ export interface Collection {
   comics: number[];
 }
 
+/** Tamaño de una tarjeta Bento, de menor a mayor. */
+export type TileSize = "small" | "medium" | "portrait" | "tall" | "wide" | "large";
+
+/** Lo que muestra una tarjeta. `continue` es la lectura a medias más reciente. */
+export type TileTarget =
+  | { kind: "continue" }
+  | { kind: "comic" | "collection"; value: number }
+  | { kind: "series"; value: string };
+
+export interface Tile {
+  target: TileTarget;
+  size: TileSize;
+  featured: boolean;
+}
+
+/** Distribución Bento guardada. */
+export interface Layout {
+  name: string;
+  /** Ancho aproximado de una celda, en píxeles. */
+  cell: number;
+  gap: number;
+  /** Las tarjetas pequeñas suben a rellenar los huecos. */
+  dense: boolean;
+  /** Tras las tarjetas elegidas sigue el resto de la biblioteca. */
+  showRest: boolean;
+  tiles: Tile[];
+}
+
+export type SavedLayout = Layout & { id: number };
+
 export interface ImportProgress {
   done: number;
   total: number;
@@ -94,6 +124,10 @@ export const engine = {
   deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
   addToCollection: (id: number, comics: number[]) => invoke<void>("add_to_collection", { id, comics }),
   removeFromCollection: (id: number, comic: number) => invoke<void>("remove_from_collection", { id, comic }),
+  layouts: () => invoke<SavedLayout[]>("layouts"),
+  /** Reemplaza la distribución `id`, o crea una si es `null`. Devuelve su número. */
+  saveLayout: (id: number | null, layout: Layout) => invoke<number>("save_layout", { id, layout }),
+  deleteLayout: (id: number) => invoke<void>("delete_layout", { id }),
   import(kind: ImportKind, listener: (progress: ImportProgress) => void) {
     const onProgress = new Channel<ImportProgress>(listener);
     return invoke<ImportSummary | null>(`import_${kind}`, { onProgress });
@@ -114,4 +148,5 @@ const IMAGES = convertFileSrc("", "comic");
 
 export const pageUrl = (openedId: number, page: number) => `${IMAGES}page/${openedId}/${page}`;
 export const thumbnailUrl = (openedId: number, page: number) => `${IMAGES}thumb/${openedId}/${page}`;
-export const coverUrl = (comicId: number) => `${IMAGES}cover/${comicId}`;
+export const coverUrl = (comicId: number, large = false) =>
+  `${IMAGES}${large ? "cover-large" : "cover"}/${comicId}`;
