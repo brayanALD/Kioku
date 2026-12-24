@@ -3,7 +3,10 @@ resolver = "3"
 members = ["crates/core", "crates/formats", "crates/imaging", "crates/library", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.9.0"
+authors = ["Brayan Aldana"]
+license = "MIT"
+publish = false
 edition = "2024"
 rust-version = "1.101"
 
