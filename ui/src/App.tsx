@@ -12,7 +12,7 @@ export function App() {
 
   return (
     <main className="welcome">
-      <h1>Lector de cómics</h1>
+      <h1>Kioku</h1>
       <p>La base está lista. La apertura de archivos CBZ llega en la siguiente etapa.</p>
       <p className="status" role="status">
         {status}

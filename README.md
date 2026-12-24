@@ -1,7 +1,7 @@
-# Lector de cómics
+# Kioku
 
 Lector de cómics y manga para escritorio, hecho con Rust, Tauri 2 y React.
-Nombre provisional.
+Kioku significa "memoria" en japonés: la aplicación recordará dónde quedó cada lectura.
 
 **Estado:** base del proyecto. Todavía no abre cómics; el primer formato será CBZ.
 

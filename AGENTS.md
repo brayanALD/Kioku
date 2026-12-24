@@ -1,7 +1,7 @@
 # Guía del proyecto
 
-Lector de cómics y manga de escritorio, local y rápido. Rust + Tauri 2 en el motor;
-React + TypeScript en la interfaz. El nombre "Lector de Cómics" es provisional.
+Kioku ("memoria" en japonés) es un lector de cómics y manga de escritorio, local y rápido. Rust + Tauri 2 en el motor;
+React + TypeScript en la interfaz.
 
 La persona dueña del proyecto está aprendiendo Rust: explica los conceptos nuevos
 de forma sencilla y en español.
