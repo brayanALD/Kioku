@@ -15,6 +15,7 @@ de forma sencilla y en español.
 | `crates/imaging` | Reduce páginas a portadas |
 | `crates/library` | Biblioteca y progreso en SQLite; busca archivos en carpetas |
 | `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve páginas y portadas |
+| `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 
 ## Reglas de arquitectura
@@ -63,7 +64,8 @@ de forma sencilla y en español.
 ## Convenciones
 
 - Código e identificadores en inglés; interfaz y documentación en español.
-- Versiones estables y dependencias justificadas. Conserva los archivos `lock`.
+- Versiones estables y dependencias justificadas, con licencia compatible con MIT (nada de
+  GPL ni AGPL). Conserva los archivos `lock`.
 - Los iconos son de Lucide y acompañan a un texto; si solo se ve el icono, el botón lleva
   `aria-label` y `title`.
 - Las animaciones son breves y respetan la preferencia del sistema.
@@ -77,6 +79,7 @@ de forma sencilla y en español.
 | `pnpm install` | Instala las dependencias de la interfaz |
 | `pnpm app` | Abre la aplicación en modo desarrollo |
 | `pnpm app:build` | Genera el ejecutable y el instalador |
+| `pnpm notices` | Actualiza las licencias de terceros; hazlo si cambian las dependencias |
 | `cargo test --workspace` | Ejecuta las pruebas de Rust |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Busca errores comunes |
 | `cargo fmt --all --check` | Comprueba el formato |

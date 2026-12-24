@@ -1,0 +1,45 @@
+# Al subir una etiqueta como v1.0.0, crea el instalador y un borrador de publicación.
+# El borrador no es visible hasta que alguien lo revisa y lo publica.
+name: Publicar
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Comprobar que la etiqueta coincide con la versión
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version" || {
+            echo "::error::La etiqueta es $GITHUB_REF_NAME, pero la versión es $version"
+            exit 1
+          }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:ui
+      - run: cargo test --workspace --locked
+      - run: pnpm app:build
+      - name: Crear el borrador con el instalador y su huella
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd target/release/bundle/nsis
+          sha256sum *.exe > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.exe SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --draft --title "Kioku ${GITHUB_REF_NAME#v}" \
+            --notes "Consulta los cambios en CHANGELOG.md."

@@ -1,26 +1,57 @@
 # Kioku
 
-Lector de cómics y manga para escritorio, hecho con Rust, Tauri 2 y React.
-Kioku significa "memoria" en japonés: la aplicación recordará dónde quedó cada lectura.
+Lector de cómics y manga para escritorio: local, rápido y sin anuncios.
+Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
 
-**Estado:** biblioteca y lector de archivos CBZ/ZIP, CBR/RAR, CB7/7Z, CBT y PDF, y de
-carpetas de imágenes. Importa carpetas completas,
-muestra portadas y recuerda la última página aunque muevas el archivo (vuelve a
-importar su nueva carpeta). El lector tiene modo manga, doble página,
-zoom, pantalla completa, miniaturas y marcadores.
+- **Formatos:** CBZ/ZIP, CBR/RAR, CB7/7Z, CBT, PDF y carpetas de imágenes (JPG, PNG, GIF,
+  WEBP y AVIF).
+- **Biblioteca:** portadas, búsqueda, series, autores, editoriales, géneros, favoritos,
+  colecciones propias y lectura reciente.
+- **Lector:** modo manga, doble página, zoom, pantalla completa, miniaturas, marcadores y
+  atajos configurables.
+- **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
 
-Una carpeta cuenta como cómic si contiene al menos tres imágenes, son mayoría entre
-sus archivos y no hay otros cómics en ella. Cada subcarpeta se valora por separado.
+Está hecho con Rust, Tauri 2 y React.
 
-Kioku deduce la serie, el volumen y el número por el nombre del archivo y sus carpetas,
-y lee el autor, la editorial y el género de `ComicInfo.xml` si el cómic lo incluye.
-Puedes corregirlos en Detalles; el archivo no cambia.
+## Instalación en Windows
 
-La biblioteca se puede buscar (`Ctrl+F`, sin importar acentos), ver por series, autores,
-editoriales o géneros, y organizar con favoritos y colecciones propias.
+Necesitas Windows 10 u 11 de 64 bits.
 
-Kioku no copia, mueve ni modifica tus cómics. "Quitar de la biblioteca" solo
-elimina su ficha: progreso, marcadores, datos corregidos y colecciones.
+1. Descarga `Kioku_x.y.z_x64-setup.exe` de la sección **Releases** de este repositorio.
+2. Ábrelo. Como no lleva una firma digital de pago, Windows puede mostrar "Windows protegió
+   su PC". Elige **Más información → Ejecutar de todas formas**.
+3. Sigue los pasos. Se instala solo para tu usuario y no pide permisos de administrador.
+
+Para comprobar que la descarga es la original, compara este resultado con `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\Kioku_*_x64-setup.exe
+```
+
+Kioku se ofrece para abrir archivos `.cbz`, `.cbr`, `.cb7` y `.cbt` con doble clic. Los
+`.pdf` y `.zip` siguen abriéndose con tu programa habitual; para ellos usa "Abrir con".
+
+**Actualizar:** instala la versión nueva encima. Se conservan la biblioteca y el progreso.
+
+**Desinstalar:** desde Configuración → Aplicaciones. Tus cómics no se tocan. La biblioteca
+se conserva por si vuelves, salvo que marques la opción de borrar los datos.
+
+Kioku está pensado también para macOS y Linux, pero allí aún no se ha probado.
+
+## Cómo funciona la biblioteca
+
+- **Importar:** elige una carpeta y Kioku busca los cómics también en sus subcarpetas. Los
+  archivos se quedan donde están.
+- **Carpetas de imágenes:** una carpeta cuenta como cómic si contiene al menos tres imágenes,
+  son mayoría entre sus archivos y no hay otros cómics en ella.
+- **Archivos movidos:** vuelve a importar su nueva carpeta y conservarán el progreso.
+- **Datos:** la serie, el volumen y el número salen del nombre del archivo y sus carpetas. El
+  autor, la editorial y el género, de `ComicInfo.xml` si el cómic lo incluye. Puedes
+  corregirlos en Detalles; el archivo no cambia.
+- **Quitar un cómic** solo elimina su ficha: progreso, marcadores, datos corregidos y
+  colecciones.
+
+No se pueden leer archivos protegidos con contraseña ni RAR divididos en varias partes.
 
 ## Controles del lector
 
@@ -38,16 +69,26 @@ elimina su ficha: progreso, marcadores, datos corregidos y colecciones.
 | Pantalla completa | `F` o `F11` |
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
-Al pasar página hay una transición breve si el equipo tiene activadas las animaciones;
-se puede cambiar en Ajustes. En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos.
+En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos. En la biblioteca,
+`Ctrl+F` busca sin distinguir acentos.
 
-## Desarrollo en Windows
+## Desarrollo
 
-Requisitos: Rust estable, Node.js, pnpm y Microsoft C++ Build Tools.
+Requisitos: [Rust](https://rustup.rs) estable, [Node.js](https://nodejs.org) 24,
+[pnpm](https://pnpm.io) y, en Windows, Microsoft C++ Build Tools.
 
 ```powershell
 pnpm install
+```
+
+```powershell
 pnpm app
 ```
 
-La arquitectura y las reglas de trabajo están en [AGENTS.md](AGENTS.md).
+La arquitectura y las reglas de trabajo están en [AGENTS.md](AGENTS.md), y los pasos para
+publicar una versión, en [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+## Licencia
+
+Kioku se distribuye con la [licencia MIT](LICENSE). Las licencias de las bibliotecas que
+incluye están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
