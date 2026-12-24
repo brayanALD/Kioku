@@ -10,6 +10,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const busy = useRef(false);
+  const [query, setQuery] = useState("");
   // Al volver del lector, la biblioteca sigue donde estaba.
   const scrollOffset = useRef(0);
 
@@ -44,6 +45,8 @@ export function App() {
         openError={error}
         onDismissError={() => setError(null)}
         onOpen={(id) => void open(() => engine.openComic(id))}
+        query={query}
+        onQuery={setQuery}
         scrollOffset={scrollOffset}
       />
       {opening && (

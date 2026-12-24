@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
-import { engine, type Comic, type ImportKind } from "../engine";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { engine, type Collection, type Comic, type ImportKind } from "../engine";
 import { Logo } from "../Logo";
 import { usePreference, type Theme } from "../preferences";
-import { arrange, SECTIONS, SORTS, toContinue, type Sort } from "./collection";
-import { ComicList, type View } from "./ComicList";
+import { arrange, SORTS, toContinue, type Sort } from "./collection";
+import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
 import { ImportStatus, type ImportState } from "./ImportStatus";
-import { SECTION_NAMES, Sidebar } from "./Sidebar";
+import { NameDialog } from "./NameDialog";
+import { comicsIn, FIELDS, groupBy, placeKey, search, usePlace, type Place } from "./places";
+import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
+import type { View } from "./VirtualGrid";
 
 const SORT_NAMES: Record<Sort, string> = {
   title: "Nombre",
@@ -16,33 +19,56 @@ const SORT_NAMES: Record<Sort, string> = {
 const VIEWS = ["grid", "list"] as const;
 const VIEW_NAMES: Record<View, string> = { grid: "Cuadrícula", list: "Lista" };
 
+/** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
+type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
+
 interface Props {
   theme: Theme;
   onTheme: (theme: Theme) => void;
   openError: string | null;
   onDismissError: () => void;
   onOpen: (id: number) => void;
+  /** La búsqueda se conserva al volver del lector. */
+  query: string;
+  onQuery: (query: string) => void;
   scrollOffset: RefObject<number>;
 }
 
-export function Library({ theme, onTheme, openError, onDismissError, onOpen, scrollOffset }: Props) {
+export function Library(props: Props) {
+  const { theme, onTheme, openError, onDismissError, onOpen, query, onQuery, scrollOffset } = props;
   const [comics, setComics] = useState<Comic[] | null>(null);
+  const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState<ImportState>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [section, setSection] = usePreference("section", SECTIONS);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [savedPlace, setPlace] = usePlace();
   const [sort, setSort] = usePreference("sort", SORTS);
   const [view, setView] = usePreference<View>("view", VIEWS);
+  const searchBox = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setComics(await engine.libraryComics());
+      const [allComics, allCollections] = await Promise.all([engine.libraryComics(), engine.collections()]);
+      setComics(allComics);
+      setCollections(allCollections);
     } catch (reason) {
-      setComics([]);
+      setComics((current) => current ?? []);
       setError(String(reason));
     }
   }, []);
   useEffect(() => void refresh(), [refresh]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!event.ctrlKey || event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      searchBox.current?.select();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function runImport(kind: ImportKind) {
     setError(null);
@@ -76,14 +102,42 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
     change();
   }
 
-  const shown = useMemo(() => arrange(comics ?? [], section, sort), [comics, section, sort]);
+  function goTo(next: Place) {
+    restartScroll(() => {
+      onQuery("");
+      setDeleting(false);
+      setPlace(next);
+    });
+  }
+
+  // Una colección borrada ya no es un lugar al que volver.
+  const place: Place =
+    savedPlace.kind === "collection" && !collections.some(({ id }) => id === savedPlace.id)
+      ? { kind: "all" }
+      : savedPlace;
+  const searching = query.trim() !== "";
+  const key = placeKey(place);
+
+  const shown = useMemo(() => {
+    const all = comics ?? [];
+    if (searching) return arrange(search(all, query), "title");
+    return arrange(comicsIn(place, all, collections), place.kind === "recent" ? "read" : sort);
+    // `key` representa a `place`, que se crea en cada dibujado.
+  }, [comics, collections, key, sort, query, searching]);
+  const groups = useMemo(
+    () => (place.kind === "groups" ? groupBy(arrange(comics ?? [], "title"), place.field) : null),
+    [comics, key],
+  );
   const current = useMemo(() => toContinue(comics ?? []), [comics]);
+  const entries = useMemo(() => navigation(comics ?? []), [comics]);
   if (!comics) return null;
 
   const selected = comics.find((comic) => comic.id === selectedId);
-  const readCount = comics.filter((comic) => comic.readOrder !== null).length;
   const running = importing?.kind === "running";
   const message = openError ?? error;
+  const collection = place.kind === "collection" ? collections.find(({ id }) => id === place.id) : undefined;
+  const showGroups = groups !== null && !searching;
+  const title = searching ? "Resultados" : placeName(place, collection);
 
   const importButtons = (
     <>
@@ -99,9 +153,11 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
   return (
     <div className="library">
       <Sidebar
-        section={section}
-        counts={{ all: comics.length, recent: readCount }}
-        onSection={(name) => restartScroll(() => setSection(name))}
+        place={searching ? null : place}
+        entries={entries}
+        collections={collections}
+        onPlace={goTo}
+        onNewCollection={() => setNaming({ kind: "create", comics: [] })}
         current={current}
         onOpen={onOpen}
         theme={theme}
@@ -109,8 +165,27 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
       />
       <main className="library-main">
         <header className="toolbar">
-          <h1>{SECTION_NAMES[section]}</h1>
-          {comics.length > 0 && importButtons}
+          {place.kind === "group" && !searching && (
+            <button className="button" onClick={() => goTo({ kind: "groups", field: place.field })}>
+              ← {FIELD_NAMES[place.field]}
+            </button>
+          )}
+          <h1 title={title}>{title}</h1>
+          {comics.length > 0 && (
+            <>
+              <input
+                ref={searchBox}
+                type="search"
+                className="search"
+                placeholder="Buscar (Ctrl+F)"
+                aria-label="Buscar en toda la biblioteca"
+                value={query}
+                onChange={(event) => restartScroll(() => onQuery(event.target.value))}
+                onKeyDown={(event) => event.key === "Escape" && onQuery("")}
+              />
+              {place.kind === "all" && !searching && importButtons}
+            </>
+          )}
         </header>
 
         {message && (
@@ -128,23 +203,36 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
           </div>
         )}
         <ImportStatus state={importing} onDismiss={() => setImporting(null)} />
+        {deleting && collection && !searching && (
+          <div className="notice error" role="alert">
+            <p>¿Eliminar la colección "{collection.name}"? Sus cómics seguirán en la biblioteca.</p>
+            <button
+              className="button danger"
+              onClick={() => {
+                goTo({ kind: "all" });
+                void change(engine.deleteCollection(collection.id));
+              }}
+            >
+              Eliminar
+            </button>
+            <button className="button" autoFocus onClick={() => setDeleting(false)}>
+              Cancelar
+            </button>
+          </div>
+        )}
 
         {comics.length === 0 ? (
-          <div className="empty">
-            <Logo size={104} />
-            <h2>Tu biblioteca está vacía</h2>
-            <p>Importa cómics CBZ, CBR, CBT o PDF, y carpetas de imágenes. Los archivos se quedan donde están y nunca se modifican.</p>
+          <Empty title="Tu biblioteca está vacía" logo>
+            <p>
+              Importa cómics CBZ, CBR, CBT o PDF, y carpetas de imágenes. Los archivos se quedan donde están y nunca se
+              modifican.
+            </p>
             <div className="empty-actions">{importButtons}</div>
-          </div>
-        ) : shown.length === 0 ? (
-          <div className="empty">
-            <h2>Aún no has leído nada</h2>
-            <p>Los cómics que abras aparecerán aquí.</p>
-          </div>
+          </Empty>
         ) : (
           <>
             <div className="view-options">
-              {section === "all" && (
+              {!showGroups && !searching && place.kind !== "recent" && shown.length > 0 && (
                 <label>
                   Ordenar por{" "}
                   <select value={sort} onChange={(event) => restartScroll(() => setSort(event.target.value as Sort))}>
@@ -156,6 +244,24 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
                   </select>
                 </label>
               )}
+              {(searching || place.kind === "group") && shown.length > 0 && (
+                <AddAll
+                  collections={collections}
+                  count={shown.length}
+                  onAdd={(id) => void change(engine.addToCollection(id, ids(shown)))}
+                  onCreate={() => setNaming({ kind: "create", comics: ids(shown) })}
+                />
+              )}
+              {collection && !searching && (
+                <>
+                  <button className="button" onClick={() => setNaming({ kind: "rename", collection })}>
+                    Renombrar
+                  </button>
+                  <button className="button" onClick={() => setDeleting(true)}>
+                    Eliminar colección
+                  </button>
+                </>
+              )}
               <div className="segmented" role="group" aria-label="Vista">
                 {VIEWS.map((name) => (
                   <button key={name} aria-pressed={view === name} onClick={() => restartScroll(() => setView(name))}>
@@ -164,16 +270,36 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
                 ))}
               </div>
             </div>
-            <ComicList
-              // Otra disposición empieza desde arriba.
-              key={`${section}-${sort}-${view}`}
-              comics={shown}
-              view={view}
-              selectedId={selectedId}
-              onOpen={onOpen}
-              onDetails={setSelectedId}
-              scrollOffset={scrollOffset}
-            />
+            {showGroups && place.kind === "groups" ? (
+              groups.length > 0 ? (
+                <GroupList
+                  key={`${key}-${view}`}
+                  groups={groups}
+                  view={view}
+                  onOpen={(value) => goTo({ kind: "group", field: place.field, value })}
+                  scrollOffset={scrollOffset}
+                />
+              ) : (
+                <Empty title="Aquí no hay nada todavía">
+                  <p>Completa los datos de tus cómics en Detalles → Editar datos.</p>
+                </Empty>
+              )
+            ) : shown.length > 0 ? (
+              <ComicList
+                // Otra disposición empieza desde arriba.
+                key={searching ? `buscar-${view}` : `${key}-${sort}-${view}`}
+                comics={shown}
+                view={view}
+                showDay={place.kind === "recent" && !searching}
+                selectedId={selectedId}
+                onOpen={onOpen}
+                onDetails={setSelectedId}
+                scrollOffset={scrollOffset}
+                restartKey={query}
+              />
+            ) : (
+              <EmptyPlace place={place} query={searching ? query : null} />
+            )}
           </>
         )}
       </main>
@@ -181,7 +307,17 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
         <Details
           key={selected.id}
           comic={selected}
+          collections={collections}
           onOpen={() => onOpen(selected.id)}
+          onFavorite={(favorite) => void change(engine.setFavorite(selected.id, favorite))}
+          onRead={(read) => void change(engine.setRead(selected.id, read))}
+          onExplore={(field, value) => goTo({ kind: "group", field, value })}
+          onCollection={(id, included) =>
+            void change(
+              included ? engine.addToCollection(id, [selected.id]) : engine.removeFromCollection(id, selected.id),
+            )
+          }
+          onNewCollection={() => setNaming({ kind: "create", comics: [selected.id] })}
           onEdit={(details) => void change(engine.editDetails(selected.id, details))}
           onDetect={() => void change(engine.detectDetails(selected.id))}
           onRemove={() => {
@@ -191,6 +327,117 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
           onClose={() => setSelectedId(null)}
         />
       )}
+      {naming && (
+        <NameDialog
+          title={naming.kind === "create" ? "Nueva colección" : "Renombrar colección"}
+          initial={naming.kind === "create" ? "" : naming.collection.name}
+          action={naming.kind === "create" ? "Crear" : "Guardar"}
+          onSubmit={async (name) => {
+            if (naming.kind === "create") await engine.createCollection(name, naming.comics);
+            else await engine.renameCollection(naming.collection.id, name);
+            await refresh();
+          }}
+          onClose={() => setNaming(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+const ids = (comics: Comic[]) => comics.map((comic) => comic.id);
+
+/** Secciones de la barra lateral. Autores y similares solo salen si hay alguno. */
+function navigation(comics: Comic[]): NavEntry[] {
+  const count = (place: Place) => comicsIn(place, comics, []).length;
+  const grouped = FIELDS.map((field) => ({
+    place: { kind: "groups", field } as const,
+    name: FIELD_NAMES[field],
+    count: groupBy(comics, field).length,
+  })).filter((entry) => entry.count > 0);
+  return [
+    { place: { kind: "all" }, name: "Biblioteca", count: comics.length },
+    ...grouped,
+    { place: { kind: "favorites" }, name: "Favoritos", count: count({ kind: "favorites" }) },
+    { place: { kind: "recent" }, name: "Lectura reciente", count: count({ kind: "recent" }) },
+  ];
+}
+
+function placeName(place: Place, collection: Collection | undefined): string {
+  switch (place.kind) {
+    case "groups":
+      return FIELD_NAMES[place.field];
+    case "group":
+      return place.value;
+    case "collection":
+      return collection?.name ?? "";
+    default:
+      return { all: "Biblioteca", favorites: "Favoritos", recent: "Lectura reciente" }[place.kind];
+  }
+}
+
+interface AddAllProps {
+  collections: Collection[];
+  count: number;
+  onAdd: (collection: number) => void;
+  onCreate: () => void;
+}
+
+/** Añade a una colección todos los cómics que se están viendo. */
+function AddAll({ collections, count, onAdd, onCreate }: AddAllProps) {
+  return (
+    <select
+      value=""
+      aria-label="Añadir a una colección los cómics mostrados"
+      onChange={({ target: { value } }) => (value === "new" ? onCreate() : onAdd(Number(value)))}
+    >
+      <option value="" disabled>
+        {count === 1 ? "Añadir a colección…" : `Añadir los ${count} a colección…`}
+      </option>
+      {collections.map(({ id, name }) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+      <option value="new">Nueva colección…</option>
+    </select>
+  );
+}
+
+function EmptyPlace({ place, query }: { place: Place; query: string | null }) {
+  if (query !== null) {
+    return (
+      <Empty title="Sin resultados">
+        <p>Ningún cómic contiene "{query.trim()}" en su nombre, serie, autor, editorial o género.</p>
+      </Empty>
+    );
+  }
+  if (place.kind === "favorites") {
+    return (
+      <Empty title="Aún no tienes favoritos">
+        <p>Márcalos desde los Detalles de un cómic.</p>
+      </Empty>
+    );
+  }
+  if (place.kind === "recent") {
+    return (
+      <Empty title="Aún no has leído nada">
+        <p>Los cómics que abras aparecerán aquí.</p>
+      </Empty>
+    );
+  }
+  return (
+    <Empty title="Aquí no hay cómics">
+      <p>Añádelos desde sus Detalles, o todos a la vez desde una serie o una búsqueda.</p>
+    </Empty>
+  );
+}
+
+function Empty({ title, logo = false, children }: { title: string; logo?: boolean; children: ReactNode }) {
+  return (
+    <div className="empty">
+      {logo && <Logo size={104} />}
+      <h2>{title}</h2>
+      {children}
     </div>
   );
 }

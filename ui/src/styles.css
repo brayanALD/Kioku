@@ -118,6 +118,33 @@ body {
   cursor: pointer;
 }
 
+.nav-item strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.75rem 0.25rem;
+}
+
+.nav-title h2 {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.nav-title .button {
+  min-height: 32px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
 .nav-item span {
   color: var(--ink-soft);
   font-size: 0.875rem;
@@ -192,8 +219,21 @@ body {
   padding: 1.25rem 1.5rem 0.75rem;
 }
 
+.toolbar .search {
+  flex: 0 1 15rem;
+  min-width: 10rem;
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
 .toolbar h1 {
-  margin-right: auto;
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1.625rem;
 }
 
@@ -408,6 +448,79 @@ progress {
   background: var(--accent);
 }
 
+.cover-favorite {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+  color: #ffcf4d;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+/* Un grupo se ve como varias portadas apiladas. */
+.comics-grid .group-open .cover {
+  box-shadow: 4px -4px 0 -1px var(--surface), 4px -4px 0 0 var(--line), 8px -8px 0 -2px var(--surface),
+    8px -8px 0 -1px var(--line);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.view-options .button {
+  min-height: 36px;
+  padding: 0.25rem 0.875rem;
+}
+
+.name-dialog {
+  width: min(24rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.name-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.name-dialog form,
+.name-dialog label {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.name-dialog form {
+  gap: 1rem;
+}
+
+.name-dialog h2 {
+  font-size: 1.125rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
 .comic-details {
   min-height: 36px;
   padding: 0.25rem 0.75rem;
@@ -525,7 +638,7 @@ progress {
   font-size: 0.875rem;
 }
 
-.library input {
+.library :where(input:not([type="checkbox"])) {
   width: 100%;
   min-width: 0;
   min-height: 36px;

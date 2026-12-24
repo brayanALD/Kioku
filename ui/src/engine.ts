@@ -45,10 +45,17 @@ export interface Comic {
   path: string;
   page: number;
   pageCount: number;
-  /** Mayor es más reciente; `null` si nunca se abrió. */
+  /** Mayor es más reciente; `null` si no se ha empezado y 0 si solo se marcó como leído. */
   readOrder: number | null;
   /** Última lectura, en segundos desde 1970. */
   readAt: number | null;
+  favorite: boolean;
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  comics: number[];
 }
 
 export interface ImportProgress {
@@ -73,6 +80,14 @@ export const engine = {
   removeComic: (id: number) => invoke<void>("remove_comic", { id }),
   editDetails: (id: number, details: ComicDetails) => invoke<void>("edit_details", { id, details }),
   detectDetails: (id: number) => invoke<void>("detect_details", { id }),
+  setFavorite: (id: number, favorite: boolean) => invoke<void>("set_favorite", { id, favorite }),
+  setRead: (id: number, read: boolean) => invoke<void>("set_read", { id, read }),
+  collections: () => invoke<Collection[]>("collections"),
+  createCollection: (name: string, comics: number[]) => invoke<number>("create_collection", { name, comics }),
+  renameCollection: (id: number, name: string) => invoke<void>("rename_collection", { id, name }),
+  deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
+  addToCollection: (id: number, comics: number[]) => invoke<void>("add_to_collection", { id, comics }),
+  removeFromCollection: (id: number, comic: number) => invoke<void>("remove_from_collection", { id, comic }),
   import(kind: ImportKind, listener: (progress: ImportProgress) => void) {
     const onProgress = new Channel<ImportProgress>(listener);
     return invoke<ImportSummary | null>(`import_${kind}`, { onProgress });

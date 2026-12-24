@@ -1,29 +1,42 @@
 import { useState } from "react";
-import type { Comic, ComicDetails } from "../engine";
-import { isFinished, readingStatus } from "./collection";
+import type { Collection, Comic, ComicDetails } from "../engine";
+import { isFinished, readingDay, readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import { DetailsForm } from "./DetailsForm";
+import { FIELDS, valuesOf, type Field } from "./places";
 
-const FACTS: [keyof ComicDetails, string][] = [
-  ["series", "Serie"],
-  ["author", "Autor"],
-  ["publisher", "Editorial"],
-  ["genre", "Género"],
-];
+const FACT_NAMES: Record<Field, string> = {
+  series: "Serie",
+  author: "Autor",
+  publisher: "Editorial",
+  genre: "Género",
+};
 
 interface Props {
   comic: Comic;
+  collections: Collection[];
   onOpen: () => void;
+  onFavorite: (favorite: boolean) => void;
+  onRead: (read: boolean) => void;
+  /** Muestra los demás cómics con ese dato. */
+  onExplore: (field: Field, value: string) => void;
+  onCollection: (id: number, included: boolean) => void;
+  onNewCollection: () => void;
   onEdit: (details: ComicDetails) => void;
   onDetect: () => void;
   onRemove: () => void;
   onClose: () => void;
 }
 
-export function Details({ comic, onOpen, onEdit, onDetect, onRemove, onClose }: Props) {
+export function Details(props: Props) {
+  const { comic, collections, onOpen, onFavorite, onRead, onExplore, onCollection, onNewCollection } = props;
+  const { onEdit, onDetect, onRemove, onClose } = props;
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
-  const started = comic.readOrder !== null && !isFinished(comic);
+  const finished = isFinished(comic);
+  const started = comic.readOrder !== null && !finished;
+  const day = readingDay(comic);
+
   return (
     <aside
       className="details"
@@ -36,13 +49,23 @@ export function Details({ comic, onOpen, onEdit, onDetect, onRemove, onClose }: 
     >
       <Cover comic={comic} />
       <h2>{comic.title}</h2>
-      <p>{readingStatus(comic)}</p>
+      <p>
+        {readingStatus(comic)}
+        {day && ` · última lectura: ${day}`}
+      </p>
       <button className="button primary" autoFocus onClick={onOpen}>
         {started ? "Continuar leyendo" : "Leer"}
+      </button>
+      <button className="button" aria-pressed={comic.favorite} onClick={() => onFavorite(!comic.favorite)}>
+        {comic.favorite ? "★ En favoritos" : "☆ Añadir a favoritos"}
+      </button>
+      <button className="button" onClick={() => onRead(!finished)}>
+        {finished ? "Marcar como no leído" : "Marcar como leído"}
       </button>
       <button className="button" onClick={onClose}>
         Cerrar detalles
       </button>
+
       <h3>Datos</h3>
       {editing ? (
         <DetailsForm
@@ -60,23 +83,47 @@ export function Details({ comic, onOpen, onEdit, onDetect, onRemove, onClose }: 
       ) : (
         <>
           <dl>
-            {FACTS.filter(([name]) => comic.details[name]).map(([name, label]) => (
-              <div key={name}>
-                <dt>{label}</dt>
-                <dd>{comic.details[name]}</dd>
-              </div>
-            ))}
+            {FIELDS.map((field) => [field, valuesOf(comic, field)] as const)
+              .filter(([, values]) => values.length > 0)
+              .map(([field, values]) => (
+                <div key={field}>
+                  <dt>{FACT_NAMES[field]}</dt>
+                  {values.map((value) => (
+                    <dd key={value}>
+                      <button className="link" onClick={() => onExplore(field, value)}>
+                        {value}
+                      </button>
+                    </dd>
+                  ))}
+                </div>
+              ))}
           </dl>
           <button className="button" onClick={() => setEditing(true)}>
             Editar datos
           </button>
         </>
       )}
+
+      <h3>Colecciones</h3>
+      {collections.map(({ id, name, comics }) => (
+        <label key={id} className="check">
+          <input
+            type="checkbox"
+            checked={comics.includes(comic.id)}
+            onChange={(event) => onCollection(id, event.target.checked)}
+          />
+          {name}
+        </label>
+      ))}
+      <button className="button" onClick={onNewCollection}>
+        Nueva colección…
+      </button>
+
       <h3>Archivo</h3>
       <p className="details-path">{comic.path}</p>
       {confirming ? (
         <div className="details-confirm" role="group" aria-label="Confirmar">
-          <p>Se perderá el progreso guardado. El archivo no se borrará.</p>
+          <p>Se perderán el progreso, los marcadores y los datos corregidos. El archivo no se borrará.</p>
           <button className="button danger" onClick={onRemove}>
             Quitar
           </button>

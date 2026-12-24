@@ -46,6 +46,18 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE comics ADD COLUMN genre TEXT NOT NULL DEFAULT '';
      ALTER TABLE comics ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE comics ADD COLUMN read_at INTEGER;",
+    // 5: favoritos y colecciones personales.
+    "ALTER TABLE comics ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE collections (
+         id   INTEGER PRIMARY KEY AUTOINCREMENT,
+         name TEXT NOT NULL UNIQUE COLLATE NOCASE
+     );
+     CREATE TABLE collection_comics (
+         collection_id INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE,
+         comic_id      INTEGER NOT NULL REFERENCES comics (id) ON DELETE CASCADE,
+         PRIMARY KEY (collection_id, comic_id)
+     ) WITHOUT ROWID;
+     CREATE INDEX collection_comics_comic ON collection_comics (comic_id);",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.

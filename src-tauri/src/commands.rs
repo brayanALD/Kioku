@@ -10,7 +10,7 @@ use std::{
 };
 
 use comic_core::Details;
-use comic_library::{Comic, ReadingMode};
+use comic_library::{Collection, Comic, Library, LibraryError, ReadingMode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow, ipc::Channel};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -119,6 +119,24 @@ pub struct ComicSummary {
     read_order: Option<i64>,
     /// Segundos desde 1970.
     read_at: Option<i64>,
+    favorite: bool,
+}
+
+#[derive(Serialize)]
+pub struct CollectionSummary {
+    id: i64,
+    name: String,
+    comics: Vec<i64>,
+}
+
+impl From<Collection> for CollectionSummary {
+    fn from(collection: Collection) -> Self {
+        Self {
+            id: collection.id,
+            name: collection.name,
+            comics: collection.comics,
+        }
+    }
 }
 
 impl From<Comic> for ComicSummary {
@@ -133,6 +151,7 @@ impl From<Comic> for ComicSummary {
             page_count: comic.page_count,
             read_order: comic.read_order,
             read_at: comic.read_at,
+            favorite: comic.favorite,
         }
     }
 }
@@ -147,10 +166,7 @@ pub fn startup_comic(state: State<'_, AppState>) -> Result<Option<OpenedComic>, 
 
 #[tauri::command(async)]
 pub fn library_comics(state: State<'_, AppState>) -> Result<Vec<ComicSummary>, String> {
-    let comics = state
-        .library()?
-        .comics()
-        .map_err(|error| error.to_string())?;
+    let comics = with_library(&state, Library::comics)?;
     Ok(comics.into_iter().map(ComicSummary::from).collect())
 }
 
@@ -163,10 +179,7 @@ pub fn open_comic(state: State<'_, AppState>, id: i64) -> Result<OpenedComic, St
 /// Quita la ficha y el progreso. El archivo del cómic no se toca.
 #[tauri::command(async)]
 pub fn remove_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
-    state
-        .library()?
-        .remove(id)
-        .map_err(|error| error.to_string())
+    with_library(&state, |library| library.remove(id))
 }
 
 #[tauri::command(async)]
@@ -175,16 +188,79 @@ pub fn edit_details(
     id: i64,
     details: ComicDetails,
 ) -> Result<(), String> {
-    state
-        .library()?
-        .edit_details(id, &details.into())
-        .map_err(|error| error.to_string())
+    with_library(&state, |library| library.edit_details(id, &details.into()))
 }
 
 /// Descarta las correcciones y vuelve a detectar los datos.
 #[tauri::command(async)]
 pub fn detect_details(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     state.detect_details(id)
+}
+
+#[tauri::command(async)]
+pub fn set_favorite(state: State<'_, AppState>, id: i64, favorite: bool) -> Result<(), String> {
+    with_library(&state, |library| library.set_favorite(id, favorite))
+}
+
+#[tauri::command(async)]
+pub fn set_read(state: State<'_, AppState>, id: i64, read: bool) -> Result<(), String> {
+    with_library(&state, |library| library.set_read(id, read))
+}
+
+#[tauri::command(async)]
+pub fn collections(state: State<'_, AppState>) -> Result<Vec<CollectionSummary>, String> {
+    let collections = with_library(&state, Library::collections)?;
+    Ok(collections
+        .into_iter()
+        .map(CollectionSummary::from)
+        .collect())
+}
+
+/// Crea una colección, que puede empezar ya con cómics.
+#[tauri::command(async)]
+pub fn create_collection(
+    state: State<'_, AppState>,
+    name: String,
+    comics: Vec<i64>,
+) -> Result<i64, String> {
+    with_library(&state, |library| library.create_collection(&name, &comics))
+}
+
+#[tauri::command(async)]
+pub fn rename_collection(state: State<'_, AppState>, id: i64, name: String) -> Result<(), String> {
+    with_library(&state, |library| library.rename_collection(id, &name))
+}
+
+#[tauri::command(async)]
+pub fn delete_collection(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    with_library(&state, |library| library.delete_collection(id))
+}
+
+#[tauri::command(async)]
+pub fn add_to_collection(
+    state: State<'_, AppState>,
+    id: i64,
+    comics: Vec<i64>,
+) -> Result<(), String> {
+    with_library(&state, |library| library.add_to_collection(id, &comics))
+}
+
+#[tauri::command(async)]
+pub fn remove_from_collection(
+    state: State<'_, AppState>,
+    id: i64,
+    comic: i64,
+) -> Result<(), String> {
+    with_library(&state, |library| library.remove_from_collection(id, comic))
+}
+
+/// Hace algo con la biblioteca y convierte sus errores en mensajes.
+fn with_library<T>(
+    state: &AppState,
+    work: impl FnOnce(&Library) -> Result<T, LibraryError>,
+) -> Result<T, String> {
+    let library = state.library()?;
+    work(&library).map_err(|error| error.to_string())
 }
 
 /// Pide archivos y los importa. Devuelve `None` si se cancela el diálogo.

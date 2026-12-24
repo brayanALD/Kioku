@@ -39,7 +39,9 @@ de forma sencilla y en español.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
   el nombre (`crates/core/src/naming.rs`). Importar nunca pisa una corrección.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
-- Las listas largas se muestran virtualizadas (solo las filas visibles).
+- Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).
+- Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
+  lista completa que ya tiene; Rust solo guarda los cambios.
 - El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.
 - Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables.
 - Avisar a la ventana es caro: agrupa los avisos frecuentes.

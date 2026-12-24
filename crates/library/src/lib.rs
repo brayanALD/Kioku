@@ -1,6 +1,7 @@
 //! Biblioteca personal: cómics conocidos y progreso de lectura, en SQLite.
 #![forbid(unsafe_code)]
 
+mod collections;
 mod details;
 mod fingerprint;
 mod reading;
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 use comic_core::Details;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+pub use collections::Collection;
 pub use fingerprint::{fingerprint, folder_fingerprint};
 pub use reading::ReadingMode;
 pub use scan::{ScanResult, scan_folder};
@@ -26,6 +28,10 @@ pub enum LibraryError {
     NewerSchema,
     #[error("La ruta del archivo contiene caracteres no válidos.")]
     InvalidPath,
+    #[error("Escribe un nombre para la colección.")]
+    EmptyName,
+    #[error("Ya existe una colección con ese nombre.")]
+    RepeatedName,
 }
 
 /// Cómic guardado en la biblioteca. `page` empieza en 0.
@@ -37,13 +43,15 @@ pub struct Comic {
     pub fingerprint: Option<String>,
     pub page: usize,
     pub page_count: usize,
-    /// Orden de la última lectura; `None` si nunca se abrió.
+    /// Orden de la última lectura; `None` si no se ha empezado y 0 si solo se marcó
+    /// como leído.
     pub read_order: Option<i64>,
     /// Fecha de la última lectura, en segundos desde 1970.
     pub read_at: Option<i64>,
     pub details: Details,
     /// Sus datos se corrigieron a mano.
     pub edited: bool,
+    pub favorite: bool,
 }
 
 /// Qué ocurrió al añadir un cómic.
@@ -59,7 +67,8 @@ pub struct Library {
     connection: Connection,
 }
 
-const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited";
+const COLUMNS: &str =
+    "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -183,7 +192,8 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         read_order: row.get(5)?,
         read_at: row.get(6)?,
         edited: row.get(7)?,
-        details: read_details(row, 8)?,
+        favorite: row.get(8)?,
+        details: read_details(row, 9)?,
     })
 }
 

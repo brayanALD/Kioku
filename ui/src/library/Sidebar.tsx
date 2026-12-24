@@ -1,42 +1,63 @@
-import type { Comic } from "../engine";
+import type { Collection, Comic } from "../engine";
 import { Logo } from "../Logo";
 import { THEMES, type Theme } from "../preferences";
-import { readingStatus, SECTIONS, type Section } from "./collection";
+import { readingStatus } from "./collection";
 import { Cover } from "./Cover";
+import { placeKey, type Field, type Place } from "./places";
 
-const SECTION_NAMES: Record<Section, string> = { all: "Biblioteca", recent: "Lectura reciente" };
+export const FIELD_NAMES: Record<Field, string> = {
+  series: "Series",
+  author: "Autores",
+  publisher: "Editoriales",
+  genre: "Géneros",
+};
 const THEME_NAMES: Record<Theme, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 
+export interface NavEntry {
+  place: Place;
+  name: string;
+  count: number;
+}
+
 interface Props {
-  section: Section;
-  counts: Record<Section, number>;
-  onSection: (section: Section) => void;
+  /** `null` mientras se busca: los resultados no son de ningún lugar. */
+  place: Place | null;
+  entries: NavEntry[];
+  collections: Collection[];
+  onPlace: (place: Place) => void;
+  onNewCollection: () => void;
   current: Comic | undefined;
   onOpen: (id: number) => void;
   theme: Theme;
   onTheme: (theme: Theme) => void;
 }
 
-export function Sidebar({ section, counts, onSection, current, onOpen, theme, onTheme }: Props) {
+export function Sidebar(props: Props) {
+  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, theme, onTheme } = props;
+
+  function item({ place: target, name, count }: NavEntry) {
+    const inside =
+      place?.kind === "group" && target.kind === "groups" && place.field === target.field;
+    const active = place !== null && (inside || placeKey(target) === placeKey(place));
+    return (
+      <button
+        key={placeKey(target)}
+        className="nav-item"
+        aria-current={active ? "page" : undefined}
+        onClick={() => onPlace(target)}
+      >
+        <strong>{name}</strong>
+        <span>{count}</span>
+      </button>
+    );
+  }
+
   return (
     <div className="sidebar">
       <div className="brand">
         <Logo size={36} />
         <span>Kioku</span>
       </div>
-      <nav aria-label="Secciones">
-        {SECTIONS.map((name) => (
-          <button
-            key={name}
-            className="nav-item"
-            aria-current={name === section ? "page" : undefined}
-            onClick={() => onSection(name)}
-          >
-            {SECTION_NAMES[name]}
-            <span>{counts[name]}</span>
-          </button>
-        ))}
-      </nav>
       {current && (
         <button className="continue" onClick={() => onOpen(current.id)}>
           <Cover key={current.id} comic={current} />
@@ -47,6 +68,18 @@ export function Sidebar({ section, counts, onSection, current, onOpen, theme, on
           </span>
         </button>
       )}
+      <nav aria-label="Secciones">{entries.map(item)}</nav>
+      <nav aria-label="Colecciones">
+        <div className="nav-title">
+          <h2>Colecciones</h2>
+          <button className="button" onClick={onNewCollection}>
+            Nueva
+          </button>
+        </div>
+        {collections.map(({ id, name, comics }) =>
+          item({ place: { kind: "collection", id }, name, count: comics.length }),
+        )}
+      </nav>
       <label className="theme">
         Tema
         <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
@@ -60,5 +93,3 @@ export function Sidebar({ section, counts, onSection, current, onOpen, theme, on
     </div>
   );
 }
-
-export { SECTION_NAMES };

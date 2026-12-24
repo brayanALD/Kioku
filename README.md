@@ -7,8 +7,7 @@ Kioku significa "memoria" en japonés: la aplicación recordará dónde quedó c
 carpetas de imágenes. Importa carpetas completas,
 muestra portadas y recuerda la última página aunque muevas el archivo (vuelve a
 importar su nueva carpeta). El lector tiene modo manga, doble página,
-zoom, pantalla completa, miniaturas y marcadores. Aún no hay búsqueda
-ni CB7.
+zoom, pantalla completa, miniaturas y marcadores. Aún no lee CB7.
 
 Una carpeta cuenta como cómic si contiene al menos tres imágenes, son mayoría entre
 sus archivos y no hay otros cómics en ella. Cada subcarpeta se valora por separado.
@@ -17,8 +16,11 @@ Kioku deduce la serie, el volumen y el número por el nombre del archivo y sus c
 y lee el autor, la editorial y el género de `ComicInfo.xml` si el cómic lo incluye.
 Puedes corregirlos en Detalles; el archivo no cambia.
 
+La biblioteca se puede buscar (`Ctrl+F`, sin importar acentos), ver por series, autores,
+editoriales o géneros, y organizar con favoritos y colecciones propias.
+
 Kioku no copia, mueve ni modifica tus cómics. "Quitar de la biblioteca" solo
-elimina la ficha y su progreso.
+elimina su ficha: progreso, marcadores, datos corregidos y colecciones.
 
 ## Controles del lector
 
