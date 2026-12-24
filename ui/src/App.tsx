@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { engine, type OpenedComic } from "./engine";
 import { Library } from "./library/Library";
-import { useTheme } from "./preferences";
 import { Reader } from "./reader/Reader";
+import { SettingsScreen } from "./settings/SettingsScreen";
 
 export function App() {
-  const [theme, setTheme] = useTheme();
+  const [configuring, setConfiguring] = useState(false);
   const [opened, setOpened] = useState<OpenedComic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -24,6 +24,8 @@ export function App() {
       if (comic) setOpened(comic);
     } catch (reason) {
       setError(String(reason));
+      // El aviso se muestra en la biblioteca.
+      setConfiguring(false);
     } finally {
       busy.current = false;
       setOpening(false);
@@ -39,14 +41,22 @@ export function App() {
   if (opened) {
     return <Reader key={opened.id} comic={opened} onClose={() => setOpened(null)} />;
   }
+  if (configuring) {
+    return (
+      <>
+        <div className="backdrop" aria-hidden="true" />
+        <SettingsScreen onClose={() => setConfiguring(false)} />
+      </>
+    );
+  }
   return (
     <>
+      <div className="backdrop" aria-hidden="true" />
       <Library
-        theme={theme}
-        onTheme={setTheme}
         openError={error}
         onDismissError={() => setError(null)}
         onOpen={(id) => void open(() => engine.openComic(id))}
+        onSettings={() => setConfiguring(true)}
         query={query}
         onQuery={setQuery}
         scrollOffset={scrollOffset}

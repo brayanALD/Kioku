@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefO
 import { pageUrl, type PageSize } from "../engine";
 import type { Fit, PageTransition } from "../preferences";
 import { PageCanvas, type Box } from "../PageCanvas";
+import { motionAllowed } from "../settings/store";
 import { ZOOM_STEP, type Point } from "./zoom";
 
 const WHEEL_PAUSE_MS = 250;
@@ -80,8 +81,7 @@ export function Stage(props: Props) {
     const first = spread[0] ?? 0;
     const previous = shownBefore.current;
     shownBefore.current = first;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const animated = transition === "on" || (transition === "system" && !calm);
+    const animated = transition === "on" || (transition === "system" && motionAllowed());
     if (!animated || previous === null || previous === first) return;
     const side = first > previous === rightToLeft ? -1 : 1;
     ref.current?.firstElementChild?.animate(

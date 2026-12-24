@@ -40,7 +40,7 @@ export function Details(props: Props) {
 
   return (
     <aside
-      className="details"
+      className="details surface"
       aria-label="Detalles del cómic"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;

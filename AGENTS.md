@@ -49,6 +49,12 @@ de forma sencilla y en español.
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
 - El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.
+- Los ajustes visuales están en `ui/src/settings/settings.ts`: tipos, valores iniciales y
+  lectura tolerante a datos dañados. `ui/src/theme/apply.ts` los convierte en variables CSS.
+- Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.
+  Todo texto debe alcanzar un contraste de 4,5 en los cuatro temas.
+- El cristal (`backdrop-filter`) se usa en paneles, nunca en cada tarjeta. El relieve, solo en
+  controles y siempre con borde.
 - Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables.
 - Avisar a la ventana es caro: agrupa los avisos frecuentes.
 
@@ -68,7 +74,8 @@ de forma sencilla y en español.
   GPL ni AGPL). Conserva los archivos `lock`.
 - Los iconos son de Lucide y acompañan a un texto; si solo se ve el icono, el botón lleva
   `aria-label` y `title`.
-- Las animaciones son breves y respetan la preferencia del sistema.
+- Las animaciones son breves y respetan el ajuste de movimiento (`data-motion`), que por
+  defecto sigue al sistema.
 - Folio (referencia visual) no tiene licencia: no copies su código, texturas ni imágenes. El
   plan del rediseño está en `docs/REDISENO.md`.
 - Sin botones decorativos ni datos simulados presentados como funciones terminadas.
@@ -86,8 +93,9 @@ de forma sencilla y en español.
 | `cargo clippy --workspace --all-targets -- -D warnings` | Busca errores comunes |
 | `cargo fmt --all --check` | Comprueba el formato |
 | `pnpm build:ui` | Comprueba los tipos y compila la interfaz |
+| `pnpm test:ui` | Ejecuta las pruebas de la interfaz |
 
-Los cuatro últimos deben pasar antes de cada commit. Los cambios visibles se
+Los cinco últimos deben pasar antes de cada commit. Los cambios visibles se
 comprueban además en la ventana real.
 
 ## Commits

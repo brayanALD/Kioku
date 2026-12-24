@@ -2,7 +2,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "@fontsource/m-plus-rounded-1c/latin-700.css";
-import "./styles.css";
+import "./styles/themes.css";
+import "./styles/base.css";
+import "./styles/controls.css";
+import "./styles/library.css";
+import "./styles/settings.css";
+import "./styles/reader.css";
+import { startSettings } from "./settings/store";
+
+startSettings();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

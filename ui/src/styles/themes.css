@@ -1,0 +1,141 @@
+/*
+ * Variables de los cuatro temas. `theme/apply.ts` elige el tema con `data-theme` y
+ * añade el acento y la malla. Si cambias un color, revisa `theme/themes.ts`.
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #141416;
+  --surface: #1c1c1f;
+  --raised: #26262a;
+  --sunken: #0e0e10;
+  --line: #323238;
+  --edge: #787883;
+  --ink: #f4f2ef;
+  --ink-soft: #b6b3ba;
+  --disabled: #85838c;
+  --control-top: #2c2c31;
+  --control-bottom: #222226;
+  --control-line: #3e3e46;
+  --light: rgb(255 255 255 / 4.5%);
+  --dark: rgb(0 0 0 / 50%);
+  --light-in: rgb(255 255 255 / 5%);
+  --dark-in: rgb(0 0 0 / 60%);
+  --card-shadow: 0 14px 34px rgb(0 0 0 / 34%);
+  --glass: none;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --paper: #e8e7ea;
+  --surface: #f2f1f4;
+  --raised: #fbfafc;
+  --sunken: #dcdae0;
+  --line: #cfcdd5;
+  --edge: #787582;
+  --ink: #1a191d;
+  --ink-soft: #55525c;
+  --disabled: #716e79;
+  --control-top: #faf9fb;
+  --control-bottom: #ebe9ee;
+  --control-line: #cdcad4;
+  --light: #fff;
+  --dark: rgb(32 26 48 / 17%);
+  --light-in: #fff;
+  --dark-in: rgb(32 26 48 / 20%);
+  --card-shadow: 0 12px 30px rgb(32 26 48 / 13%);
+  --glass: none;
+}
+
+[data-theme="glass-dark"] {
+  color-scheme: dark;
+  --paper: #0c0d13;
+  --surface: rgb(16 17 25 / var(--glass-alpha, 60%));
+  --raised: rgb(255 255 255 / 10%);
+  --sunken: rgb(6 7 12 / 55%);
+  --line: rgb(255 255 255 / 17%);
+  --edge: rgb(255 255 255 / 55%);
+  --ink: #fff;
+  --ink-soft: #e3e4ec;
+  --disabled: #a3a5b3;
+  --control-top: #454859;
+  --control-bottom: #30323f;
+  --control-line: #5f6377;
+  --light: rgb(255 255 255 / 10%);
+  --dark: rgb(0 0 0 / 40%);
+  --light-in: rgb(255 255 255 / 12%);
+  --dark-in: rgb(0 0 0 / 50%);
+  --card-shadow: 0 18px 44px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 14%);
+  --glass: blur(var(--glass-blur, 26px)) saturate(1.35);
+}
+
+[data-theme="glass-light"] {
+  color-scheme: light;
+  --paper: #eceef4;
+  --surface: rgb(255 255 255 / var(--glass-alpha, 60%));
+  --raised: rgb(255 255 255 / 72%);
+  --sunken: rgb(228 231 240 / 72%);
+  --line: rgb(255 255 255 / 85%);
+  --edge: #6d7080;
+  --ink: #17181f;
+  --ink-soft: #424552;
+  --disabled: #63667a;
+  --control-top: #fff;
+  --control-bottom: #eceef6;
+  --control-line: #c9cddb;
+  --light: #fff;
+  --dark: rgb(40 48 90 / 18%);
+  --light-in: #fff;
+  --dark-in: rgb(40 48 90 / 20%);
+  --card-shadow: 0 16px 40px rgb(40 48 90 / 16%), inset 0 1px 0 #fff;
+  --glass: blur(var(--glass-blur, 26px)) saturate(1.25);
+}
+
+/* Relieve: luz arriba a la izquierda, sombra abajo a la derecha. */
+:root {
+  --relief: 1;
+}
+
+:root[data-relief="none"] {
+  --relief: 0;
+}
+
+:root[data-relief="strong"] {
+  --relief: 1.7;
+}
+
+[data-theme] {
+  --lift: calc(-3px * var(--relief)) calc(-3px * var(--relief)) calc(7px * var(--relief)) var(--light),
+    calc(4px * var(--relief)) calc(5px * var(--relief)) calc(12px * var(--relief)) var(--dark);
+  --lift-more: calc(-4px * var(--relief)) calc(-4px * var(--relief)) calc(9px * var(--relief)) var(--light),
+    calc(6px * var(--relief)) calc(8px * var(--relief)) calc(18px * var(--relief)) var(--dark);
+  --press: inset calc(3px * var(--relief)) calc(3px * var(--relief)) calc(7px * var(--relief)) var(--dark-in),
+    inset calc(-2px * var(--relief)) calc(-2px * var(--relief)) calc(5px * var(--relief)) var(--light-in);
+}
+
+/* Malla de color de los temas de cristal. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  background: var(--mesh);
+  opacity: var(--mesh-opacity, 1);
+}
+
+:root[data-theme^="glass"] .backdrop {
+  display: block;
+}
+
+:root[data-mesh-motion="on"] .backdrop {
+  inset: -10%;
+  animation: drift 36s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    transform: translate(-6%, -5%);
+  }
+  to {
+    transform: translate(6%, 5%);
+  }
+}

@@ -10,6 +10,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Choice } from "../controls/Choice";
+import { Switch } from "../controls/Switch";
 import { engine, type OpenedComic, type PageSize, type ReadingMode } from "../engine";
 import { FITS, useFit, usePageTransition, type Fit } from "../preferences";
 import { Panel, type PanelTab } from "./Panel";
@@ -190,6 +192,7 @@ export function Reader({ comic, onClose }: Props) {
   return (
     <main
       className={classes.filter(Boolean).join(" ")}
+      data-theme="glass-dark"
       onMouseMove={showControls}
       onFocus={showControls}
       onMouseDown={(event) => {
@@ -212,8 +215,11 @@ export function Reader({ comic, onClose }: Props) {
       />
 
       <header className="bar bar-top">
-        <BarButton icon={ArrowLeft} label="Volver" onClick={() => void close()} />
-        <h1 title={comic.title}>{comic.title}</h1>
+        <div className="bar-group surface">
+          <BarButton icon={ArrowLeft} label="Volver" onClick={() => void close()} />
+          <h1 title={comic.title}>{comic.title}</h1>
+        </div>
+        <div className="bar-group surface">
         <BarButton
           icon={Bookmark}
           filled={markedHere.length > 0}
@@ -238,6 +244,7 @@ export function Reader({ comic, onClose }: Props) {
           label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
           onClick={() => void changeFullscreen(!fullscreen)}
         />
+        </div>
       </header>
       {panel && (
         <Panel
@@ -261,6 +268,7 @@ export function Reader({ comic, onClose }: Props) {
         />
       )}
       <footer className="bar bar-bottom">
+        <div className="bar-group surface">
         <input
           type="range"
           dir={mode.rightToLeft ? "rtl" : "ltr"}
@@ -275,20 +283,36 @@ export function Reader({ comic, onClose }: Props) {
         <output>
           {shown} / {comic.pageCount}
         </output>
+        <Choice
+          label="Páginas a la vez"
+          value={mode.doublePage ? "two" : "one"}
+          options={[
+            ["one", "Una"],
+            ["two", "Dos"],
+          ]}
+          onChange={(value) => changeMode({ ...mode, doublePage: value === "two" })}
+        />
+        <Switch
+          className="bar-switch"
+          label="Manga"
+          checked={mode.rightToLeft}
+          onChange={(rightToLeft) => changeMode({ ...mode, rightToLeft })}
+        />
         <div className="zoom" role="group" aria-label="Zoom">
-          <button className="button" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+          <button className="button icon-only round" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
             <ZoomOut />
           </button>
           <button className="button" title="Quitar el zoom" onClick={resetZoom}>
             {Math.round(zoom * 100)} %
           </button>
-          <button className="button" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
+          <button className="button icon-only round" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
             <ZoomIn />
           </button>
         </div>
+        </div>
       </footer>
       {error && (
-        <p className="message reader-message" role="alert">
+        <p className="notice error reader-message" role="alert">
           {error}
         </p>
       )}

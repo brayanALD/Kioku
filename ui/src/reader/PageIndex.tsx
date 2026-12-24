@@ -2,7 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState } from "react";
 import { thumbnailUrl } from "../engine";
 import { SmallImage } from "../SmallImage";
-import { Choice } from "./Choice";
+import { Choice } from "../controls/Choice";
 
 const COLUMNS = 2;
 const ROW_HEIGHT = 252;

@@ -6,13 +6,16 @@ import {
   LibraryBig,
   PenTool,
   Plus,
+  Settings,
   Star,
   Tag,
   type LucideIcon,
 } from "lucide-react";
 import type { Collection, Comic } from "../engine";
 import { Logo } from "../Logo";
-import { THEMES, type Theme } from "../preferences";
+import { saveSettings, useSettings } from "../settings/store";
+import { themeInUse } from "../theme/apply";
+import { THEME_NAMES, THEMES, type Theme } from "../theme/themes";
 import { readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import { placeKey, type Field, type Place } from "./places";
@@ -29,7 +32,6 @@ const FIELD_ICONS: Record<Field, LucideIcon> = {
   publisher: Building2,
   genre: Tag,
 };
-const THEME_NAMES: Record<Theme, string> = { system: "Como el sistema", light: "Claro", dark: "Oscuro" };
 
 export interface NavEntry {
   place: Place;
@@ -46,8 +48,7 @@ interface Props {
   onNewCollection: () => void;
   current: Comic | undefined;
   onOpen: (id: number) => void;
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
+  onSettings: () => void;
 }
 
 function iconOf(place: Place): LucideIcon {
@@ -56,7 +57,7 @@ function iconOf(place: Place): LucideIcon {
 }
 
 export function Sidebar(props: Props) {
-  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, theme, onTheme } = props;
+  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, onSettings } = props;
 
   function item({ place: target, name, count }: NavEntry) {
     const inside =
@@ -78,7 +79,7 @@ export function Sidebar(props: Props) {
   }
 
   return (
-    <div className="sidebar">
+    <div className="sidebar surface">
       <div className="brand">
         <Logo size={36} />
         <span>Kioku</span>
@@ -97,25 +98,50 @@ export function Sidebar(props: Props) {
       <nav aria-label="Colecciones">
         <div className="nav-title">
           <h2>Colecciones</h2>
-          <button className="button" onClick={onNewCollection}>
+          <button className="button icon-only" aria-label="Nueva colección" title="Nueva colección" onClick={onNewCollection}>
             <Plus />
-            Nueva
           </button>
         </div>
         {collections.map(({ id, name, comics }) =>
           item({ place: { kind: "collection", id }, name, count: comics.length }),
         )}
       </nav>
-      <label className="theme">
-        Tema
-        <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
-          {THEMES.map((name) => (
-            <option key={name} value={name}>
-              {THEME_NAMES[name]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="sidebar-foot">
+        <ThemeDots />
+        <button className="nav-item" onClick={onSettings}>
+          <Settings />
+          <strong>Configuración</strong>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Cambio rápido entre los cuatro temas. */
+function ThemeDots() {
+  const settings = useSettings();
+  const system = { dark: window.matchMedia("(prefers-color-scheme: dark)").matches };
+  const inUse = themeInUse(settings, system);
+
+  function choose(theme: Theme) {
+    const next = { ...settings, theme };
+    // Un tono distinto al de Windows es una elección propia: deja de seguirlo.
+    if (themeInUse(next, system) !== theme) next.followSystem = false;
+    saveSettings(next);
+  }
+
+  return (
+    <div className="theme-dots" role="group" aria-label="Tema">
+      {THEMES.map((theme) => (
+        <button
+          key={theme}
+          className={`to-${theme}`}
+          aria-label={THEME_NAMES[theme]}
+          title={THEME_NAMES[theme]}
+          aria-pressed={theme === inUse}
+          onClick={() => choose(theme)}
+        />
+      ))}
     </div>
   );
 }

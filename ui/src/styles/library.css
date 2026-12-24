@@ -1,0 +1,586 @@
+.library {
+  display: flex;
+  gap: 20px;
+  height: 100vh;
+  padding: 20px;
+}
+
+.library p {
+  margin: 0;
+}
+
+.sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  width: 248px;
+  padding: 18px 14px 14px;
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-inline: 0.5rem;
+  font: 700 1.4375rem/1 "M PLUS Rounded 1c", sans-serif;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 0.8125rem;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-item strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item span {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-item:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.nav-item[aria-current] {
+  border-color: var(--line);
+  background: var(--sunken);
+  box-shadow: var(--press);
+  color: var(--ink);
+}
+
+.nav-item[aria-current] .lucide {
+  color: var(--accent);
+}
+
+.nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 0.8125rem 0.125rem;
+}
+
+.nav-title h2 {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.continue {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.continue .cover {
+  width: 56px;
+  border-radius: 10px;
+}
+
+.continue-text {
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.sidebar-foot {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.theme-dots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-inline: 4px;
+}
+
+.theme-dots button {
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.theme-dots [aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-dots .to-dark {
+  background: #1c1c1f;
+}
+
+.theme-dots .to-light {
+  background: #f2f1f4;
+}
+
+.theme-dots .to-glass-dark {
+  background: linear-gradient(135deg, #b5331f, #0f677e 55%, #2c3f9a);
+}
+
+.theme-dots .to-glass-light {
+  background: linear-gradient(135deg, #ff9d86, #ffd78a 45%, #86d0de);
+}
+
+.library-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.toolbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.toolbar h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.875rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar .segmented {
+  margin-left: auto;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex: 1 1 13rem;
+  max-width: 26rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--press);
+  color: var(--ink-soft);
+}
+
+.search:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  user-select: text;
+}
+
+.search input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.view-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.view-options:empty {
+  display: none;
+}
+
+.view-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-weight: 700;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.empty h2 {
+  font-size: 1.5rem;
+}
+
+.empty p {
+  max-width: 28rem;
+  color: var(--ink-soft);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.comics-scroll {
+  flex: 1;
+  min-height: 0;
+  /* Deja sitio a las sombras y al contorno de lo elegido. */
+  margin: -8px -12px -20px;
+  padding: 8px 6px 20px 12px;
+  overflow-y: scroll;
+}
+
+/* En cristal, los textos pequeños necesitan una superficie detrás. */
+:root[data-theme^="glass"] .comics-scroll {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass);
+}
+
+.comics {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comic {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.comic-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.comic-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.comic-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.comic-status {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cover {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--line);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
+  transition: transform 200ms, box-shadow 200ms;
+}
+
+.cover img,
+.cover .small-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.comics-grid .comic-open:hover .cover {
+  box-shadow: 0 12px 26px rgb(0 0 0 / 30%);
+  transform: translateY(-3px);
+}
+
+.comic.selected .cover {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.cover-fallback {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  padding: 0.5rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.cover-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.cover-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent-solid);
+}
+
+.cover .small-image,
+.thumbnail .small-image {
+  /* Manda el hueco disponible, no el tamaño del dibujo. */
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.cover-favorite {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  padding: 0.3125rem;
+  border-radius: 9px;
+  background: rgb(14 14 18 / 86%);
+  color: #ffcf4d;
+}
+
+/* Un grupo se ve como varias portadas apiladas. */
+.comics-grid .group-open .cover {
+  box-shadow: 4px -4px 0 -1px var(--control-bottom), 4px -4px 0 0 var(--control-line),
+    8px -8px 0 -2px var(--control-bottom), 8px -8px 0 -1px var(--control-line);
+}
+
+.comic-details {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  opacity: 0;
+}
+
+.comic:hover .comic-details,
+.comic:focus-within .comic-details {
+  opacity: 1;
+}
+
+.comics-grid .comic-details {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.comics-list .comic {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.comics-list .comic-open {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.comics-list .cover {
+  width: 48px;
+  border-radius: 8px;
+}
+
+.comics-list .cover-favorite {
+  top: 2px;
+  left: 2px;
+  padding: 2px;
+}
+
+.comics-list .comic-title {
+  -webkit-line-clamp: 1;
+}
+
+.details {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 18rem;
+  padding: 1.25rem;
+  overflow-y: auto;
+  animation: enter-side 160ms ease-out;
+}
+
+.details .cover {
+  width: 11rem;
+  align-self: center;
+}
+
+.details h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.details h3 {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.details p {
+  color: var(--ink-soft);
+}
+
+.details-path {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.details .button {
+  padding-inline: 0.5rem;
+}
+
+.details dl {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.details dt {
+  color: var(--ink-soft);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.details-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.details-form > * {
+  grid-column: 1 / -1;
+}
+
+.details-form .short {
+  grid-column: auto;
+}
+
+.details-form label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.details-confirm {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Con poco ancho, los detalles se superponen en lugar de estrechar la lista. */
+@media (max-width: 68rem) {
+  .library {
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .sidebar {
+    width: 212px;
+  }
+
+  .details {
+    position: fixed;
+    inset: 14px 14px 14px auto;
+    z-index: 3;
+    box-shadow: -8px 0 30px rgb(0 0 0 / 35%);
+  }
+
+  .toolbar .segmented button {
+    padding-inline: 0.625rem;
+  }
+}

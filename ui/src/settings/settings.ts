@@ -1,0 +1,105 @@
+import { isHex } from "../theme/color";
+import { parseMesh, type Mesh } from "../theme/mesh";
+import { ACCENTS, THEMES, type Theme, type Tone } from "../theme/themes";
+
+export const RELIEFS = ["none", "soft", "strong"] as const;
+export type Relief = (typeof RELIEFS)[number];
+
+/** Animaciones: lo que pida Windows, siempre o nunca. */
+export const MOTIONS = ["system", "on", "off"] as const;
+export type Motion = (typeof MOTIONS)[number];
+
+/** Combinación de colores guardada por la persona. */
+export interface SavedMesh {
+  name: string;
+  tone: Tone;
+  mesh: Mesh;
+}
+
+/** Ajustes de este equipo. Se guardan juntos y se aplican antes de dibujar la ventana. */
+export interface Settings {
+  theme: Theme;
+  /** Cambia entre claro y oscuro cuando lo hace Windows. */
+  followSystem: boolean;
+  accent: string;
+  relief: Relief;
+  motion: Motion;
+  /** El fondo de cristal se desplaza despacio. */
+  meshMotion: boolean;
+  mesh: Record<Tone, Mesh>;
+  savedMeshes: SavedMesh[];
+}
+
+/** Aumenta si cambia el significado de algo ya guardado. */
+export const SETTINGS_VERSION = 1;
+const MAX_SAVED_MESHES = 30;
+export const MAX_NAME_LENGTH = 40;
+
+export function defaultSettings(): Settings {
+  return {
+    theme: "dark",
+    followSystem: true,
+    accent: ACCENTS[0].color,
+    relief: "soft",
+    motion: "system",
+    meshMotion: false,
+    mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
+    savedMeshes: [],
+  };
+}
+
+const oneOf = <T>(options: readonly T[], value: unknown, fallback: T): T =>
+  options.find((option) => option === value) ?? fallback;
+const boolean = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+
+/**
+ * Lee los ajustes guardados. Un dato ausente o dañado toma su valor inicial, sin
+ * perder los demás. `oldTheme` es el tema de las versiones anteriores a 1.0.
+ */
+export function parseSettings(text: string | null, oldTheme: string | null = null): Settings {
+  const initial = defaultSettings();
+  if (text === null) {
+    return oldTheme === "light" || oldTheme === "dark" ? { ...initial, theme: oldTheme, followSystem: false } : initial;
+  }
+  let data: Partial<Record<keyof Settings, unknown>>;
+  try {
+    data = JSON.parse(text) ?? {};
+  } catch {
+    return initial;
+  }
+  if (typeof data !== "object") return initial;
+  const meshes = (data.mesh ?? {}) as Partial<Record<Tone, unknown>>;
+  return {
+    theme: oneOf(THEMES, data.theme, initial.theme),
+    followSystem: boolean(data.followSystem, initial.followSystem),
+    accent: isHex(data.accent) ? data.accent.toLowerCase() : initial.accent,
+    relief: oneOf(RELIEFS, data.relief, initial.relief),
+    motion: oneOf(MOTIONS, data.motion, initial.motion),
+    meshMotion: boolean(data.meshMotion, initial.meshMotion),
+    mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
+    savedMeshes: parseSavedMeshes(data.savedMeshes),
+  };
+}
+
+function parseSavedMeshes(saved: unknown): SavedMesh[] {
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .filter((item) => typeof item?.name === "string" && item.name.trim() !== "")
+    .slice(0, MAX_SAVED_MESHES)
+    .map((item) => {
+      const tone: Tone = item.tone === "light" ? "light" : "dark";
+      return { name: item.name.trim().slice(0, MAX_NAME_LENGTH), tone, mesh: parseMesh(item.mesh, tone) };
+    });
+}
+
+export const serializeSettings = (settings: Settings) =>
+  JSON.stringify({ version: SETTINGS_VERSION, ...settings });
+
+/** Guarda una combinación. Si el nombre ya existe en ese tono, la sustituye. */
+export function saveMesh(settings: Settings, tone: Tone, name: string): Settings {
+  const clean = name.trim().slice(0, MAX_NAME_LENGTH);
+  if (clean === "") return settings;
+  const others = settings.savedMeshes.filter((saved) => saved.tone !== tone || saved.name !== clean);
+  const added = { name: clean, tone, mesh: structuredClone(settings.mesh[tone]) };
+  return { ...settings, savedMeshes: [...others, added].slice(-MAX_SAVED_MESHES) };
+}

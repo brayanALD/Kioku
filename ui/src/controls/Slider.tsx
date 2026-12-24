@@ -1,0 +1,30 @@
+interface Props {
+  label: string;
+  value: number;
+  range: readonly [min: number, max: number];
+  step?: number;
+  unit: string;
+  onChange: (value: number) => void;
+}
+
+/** Deslizador con su nombre y su valor a la vista. */
+export function Slider({ label, value, range: [min, max], step = 1, unit, onChange }: Props) {
+  const text = `${value} ${unit}`;
+  return (
+    <label className="slider">
+      <span>
+        {label}
+        <output>{text}</output>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={text}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  );
+}

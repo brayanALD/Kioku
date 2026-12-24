@@ -32,6 +32,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:ui
+      - run: pnpm test:ui
       - run: cargo test --workspace --locked
       - run: pnpm app:build
       - name: Crear el borrador con el instalador y su huella

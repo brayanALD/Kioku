@@ -1,8 +1,10 @@
-import { ArrowLeft, FilePlus, FolderInput, LayoutGrid, List, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FilePlus, FolderInput, LayoutGrid, List, Pencil, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { engine, type Collection, type Comic, type ImportKind } from "../engine";
 import { Logo } from "../Logo";
-import { usePreference, type Theme } from "../preferences";
+import { Choice } from "../controls/Choice";
+import { Menu } from "../controls/Menu";
+import { usePreference } from "../preferences";
 import { arrange, SORTS, toContinue, type Sort } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
@@ -18,18 +20,19 @@ const SORT_NAMES: Record<Sort, string> = {
   read: "Última lectura",
 };
 const VIEWS = ["grid", "list"] as const;
-const VIEW_NAMES: Record<View, string> = { grid: "Cuadrícula", list: "Lista" };
-const VIEW_ICONS = { grid: LayoutGrid, list: List };
+const VIEW_OPTIONS = [
+  ["grid", "Cuadrícula", LayoutGrid],
+  ["list", "Lista", List],
+] as const;
 
 /** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
 type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
 
 interface Props {
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
   openError: string | null;
   onDismissError: () => void;
   onOpen: (id: number) => void;
+  onSettings: () => void;
   /** La búsqueda se conserva al volver del lector. */
   query: string;
   onQuery: (query: string) => void;
@@ -37,7 +40,7 @@ interface Props {
 }
 
 export function Library(props: Props) {
-  const { theme, onTheme, openError, onDismissError, onOpen, query, onQuery, scrollOffset } = props;
+  const { openError, onDismissError, onOpen, onSettings, query, onQuery, scrollOffset } = props;
   const [comics, setComics] = useState<Comic[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -164,8 +167,7 @@ export function Library(props: Props) {
         onNewCollection={() => setNaming({ kind: "create", comics: [] })}
         current={current}
         onOpen={onOpen}
-        theme={theme}
-        onTheme={onTheme}
+        onSettings={onSettings}
       />
       <main className="library-main">
         <header className="toolbar">
@@ -181,16 +183,31 @@ export function Library(props: Props) {
               <label className="search">
                 <Search />
                 <input
-                ref={searchBox}
-                type="search"
-                placeholder="Buscar (Ctrl+F)"
-                aria-label="Buscar en toda la biblioteca"
-                value={query}
-                onChange={(event) => restartScroll(() => onQuery(event.target.value))}
-                onKeyDown={(event) => event.key === "Escape" && onQuery("")}
+                  ref={searchBox}
+                  type="search"
+                  placeholder="Buscar (Ctrl+F)"
+                  aria-label="Buscar en toda la biblioteca"
+                  value={query}
+                  onChange={(event) => restartScroll(() => onQuery(event.target.value))}
+                  onKeyDown={(event) => event.key === "Escape" && onQuery("")}
                 />
               </label>
-              {place.kind === "all" && !searching && importButtons}
+              <Choice
+                label="Vista"
+                value={view}
+                options={VIEW_OPTIONS}
+                onChange={(name) => restartScroll(() => setView(name))}
+              />
+              <Menu
+                icon={Download}
+                label="Importar"
+                primary
+                disabled={running}
+                items={[
+                  { icon: FolderInput, label: "Importar carpeta", onSelect: () => void runImport("folder") },
+                  { icon: FilePlus, label: "Importar archivos", onSelect: () => void runImport("files") },
+                ]}
+              />
             </>
           )}
         </header>
@@ -242,7 +259,7 @@ export function Library(props: Props) {
               {!showGroups && !searching && place.kind !== "recent" && shown.length > 0 && (
                 <label>
                   Ordenar por{" "}
-                  <select value={sort} onChange={(event) => restartScroll(() => setSort(event.target.value as Sort))}>
+                  <select className="select" value={sort} onChange={(event) => restartScroll(() => setSort(event.target.value as Sort))}>
                     {SORTS.map((name) => (
                       <option key={name} value={name}>
                         {SORT_NAMES[name]}
@@ -271,17 +288,6 @@ export function Library(props: Props) {
                   </button>
                 </>
               )}
-              <div className="segmented" role="group" aria-label="Vista">
-                {VIEWS.map((name) => {
-                  const Icon = VIEW_ICONS[name];
-                  return (
-                    <button key={name} aria-pressed={view === name} onClick={() => restartScroll(() => setView(name))}>
-                      <Icon />
-                      {VIEW_NAMES[name]}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
             {showGroups && place.kind === "groups" ? (
               groups.length > 0 ? (
@@ -399,6 +405,7 @@ interface AddAllProps {
 function AddAll({ collections, count, onAdd, onCreate }: AddAllProps) {
   return (
     <select
+      className="select"
       value=""
       aria-label="Añadir a una colección los cómics mostrados"
       onChange={({ target: { value } }) => (value === "new" ? onCreate() : onAdd(Number(value)))}

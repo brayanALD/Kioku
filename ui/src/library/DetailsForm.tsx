@@ -33,6 +33,7 @@ export function DetailsForm({ comic, onSave, onDetect, onCancel }: Props) {
         <label key={name} className={short ? "short" : undefined}>
           {label}
           <input
+            className="field"
             value={details[name]}
             maxLength={300}
             autoFocus={index === 0}

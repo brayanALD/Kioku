@@ -30,7 +30,7 @@ export function NameDialog({ title, initial, action, onSubmit, onClose }: Props)
         <h2>{title}</h2>
         <label>
           Nombre
-          <input value={name} maxLength={80} autoFocus onChange={(event) => setName(event.target.value)} />
+          <input className="field" value={name} maxLength={80} autoFocus onChange={(event) => setName(event.target.value)} />
         </label>
         {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">

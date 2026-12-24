@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReadingMode } from "../engine";
 import { FITS, type Fit, type PageTransition } from "../preferences";
-import { Choice } from "./Choice";
+import { Choice } from "../controls/Choice";
 import { PageIndex } from "./PageIndex";
 import { ShortcutList } from "./ShortcutList";
 import type { Action, Shortcuts } from "./shortcuts";
@@ -15,6 +15,12 @@ export const FIT_NAMES: Record<Fit, string> = {
   height: "Alto",
   original: "Tamaño real",
 };
+
+export const TRANSITION_OPTIONS = [
+  ["system", "Como el resto"],
+  ["on", "Suave"],
+  ["off", "Ninguna"],
+] as const;
 
 interface Props {
   tab: PanelTab;
@@ -39,7 +45,7 @@ interface Props {
 export function Panel(props: Props) {
   const { tab, onTab, onClose } = props;
   return (
-    <aside className="panel" aria-label="Opciones del lector">
+    <aside className="panel surface" aria-label="Opciones del lector">
       <div className="panel-head">
         <Choice
           label="Sección"
@@ -51,9 +57,8 @@ export function Panel(props: Props) {
           ]}
           onChange={onTab}
         />
-        <button className="button" onClick={onClose}>
+        <button className="button icon-only" aria-label="Cerrar" title="Cerrar" onClick={onClose}>
           <X />
-          Cerrar
         </button>
       </div>
       {tab === "pages" && <PageIndex {...props} />}
@@ -65,7 +70,7 @@ export function Panel(props: Props) {
 
 function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props) {
   return (
-    <div className="panel-body settings">
+    <div className="panel-body">
       <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
         <Choice
           label="Sentido de lectura"
@@ -110,11 +115,7 @@ function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props)
         <Choice
           label="Transición al pasar página"
           value={transition}
-          options={[
-            ["system", "Como el sistema"],
-            ["on", "Suave"],
-            ["off", "Ninguna"],
-          ]}
+          options={TRANSITION_OPTIONS}
           onChange={onTransition}
         />
       </Field>
@@ -124,7 +125,7 @@ function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props)
 
 function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section>
+    <section className="panel-field">
       <h2>{title}</h2>
       {children}
       {hint && <p>{hint}</p>}

@@ -1,0 +1,438 @@
+/* Controles con relieve. Siempre llevan borde: la sombra nunca es la única pista. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.375rem 1.125rem;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: box-shadow 160ms, transform 160ms;
+}
+
+.button:hover {
+  box-shadow: var(--lift-more);
+  transform: translateY(-1px);
+}
+
+.button:active,
+.button[aria-pressed="true"],
+.button[aria-expanded="true"] {
+  background: var(--sunken);
+  box-shadow: var(--press);
+  color: var(--accent);
+  transform: none;
+}
+
+.button:disabled {
+  border-style: dashed;
+  background: none;
+  box-shadow: none;
+  color: var(--disabled);
+  cursor: default;
+  transform: none;
+}
+
+.button.primary:not(:disabled) {
+  border-color: var(--accent-deep);
+  background: linear-gradient(160deg, var(--accent-solid), var(--accent-deep));
+  color: #fff;
+}
+
+.button.primary:active:not(:disabled) {
+  background: var(--accent-deep);
+  box-shadow: inset 3px 4px 9px rgb(0 0 0 / 40%), inset -1px -1px 3px rgb(255 255 255 / 25%);
+}
+
+.button.danger {
+  border-color: var(--accent);
+}
+
+.button.icon-only {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.button.round {
+  border-radius: 50%;
+}
+
+/* Sobre una ilustración, la luz del relieve se vería como un halo. */
+.on-picture,
+.comics-grid .comic-details {
+  --light: transparent;
+  --lift: 0 4px 12px rgb(0 0 0 / 35%);
+  --lift-more: 0 8px 20px rgb(0 0 0 / 42%);
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--sunken);
+  box-shadow: var(--press);
+}
+
+.segmented button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  min-height: 36px;
+  padding: 0 0.8125rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--ink);
+}
+
+.segmented [aria-pressed="true"] {
+  border-color: var(--control-line);
+  background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
+  box-shadow: var(--lift);
+  color: var(--ink);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--sunken);
+  box-shadow: var(--press);
+  cursor: pointer;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
+  box-shadow: 1px 2px 5px rgb(0 0 0 / 35%);
+  transition: transform 160ms;
+}
+
+.switch[aria-checked="true"] {
+  border-color: var(--accent-deep);
+  background: var(--accent-solid);
+}
+
+.switch[aria-checked="true"]::after {
+  border-color: #fff;
+  background: #fff;
+  transform: translateX(24px);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.switch-row > span {
+  font-weight: 700;
+}
+
+.switch-row small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--sunken);
+  box-shadow: var(--press);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 4px, transparent 5px),
+    linear-gradient(160deg, var(--control-top), var(--control-bottom));
+  box-shadow: var(--lift);
+}
+
+input[type="range"]:focus-visible {
+  border-radius: 12px;
+}
+
+input[type="range"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.slider {
+  display: block;
+}
+
+.slider > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+
+.slider output {
+  font-variant-numeric: tabular-nums;
+}
+
+.field,
+.select {
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--sunken);
+  box-shadow: var(--press);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  padding: 0 0.875rem;
+  user-select: text;
+}
+
+.field::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.select {
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* La lista que abre Windows no admite fondos translúcidos. */
+.select option {
+  background: var(--control-bottom);
+  color: var(--ink);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent-solid);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-items {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  min-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--control-line);
+  border-radius: 16px;
+  background: var(--control-bottom);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 34%);
+  animation: enter-up 140ms ease-out;
+}
+
+.menu-items button {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 42px;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-items button:hover {
+  background: var(--sunken);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass);
+  animation: enter-up 160ms ease-out;
+  user-select: text;
+}
+
+.notice.error {
+  border-color: var(--accent);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .button {
+  flex: none;
+}
+
+.notice ul {
+  max-height: 9rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.notice-progress {
+  flex: 1;
+  display: grid;
+  gap: 0.375rem;
+}
+
+progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--sunken);
+}
+
+progress::-webkit-progress-bar {
+  background: none;
+}
+
+progress::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--accent-solid);
+}
+
+.name-dialog {
+  width: min(24rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--control-line);
+  border-radius: 24px;
+  background: var(--control-bottom);
+  color: var(--ink);
+}
+
+.name-dialog[open] {
+  animation: enter-up 160ms ease-out;
+}
+
+.name-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.name-dialog form,
+.name-dialog label {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.name-dialog form {
+  gap: 1rem;
+}
+
+.name-dialog p {
+  margin: 0;
+}
+
+.name-dialog h2 {
+  font-size: 1.25rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
