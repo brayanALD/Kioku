@@ -1,11 +1,10 @@
 use std::{
-    collections::{HashSet, VecDeque},
     fs::File,
     io::{self, Read},
 };
 
 use comic_core::natural_cmp;
-use rars::{Archive, ArchiveReadOptions, ArchiveReader, Error, ErrorKind, MembersIter};
+use rars::{Archive, ArchiveReadOptions, ArchiveReader, Error, ErrorKind};
 
 use crate::{
     ComicError, ComicInfo, ComicSource, PageImage,
@@ -13,13 +12,12 @@ use crate::{
     guard,
     image::{detect_mime, is_page_name},
     read::{MAX_ENTRIES, MAX_PAGE_BYTES},
+    solid::{SolidReader, Stream, Target},
 };
 
 /// Memoria que un RAR puede exigir para descomprimirse.
 const MAX_DICTIONARY_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_WORKSPACE_BYTES: u64 = 400 * 1024 * 1024;
-/// Páginas recientes que se guardan al leer un RAR sólido.
-const MAX_RECENT_BYTES: usize = 64 * 1024 * 1024;
 
 /// Lector de CBR/RAR. Descomprime cada página al pedirla.
 pub(crate) struct RarSource {
@@ -29,13 +27,6 @@ pub(crate) struct RarSource {
     info: Option<usize>,
     /// Solo en los RAR sólidos, cuyas páginas dependen de las anteriores.
     solid: Option<SolidReader>,
-}
-
-/// Dos lecturas independientes: averiguar el tamaño de todas las páginas no debe
-/// hacer retroceder a la que se está leyendo.
-struct SolidReader {
-    pages: Session,
-    sizes: Session,
 }
 
 impl RarSource {
@@ -73,10 +64,7 @@ impl RarSource {
             }
             pages.sort_by(|(_, a), (_, b)| natural_cmp(a, b));
 
-            let solid = archive.is_solid().then(|| SolidReader {
-                pages: Session::new(MAX_RECENT_BYTES),
-                sizes: Session::new(0),
-            });
+            let solid = archive.is_solid().then(SolidReader::new);
             Ok(Self {
                 pages: pages.into_iter().map(|(index, _)| index).collect(),
                 archive,
@@ -102,7 +90,9 @@ impl ComicSource for RarSource {
     fn read_page(&mut self, index: usize) -> Result<PageImage, ComicError> {
         let member = self.member(index)?;
         let bytes = guard(|| match &mut self.solid {
-            Some(solid) => solid.pages.read(&self.archive, &self.pages, member),
+            Some(solid) => solid.pages.read(target(&self.pages, member), || {
+                stream(&self.archive, &self.pages)
+            }),
             None => self
                 .archive
                 .read_member_at_with_options(member, options())
@@ -117,7 +107,9 @@ impl ComicSource for RarSource {
         let member = self.member(index)?;
         guard(|| match &mut self.solid {
             Some(solid) => {
-                let mut bytes = solid.sizes.read(&self.archive, &self.pages, member)?;
+                let mut bytes = solid.sizes.read(target(&self.pages, member), || {
+                    stream(&self.archive, &self.pages)
+                })?;
                 bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
                 Ok(bytes)
             }
@@ -153,108 +145,20 @@ impl ComicSource for RarSource {
     }
 }
 
-/// Lectura en marcha de un RAR sólido.
-///
-/// Para ver una página hay que descomprimir todas las anteriores. Por eso se
-/// continúa desde la última leída y solo se vuelve a empezar para retroceder
-/// más allá de las páginas recientes.
-struct Session {
-    running: Option<MembersIter>,
-    /// Primera posición del RAR que aún no se ha leído.
-    next: usize,
-    recent: VecDeque<(usize, Vec<u8>)>,
-    max_recent_bytes: usize,
-    /// Páginas que ya fallaron: repetir todo el recorrido no las arreglaría.
-    damaged: HashSet<usize>,
-}
-
-impl Session {
-    fn new(max_recent_bytes: usize) -> Self {
-        Self {
-            running: None,
-            next: 0,
-            recent: VecDeque::new(),
-            max_recent_bytes,
-            damaged: HashSet::new(),
-        }
-    }
-
-    fn read(
-        &mut self,
-        archive: &Archive,
-        pages: &[usize],
-        wanted: usize,
-    ) -> Result<Vec<u8>, ComicError> {
-        if let Some((_, bytes)) = self.recent.iter().find(|(member, _)| *member == wanted) {
-            return Ok(bytes.clone());
-        }
-        if self.damaged.contains(&wanted) {
-            return Err(ComicError::Damaged);
-        }
-        if wanted < self.next {
-            self.running = None;
-        }
-        let running = match &mut self.running {
-            Some(running) => running,
-            stopped => {
-                self.next = 0;
-                stopped.insert(
-                    archive
-                        .read_members_iter(pages, options())
-                        .map_err(from_rar_error)?,
-                )
-            }
-        };
-
-        let mut failure = None;
-        let found = loop {
-            match running.next() {
-                Some(Ok((member, bytes))) => {
-                    self.next = member + 1;
-                    let found = (member == wanted).then(|| bytes.clone());
-                    remember(&mut self.recent, self.max_recent_bytes, member, bytes);
-                    if member >= wanted {
-                        break found;
-                    }
-                }
-                Some(Err(error)) => failure = Some(from_rar_error(error)),
-                None => {
-                    self.running = None;
-                    break None;
-                }
-            }
-        };
-        if pages.iter().all(|page| *page < self.next) {
-            // No queda nada por leer: se libera la memoria de la descompresión.
-            self.running = None;
-        }
-        found.ok_or_else(|| {
-            let failure = failure.unwrap_or(ComicError::Damaged);
-            // Un fallo de lectura, como desconectar una USB, puede ser pasajero.
-            if !matches!(failure, ComicError::Io(_)) {
-                self.damaged.insert(wanted);
-            }
-            failure
-        })
+/// En un RAR sólido hay que empezar siempre por el principio.
+fn target(pages: &[usize], wanted: usize) -> Target {
+    Target {
+        wanted,
+        start: 0,
+        last: pages.iter().copied().max().unwrap_or(wanted),
     }
 }
 
-/// Guarda una página y olvida las más antiguas si se supera el límite.
-fn remember(
-    recent: &mut VecDeque<(usize, Vec<u8>)>,
-    max_bytes: usize,
-    member: usize,
-    bytes: Vec<u8>,
-) {
-    recent.retain(|(kept, _)| *kept != member);
-    recent.push_back((member, bytes));
-    let mut total: usize = recent.iter().map(|(_, bytes)| bytes.len()).sum();
-    while total > max_bytes {
-        let Some((_, oldest)) = recent.pop_front() else {
-            break;
-        };
-        total -= oldest.len();
-    }
+fn stream(archive: &Archive, pages: &[usize]) -> Result<Stream, ComicError> {
+    let members = archive
+        .read_members_iter(pages, options())
+        .map_err(from_rar_error)?;
+    Ok(Box::new(members.map(|item| item.map_err(from_rar_error))))
 }
 
 fn options() -> ArchiveReadOptions<'static> {
@@ -273,22 +177,5 @@ fn from_rar_error(error: Error) -> ComicError {
         ErrorKind::ResourceLimit => ComicError::PageTooLarge,
         ErrorKind::Io => ComicError::Io(io::Error::other(error.to_string())),
         _ => ComicError::Damaged,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn forgets_the_oldest_pages_when_the_limit_is_reached() {
-        let mut recent = VecDeque::new();
-        for member in [1, 2, 3, 2] {
-            remember(&mut recent, 10, member, vec![0; 4]);
-        }
-        let kept: Vec<_> = recent.iter().map(|(member, _)| *member).collect();
-        assert_eq!(kept, [3, 2]);
-        remember(&mut recent, 10, 9, vec![0; 11]);
-        assert!(recent.is_empty());
     }
 }

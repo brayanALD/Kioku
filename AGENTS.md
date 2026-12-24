@@ -25,7 +25,7 @@ de forma sencilla y en español.
   `hayro` (versión fija) y viajan en BMP, porque comprimirlas tarda más que dibujarlas.
 - Un PDF abierto está entero en memoria. No lo proyectes con `mmap`: al desconectar
   una memoria USB, Windows cerraría la aplicación.
-- En un RAR sólido cada página depende de las anteriores: `rar_source.rs` continúa la
+- En un RAR o 7Z sólido cada página depende de las anteriores: `solid.rs` continúa la
   lectura en marcha y guarda las últimas. Evita recorridos que salten hacia atrás.
 - No uses código de UnRAR: su licencia no es libre y ha tenido fallos de seguridad.
 - Nunca cargues todas las páginas en memoria. Las cachés tienen un límite.

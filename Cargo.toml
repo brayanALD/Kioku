@@ -31,6 +31,12 @@ opt-level = 3
 [profile.dev.package.rars]
 opt-level = 3
 
+[profile.dev.package.lzma-rust2]
+opt-level = 3
+
+[profile.dev.package.sevenz-rust2]
+opt-level = 3
+
 # Dibujo de PDF.
 [profile.dev.package.hayro]
 opt-level = 3

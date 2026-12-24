@@ -11,6 +11,8 @@ mod image;
 mod pdf_source;
 mod rar_source;
 mod read;
+mod seven_zip_source;
+mod solid;
 mod tar_source;
 mod zip_source;
 
@@ -52,10 +54,7 @@ fn guard<T>(work: impl FnOnce() -> Result<T, ComicError>) -> Result<T, ComicErro
 
 /// Indica si ya existe un lector para la extensión del archivo.
 pub fn is_supported(path: &Path) -> bool {
-    matches!(
-        ComicFormat::from_path(path),
-        Some(ComicFormat::Zip | ComicFormat::Rar | ComicFormat::Tar | ComicFormat::Pdf)
-    )
+    ComicFormat::from_path(path).is_some()
 }
 
 /// Abre un archivo o una carpeta de imágenes, eligiendo el lector por su
@@ -77,7 +76,7 @@ pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
         Some(ComicFormat::Rar) => Ok(Box::new(rar_source::RarSource::open(File::open(path)?)?)),
         Some(ComicFormat::Tar) => Ok(Box::new(tar_source::TarSource::open(File::open(path)?)?)),
         Some(ComicFormat::Pdf) => Ok(Box::new(pdf_source::PdfSource::open(File::open(path)?)?)),
-        Some(other) => Err(ComicError::NotSupportedYet(other.label())),
+        Some(ComicFormat::SevenZip) => Ok(Box::new(seven_zip_source::SevenZipSource::open(path)?)),
         None => Err(ComicError::Unrecognized),
     }
 }

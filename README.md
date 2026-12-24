@@ -3,11 +3,11 @@
 Lector de cómics y manga para escritorio, hecho con Rust, Tauri 2 y React.
 Kioku significa "memoria" en japonés: la aplicación recordará dónde quedó cada lectura.
 
-**Estado:** biblioteca y lector de archivos CBZ/ZIP, CBR/RAR, CBT y PDF, y de
+**Estado:** biblioteca y lector de archivos CBZ/ZIP, CBR/RAR, CB7/7Z, CBT y PDF, y de
 carpetas de imágenes. Importa carpetas completas,
 muestra portadas y recuerda la última página aunque muevas el archivo (vuelve a
 importar su nueva carpeta). El lector tiene modo manga, doble página,
-zoom, pantalla completa, miniaturas y marcadores. Aún no lee CB7.
+zoom, pantalla completa, miniaturas y marcadores.
 
 Una carpeta cuenta como cómic si contiene al menos tres imágenes, son mayoría entre
 sus archivos y no hay otros cómics en ella. Cada subcarpeta se valora por separado.

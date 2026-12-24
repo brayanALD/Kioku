@@ -275,7 +275,10 @@ pub fn import_files(
         .dialog()
         .file()
         .set_title("Importar cómics")
-        .add_filter("Cómics", &["cbz", "zip", "cbr", "rar", "cbt", "pdf"])
+        .add_filter(
+            "Cómics",
+            &["cbz", "zip", "cbr", "rar", "cbt", "cb7", "7z", "pdf"],
+        )
         .blocking_pick_files()
     else {
         return Ok(None);

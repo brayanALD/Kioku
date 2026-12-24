@@ -224,7 +224,7 @@ export function Library(props: Props) {
         {comics.length === 0 ? (
           <Empty title="Tu biblioteca está vacía" logo>
             <p>
-              Importa cómics CBZ, CBR, CBT o PDF, y carpetas de imágenes. Los archivos se quedan donde están y nunca se
+              Importa cómics CBZ, CBR, CB7, CBT o PDF, y carpetas de imágenes. Los archivos se quedan donde están y nunca se
               modifican.
             </p>
             <div className="empty-actions">{importButtons}</div>
