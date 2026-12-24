@@ -1,0 +1,6 @@
+[package]
+name = "comic-core"
+description = "Modelos y reglas del lector, sin dependencias de la interfaz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true

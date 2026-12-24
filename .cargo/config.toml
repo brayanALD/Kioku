@@ -1,0 +1,3 @@
+# Limita las compilaciones simultáneas: el equipo de desarrollo tiene 8 GB de RAM.
+[build]
+jobs = 3
