@@ -75,17 +75,20 @@ export function meshBackground({ points, intensity }: Mesh): string {
 }
 
 /**
- * Contraste del texto en el peor punto posible: el centro de cada color, tanto
- * sobre el cristal como directamente sobre el fondo.
+ * Contraste del texto en el peor punto posible: el centro de cada color, sobre el
+ * cristal, sobre una tarjeta y directamente sobre el fondo.
  */
 export function meshContrast(mesh: Mesh, tone: Tone): number {
-  const { backdrop, glass, ink, inkSoft } = PALETTE[tone];
+  const { backdrop, glass, tile, ink, inkSoft } = PALETTE[tone];
   const behind: Rgb[] = [
     backdrop,
     ...mesh.points.map(({ color }) => mix(parseHex(color), backdrop, mesh.opacity / 100)),
   ];
   return Math.min(
-    ...behind.flatMap((color) => [contrast(ink, color), contrast(inkSoft, mix(glass, color, mesh.glass / 100))]),
+    ...behind.flatMap((color) => {
+      const panel = mix(glass, color, mesh.glass / 100);
+      return [contrast(ink, color), contrast(inkSoft, panel), contrast(inkSoft, mix(tile.color, panel, tile.alpha))];
+    }),
   );
 }
 

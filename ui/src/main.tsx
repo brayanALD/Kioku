@@ -6,6 +6,7 @@ import "./styles/themes.css";
 import "./styles/base.css";
 import "./styles/controls.css";
 import "./styles/library.css";
+import "./styles/bento.css";
 import "./styles/settings.css";
 import "./styles/reader.css";
 import { startSettings } from "./settings/store";

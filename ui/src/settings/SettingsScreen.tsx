@@ -1,7 +1,11 @@
-import { ArrowLeft, BookOpen, Keyboard, Palette, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Keyboard, LibraryBig, Palette, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Choice } from "../controls/Choice";
-import { FITS, useFit, usePageTransition } from "../preferences";
+import { engine, type SavedLayout } from "../engine";
+import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
+import { SORTS } from "../library/collection";
+import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
+import { FITS, useFit, usePageTransition, usePreference } from "../preferences";
 import { FIT_NAMES, TRANSITION_OPTIONS } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
@@ -9,10 +13,11 @@ import { Appearance } from "./Appearance";
 import type { Settings } from "./settings";
 import { previewSettings, saveSettings, useSettings } from "./store";
 
-type Section = "appearance" | "reading" | "shortcuts";
+type Section = "appearance" | "library" | "reading" | "shortcuts";
 
 const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["appearance", "Apariencia", Palette],
+  ["library", "Biblioteca", LibraryBig],
   ["reading", "Lectura", BookOpen],
   ["shortcuts", "Atajos", Keyboard],
 ];
@@ -93,10 +98,52 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
             }}
           />
         )}
+        {section === "library" && <LibrarySection />}
         {section === "reading" && <Reading />}
         {section === "shortcuts" && <ShortcutSection />}
       </main>
     </div>
+  );
+}
+
+function LibrarySection() {
+  const [view, setView] = usePreference("view", VIEWS);
+  const [sort, setSort] = usePreference("sort", SORTS);
+  const [layouts, setLayouts] = useState<SavedLayout[]>([]);
+  const [layout, setLayout] = useState(loadLayoutId);
+  useEffect(() => void engine.layouts().then(setLayouts, () => undefined), []);
+  return (
+    <section className="surface settings-card" aria-label="Biblioteca">
+      <h2>Biblioteca</h2>
+      <div className="settings-field">
+        <h3>Vista</h3>
+        <Choice label="Vista" value={view} options={VIEW_OPTIONS} onChange={setView} />
+      </div>
+      <div className="settings-field">
+        <h3>Orden</h3>
+        <Choice label="Orden" value={sort} options={SORT_OPTIONS} onChange={setSort} />
+      </div>
+      <label className="settings-field">
+        <h3>Distribución del Bento</h3>
+        <select
+          className="select"
+          value={layouts.some(({ id }) => id === layout) ? String(layout) : ""}
+          onChange={(event) => {
+            const id = Number(event.target.value) || null;
+            saveLayoutId(id);
+            setLayout(id);
+          }}
+        >
+          <option value="">Automática</option>
+          {layouts.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>Las tarjetas, su tamaño y su espacio se cambian desde la Biblioteca, con el botón Organizar.</p>
+    </section>
   );
 }
 

@@ -1,0 +1,396 @@
+.tiles {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  container-type: inline-size;
+}
+
+.tile-open {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--raised);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 18%);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 200ms, border-color 200ms;
+}
+
+.tile-open:hover {
+  border-color: var(--edge);
+  box-shadow: 0 12px 26px rgb(0 0 0 / 28%);
+}
+
+.tile[data-featured] .tile-open {
+  border: 2px solid var(--accent);
+}
+
+.tile[data-selected] .tile-open {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tile .cover {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.tile-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.tile-title .lucide {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-right: 0.375rem;
+  color: var(--accent);
+  vertical-align: -0.125rem;
+}
+
+.tile-note {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+}
+
+/* Pequeña: solo la portada. El nombre sale debajo al acercarse, sin taparla. */
+.tile-small .tile-open {
+  flex-direction: column;
+  border-radius: 16px;
+}
+
+.tile-small .cover {
+  flex: 1;
+}
+
+.tile-small .tile-text {
+  flex: none;
+  max-height: 0;
+  transition: max-height 160ms;
+}
+
+.tile-small .tile-title {
+  padding: 0.4375rem 0.5rem 0.5rem;
+  font-size: 0.8125rem;
+  -webkit-line-clamp: 3;
+}
+
+.tile-small .tile-note {
+  display: none;
+}
+
+.tile-small:is(:hover, :focus-within, [data-featured], [data-selected]) .tile-text {
+  max-height: 5rem;
+}
+
+.tile-count {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  min-width: 1.75rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 9px;
+  background: rgb(14 14 18 / 86%);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tile-medium .tile-open {
+  align-items: center;
+  gap: 0.875rem;
+  padding: 10px;
+}
+
+.tile-medium .cover {
+  flex: 0 1 auto;
+  height: 100%;
+  max-width: 56%;
+  border-radius: 13px;
+}
+
+.tile-medium .tile-text {
+  flex: 1;
+}
+
+.tile-portrait .tile-open {
+  flex-direction: column;
+}
+
+.tile-portrait .cover {
+  flex: 1;
+  aspect-ratio: auto;
+}
+
+.tile-portrait .cover :is(img, .small-image) {
+  object-position: 50% 20%;
+}
+
+.tile-portrait .tile-text {
+  flex: none;
+  padding: 0.625rem 0.875rem 0.75rem;
+}
+
+.tile-portrait .tile-title {
+  -webkit-line-clamp: 2;
+}
+
+.tile-portrait .tile-note {
+  white-space: nowrap;
+}
+
+.tile-wide .tile-open {
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tile-wide .tile-open > .tile-text {
+  padding: 1.125rem 1.25rem 0;
+}
+
+.tile-wide .tile-title {
+  font-size: clamp(1.125rem, 6cqi, 2.125rem);
+  line-height: 1.3;
+}
+
+.tile-wide .tile-title .lucide {
+  width: 0.8em;
+  height: 0.8em;
+  vertical-align: -0.0625em;
+}
+
+.tile-wide .tile-open > .tile-text .tile-title {
+  -webkit-line-clamp: 2;
+}
+
+.tile-fan {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.tile-fan .cover {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  height: 96%;
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 40%);
+  transform: translateX(-50%);
+}
+
+.tile-fan .cover:nth-last-child(2) {
+  transform: translate(-105%, 7%) rotate(-7deg);
+}
+
+.tile-fan .cover:nth-last-child(3) {
+  transform: translate(5%, 7%) rotate(7deg);
+}
+
+/* La portada entera a un lado; su imagen desenfocada da color al resto. */
+.tile-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5cqi;
+  width: 100%;
+  height: 100%;
+  padding: 5cqi;
+  color: #fff;
+}
+
+.tile-blur {
+  position: absolute;
+  inset: -15%;
+  filter: blur(30px) brightness(0.4);
+}
+
+.tile-blur :is(img, .small-image) {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
+.tile-hero .tile-text {
+  position: relative;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tile-hero .tile-note {
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.tile-hero .tile-title .lucide {
+  color: inherit;
+}
+
+.tile-hero .tile-title {
+  -webkit-line-clamp: 5;
+}
+
+.tile-hero .button {
+  margin-top: 0.5rem;
+  white-space: nowrap;
+}
+
+.tile-hero .cover {
+  height: 100%;
+  max-width: 55%;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 45%);
+}
+
+.tile .comic-details {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.tile-small .comic-details {
+  padding-inline: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.tile:is(:hover, :focus-within) .comic-details {
+  opacity: 1;
+}
+
+.organizing .tile {
+  touch-action: none;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), width 240ms, height 240ms;
+}
+
+.organizing .tile-open {
+  cursor: grab;
+}
+
+.organizing .tile[data-lifted] {
+  z-index: 1;
+  opacity: 0.85;
+  transition: none;
+}
+
+.organizing .tile[data-lifted] .tile-open {
+  box-shadow: 0 22px 44px rgb(0 0 0 / 45%);
+  cursor: grabbing;
+}
+
+.organizer {
+  width: 300px;
+  gap: 1.25rem;
+  padding: 20px;
+}
+
+.organizer h1 {
+  font-size: 1.625rem;
+}
+
+.organizer h2 {
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.organizer p {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.organizer h1 + p {
+  margin-top: 0.375rem;
+}
+
+.organizer section {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.organizer .search {
+  flex: none;
+}
+
+.organizer-actions {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.organizer-actions .button:not(.icon-only) {
+  flex: 1;
+  padding-inline: 0.75rem;
+}
+
+.organizer-confirm {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tile-toolbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 70px;
+  padding: 12px 16px;
+  border-radius: 20px;
+}
+
+.tile-toolbar .segmented {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tile-toolbar strong {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 68rem) {
+  .organizer {
+    width: 264px;
+    padding: 16px;
+  }
+}

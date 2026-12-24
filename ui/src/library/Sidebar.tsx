@@ -84,28 +84,30 @@ export function Sidebar(props: Props) {
         <Logo size={36} />
         <span>Kioku</span>
       </div>
-      {current && (
-        <button className="continue" onClick={() => onOpen(current.id)}>
-          <Cover key={current.id} comic={current} />
-          <span className="continue-text">
-            <strong>Continuar leyendo</strong>
-            <span className="comic-title">{current.title}</span>
-            <span className="comic-status">{readingStatus(current)}</span>
-          </span>
-        </button>
-      )}
-      <nav aria-label="Secciones">{entries.map(item)}</nav>
-      <nav aria-label="Colecciones">
-        <div className="nav-title">
-          <h2>Colecciones</h2>
-          <button className="button icon-only" aria-label="Nueva colección" title="Nueva colección" onClick={onNewCollection}>
-            <Plus />
+      <div className="sidebar-scroll">
+        {current && (
+          <button className="continue" onClick={() => onOpen(current.id)}>
+            <Cover key={current.id} comic={current} />
+            <span className="continue-text">
+              <strong>Continuar leyendo</strong>
+              <span className="comic-title">{current.title}</span>
+              <span className="comic-status">{readingStatus(current)}</span>
+            </span>
           </button>
-        </div>
-        {collections.map(({ id, name, comics }) =>
-          item({ place: { kind: "collection", id }, name, count: comics.length }),
         )}
-      </nav>
+        <nav aria-label="Secciones">{entries.map(item)}</nav>
+        <nav aria-label="Colecciones">
+          <div className="nav-title">
+            <h2>Colecciones</h2>
+            <button className="button icon-only" aria-label="Nueva colección" title="Nueva colección" onClick={onNewCollection}>
+              <Plus />
+            </button>
+          </div>
+          {collections.map(({ id, name, comics }) =>
+            item({ place: { kind: "collection", id }, name, count: comics.length }),
+          )}
+        </nav>
+      </div>
       <div className="sidebar-foot">
         <ThemeDots />
         <button className="nav-item" onClick={onSettings}>

@@ -23,7 +23,7 @@ interface Props<T> {
 export function VirtualGrid<T>(props: Props<T>) {
   const { items, itemKey, isSelected, render, view, scrollOffset, restartKey } = props;
   const scroller = useRef<HTMLDivElement>(null);
-  const width = useContentWidth(scroller);
+  const { width } = useContentSize(scroller);
 
   const columns = view === "list" ? 1 : Math.max(1, Math.floor((width + GAP) / (MIN_CARD_WIDTH + GAP)));
   const cardWidth = (width - GAP * (columns - 1)) / columns;
@@ -82,14 +82,17 @@ export function VirtualGrid<T>(props: Props<T>) {
   );
 }
 
-/** Ancho útil del elemento, sin sus márgenes interiores. */
-function useContentWidth(element: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+/** Medidas útiles del elemento, sin sus márgenes interiores. */
+export function useContentSize(element: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     if (!element.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize({ width: Math.floor(width), height: Math.floor(height) });
+    });
     observer.observe(element.current);
     return () => observer.disconnect();
   }, [element]);
-  return width;
+  return size;
 }

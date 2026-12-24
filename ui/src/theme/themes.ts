@@ -18,10 +18,31 @@ export const isGlass = (theme: Theme) => theme === "glass-dark" || theme === "gl
 /** Mismo estilo, liso o de cristal, en el otro tono. */
 export const withTone = (theme: Theme, tone: Tone): Theme => (isGlass(theme) ? `glass-${tone}` : tone);
 
+interface Palette {
+  backdrop: Rgb;
+  glass: Rgb;
+  /** Tarjetas del Bento: `--raised` sobre el cristal. */
+  tile: { color: Rgb; alpha: number };
+  ink: Rgb;
+  inkSoft: Rgb;
+}
+
 /** Colores que hacen falta para calcular contrastes. Deben coincidir con `themes.css`. */
-export const PALETTE: Record<Tone, { backdrop: Rgb; glass: Rgb; ink: Rgb; inkSoft: Rgb }> = {
-  dark: { backdrop: [12, 13, 19], glass: [16, 17, 25], ink: [255, 255, 255], inkSoft: [227, 228, 236] },
-  light: { backdrop: [236, 238, 244], glass: [255, 255, 255], ink: [23, 24, 31], inkSoft: [66, 69, 82] },
+export const PALETTE: Record<Tone, Palette> = {
+  dark: {
+    backdrop: [12, 13, 19],
+    glass: [16, 17, 25],
+    tile: { color: [255, 255, 255], alpha: 0.1 },
+    ink: [255, 255, 255],
+    inkSoft: [227, 228, 236],
+  },
+  light: {
+    backdrop: [236, 238, 244],
+    glass: [255, 255, 255],
+    tile: { color: [255, 255, 255], alpha: 0.72 },
+    ink: [23, 24, 31],
+    inkSoft: [66, 69, 82],
+  },
 };
 
 const WHITE: Rgb = [255, 255, 255];

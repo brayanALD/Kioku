@@ -1,29 +1,24 @@
-import { ArrowLeft, Download, FilePlus, FolderInput, LayoutGrid, List, Pencil, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { engine, type Collection, type Comic, type ImportKind } from "../engine";
-import { Logo } from "../Logo";
+import { ArrowLeft, Download, FilePlus, FolderInput, Move, Pencil, Search, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { engine, type Collection, type Comic, type ImportKind, type Layout, type Tile } from "../engine";
 import { Choice } from "../controls/Choice";
 import { Menu } from "../controls/Menu";
 import { usePreference } from "../preferences";
-import { arrange, SORTS, toContinue, type Sort } from "./collection";
+import { BentoGrid } from "./bento/BentoGrid";
+import { automaticTiles, board, comicContents, contentOf, flow, groupContents, readShelf, type Item } from "./bento/content";
+import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
+import { OrganizerPanel, tileOf, TileToolbar } from "./bento/Organizer";
+import { useLayouts } from "./bento/useLayouts";
+import { AddAll } from "./AddAll";
+import { arrange, SORTS, type Sort } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
+import { Empty, EmptyPlace } from "./Empty";
 import { ImportStatus, type ImportState } from "./ImportStatus";
 import { NameDialog } from "./NameDialog";
 import { comicsIn, FIELDS, groupBy, placeKey, search, usePlace, type Place } from "./places";
 import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
-import type { View } from "./VirtualGrid";
-
-const SORT_NAMES: Record<Sort, string> = {
-  title: "Nombre",
-  added: "Añadidos recientemente",
-  read: "Última lectura",
-};
-const VIEWS = ["grid", "list"] as const;
-const VIEW_OPTIONS = [
-  ["grid", "Cuadrícula", LayoutGrid],
-  ["list", "Lista", List],
-] as const;
+import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "./views";
 
 /** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
 type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
@@ -48,9 +43,12 @@ export function Library(props: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
+  const [tile, setTile] = useState<Item | null>(null);
+  const columns = useRef(0);
   const [savedPlace, setPlace] = usePlace();
   const [sort, setSort] = usePreference("sort", SORTS);
-  const [view, setView] = usePreference<View>("view", VIEWS);
+  const [view, setView] = usePreference("view", VIEWS);
   const searchBox = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -133,9 +131,21 @@ export function Library(props: Props) {
     () => (place.kind === "groups" ? groupBy(arrange(comics ?? [], "title"), place.field) : null),
     [comics, key],
   );
-  const current = useMemo(() => toContinue(comics ?? []), [comics]);
+  const shelf = useMemo(() => readShelf(comics ?? [], collections), [comics, collections]);
+  const layouts = useLayouts(shelf, () => automaticTiles(shelf, columns.current));
+  const { layout } = layouts;
+  /** El tablero de la biblioteca, el único que se puede organizar. */
+  const onBoard = view === "bento" && place.kind === "all" && !searching;
+  const build = useCallback(
+    (count: number) => {
+      if (onBoard) return board(layout, shelf, shown, count);
+      if (groups && place.kind === "groups" && !searching) return flow(groupContents(groups, place.field));
+      return flow(comicContents(shown), searching);
+    },
+    [onBoard, layout, shelf, shown, groups, key, searching],
+  );
   const entries = useMemo(() => navigation(comics ?? []), [comics]);
-  if (!comics) return null;
+  if (!comics || !layouts.ready) return null;
 
   const selected = comics.find((comic) => comic.id === selectedId);
   const running = importing?.kind === "running";
@@ -143,6 +153,52 @@ export function Library(props: Props) {
   const collection = place.kind === "collection" ? collections.find(({ id }) => id === place.id) : undefined;
   const showGroups = groups !== null && !searching;
   const title = searching ? "Resultados" : placeName(place, collection);
+
+  const boardShowsCurrent =
+    onBoard && (layout === null || layout.tiles.some(({ target }) => target.kind === "continue"));
+
+  function organize(open: boolean) {
+    setTile(null);
+    setSelectedId(null);
+    setOrganizing(open);
+  }
+
+  /** Cambia las tarjetas elegidas y deja seleccionada la que se tocó. */
+  const arrangeTile = (item: Item, change: (tiles: Layout["tiles"], tile: Tile) => Layout["tiles"]) => {
+    layouts.edit((current) => {
+      const own = tileOf(item, current.tiles);
+      return own ? { ...current, tiles: change(current.tiles, own) } : current;
+    });
+    setTile(item);
+  };
+
+  const bento = (
+    <BentoGrid
+      // Otro lugar o disposición empieza desde arriba.
+      key={searching ? "buscar" : onBoard ? "tablero" : `${key}-${sort}`}
+      build={build}
+      cell={onBoard && layout ? layout.cell : DEFAULTS.cell}
+      gap={onBoard && layout ? layout.gap : DEFAULTS.gap}
+      dense={onBoard && layout ? layout.dense : true}
+      columnsInUse={columns}
+      scrollOffset={scrollOffset}
+      restartKey={query}
+      selectedId={selectedId}
+      onOpen={onOpen}
+      onDetails={setSelectedId}
+      onPlace={goTo}
+      organizing={
+        organizing
+          ? {
+              selected: tile?.key ?? null,
+              onSelect: setTile,
+              onMove: (item, over) => arrangeTile(item, (tiles, own) => moveTile(tiles, own, over)),
+              onStep: (item, step) => arrangeTile(item, (tiles, own) => stepTile(tiles, own, step)),
+            }
+          : null
+      }
+    />
+  );
 
   const importButtons = (
     <>
@@ -157,6 +213,36 @@ export function Library(props: Props) {
     </>
   );
 
+  if (organizing && onBoard) {
+    return (
+      <div className="library">
+        <OrganizerPanel
+          layouts={layouts}
+          shelf={shelf}
+          onAdd={(added) => {
+            layouts.edit((current) => ({ ...current, tiles: putTile(current.tiles, added) }));
+            const content = contentOf(added.target, shelf);
+            setTile(content && { ...added, key: targetKey(added.target), content, placed: true });
+          }}
+          onClose={() => organize(false)}
+          onError={(reason) => setError(String(reason))}
+        />
+        <main className="library-main">
+          <TileToolbar layouts={layouts} selected={tile} onRemoved={() => setTile(null)} />
+          {error && (
+            <div className="notice error" role="alert">
+              <p>{error}</p>
+              <button className="button" onClick={() => setError(null)}>
+                Cerrar
+              </button>
+            </div>
+          )}
+          {bento}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="library">
       <Sidebar
@@ -165,7 +251,8 @@ export function Library(props: Props) {
         collections={collections}
         onPlace={goTo}
         onNewCollection={() => setNaming({ kind: "create", comics: [] })}
-        current={current}
+        // En el Bento ya tiene su propia tarjeta.
+        current={boardShowsCurrent ? undefined : shelf.current}
         onOpen={onOpen}
         onSettings={onSettings}
       />
@@ -198,6 +285,12 @@ export function Library(props: Props) {
                 options={VIEW_OPTIONS}
                 onChange={(name) => restartScroll(() => setView(name))}
               />
+              {onBoard && (
+                <button className="button" onClick={() => organize(true)}>
+                  <Move />
+                  Organizar
+                </button>
+              )}
               <Menu
                 icon={Download}
                 label="Importar"
@@ -256,13 +349,13 @@ export function Library(props: Props) {
         ) : (
           <>
             <div className="view-options">
-              {!showGroups && !searching && place.kind !== "recent" && shown.length > 0 && (
+              {!onBoard && !showGroups && !searching && place.kind !== "recent" && shown.length > 0 && (
                 <label>
                   Ordenar por{" "}
                   <select className="select" value={sort} onChange={(event) => restartScroll(() => setSort(event.target.value as Sort))}>
-                    {SORTS.map((name) => (
+                    {SORT_OPTIONS.map(([name, text]) => (
                       <option key={name} value={name}>
-                        {SORT_NAMES[name]}
+                        {text}
                       </option>
                     ))}
                   </select>
@@ -289,12 +382,14 @@ export function Library(props: Props) {
                 </>
               )}
             </div>
-            {showGroups && place.kind === "groups" ? (
+            {view === "bento" && (showGroups ? groups : shown).length > 0 ? (
+              bento
+            ) : showGroups && place.kind === "groups" ? (
               groups.length > 0 ? (
                 <GroupList
                   key={`${key}-${view}`}
                   groups={groups}
-                  view={view}
+                  view={view === "list" ? "list" : "grid"}
                   onOpen={(value) => goTo({ kind: "group", field: place.field, value })}
                   scrollOffset={scrollOffset}
                 />
@@ -308,7 +403,7 @@ export function Library(props: Props) {
                 // Otra disposición empieza desde arriba.
                 key={searching ? `buscar-${view}` : `${key}-${sort}-${view}`}
                 comics={shown}
-                view={view}
+                view={view === "list" ? "list" : "grid"}
                 showDay={place.kind === "recent" && !searching}
                 selectedId={selectedId}
                 onOpen={onOpen}
@@ -392,72 +487,4 @@ function placeName(place: Place, collection: Collection | undefined): string {
     default:
       return { all: "Biblioteca", favorites: "Favoritos", recent: "Lectura reciente" }[place.kind];
   }
-}
-
-interface AddAllProps {
-  collections: Collection[];
-  count: number;
-  onAdd: (collection: number) => void;
-  onCreate: () => void;
-}
-
-/** Añade a una colección todos los cómics que se están viendo. */
-function AddAll({ collections, count, onAdd, onCreate }: AddAllProps) {
-  return (
-    <select
-      className="select"
-      value=""
-      aria-label="Añadir a una colección los cómics mostrados"
-      onChange={({ target: { value } }) => (value === "new" ? onCreate() : onAdd(Number(value)))}
-    >
-      <option value="" disabled>
-        {count === 1 ? "Añadir a colección…" : `Añadir los ${count} a colección…`}
-      </option>
-      {collections.map(({ id, name }) => (
-        <option key={id} value={id}>
-          {name}
-        </option>
-      ))}
-      <option value="new">Nueva colección…</option>
-    </select>
-  );
-}
-
-function EmptyPlace({ place, query }: { place: Place; query: string | null }) {
-  if (query !== null) {
-    return (
-      <Empty title="Sin resultados">
-        <p>Ningún cómic contiene "{query.trim()}" en su nombre, serie, autor, editorial o género.</p>
-      </Empty>
-    );
-  }
-  if (place.kind === "favorites") {
-    return (
-      <Empty title="Aún no tienes favoritos">
-        <p>Márcalos desde los Detalles de un cómic.</p>
-      </Empty>
-    );
-  }
-  if (place.kind === "recent") {
-    return (
-      <Empty title="Aún no has leído nada">
-        <p>Los cómics que abras aparecerán aquí.</p>
-      </Empty>
-    );
-  }
-  return (
-    <Empty title="Aquí no hay cómics">
-      <p>Añádelos desde sus Detalles, o todos a la vez desde una serie o una búsqueda.</p>
-    </Empty>
-  );
-}
-
-function Empty({ title, logo = false, children }: { title: string; logo?: boolean; children: ReactNode }) {
-  return (
-    <div className="empty">
-      {logo && <Logo size={104} />}
-      <h2>{title}</h2>
-      {children}
-    </div>
-  );
 }

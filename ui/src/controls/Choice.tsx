@@ -14,9 +14,15 @@ export function Choice<T extends string>({ label, value, options, onChange }: Pr
   return (
     <div className="segmented" role="group" aria-label={label}>
       {options.map(([option, name, Icon]) => (
-        <button key={option} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>
-          {Icon && <Icon />}
-          {name}
+        <button key={option} type="button" aria-pressed={option === value} title={Icon && name} onClick={() => onChange(option)}>
+          {Icon ? (
+            <>
+              <Icon />
+              <span>{name}</span>
+            </>
+          ) : (
+            name
+          )}
         </button>
       ))}
     </div>

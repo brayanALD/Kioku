@@ -52,6 +52,16 @@ export function ComicList(props: ComicListProps) {
   );
 }
 
+/** Lo próximo por leer de un grupo. */
+export const nextIn = (comics: Comic[]) => comics.find((comic) => !isFinished(comic)) ?? comics[0];
+
+export function groupStatus(comics: Comic[]): string {
+  const read = comics.filter(isFinished).length;
+  const count = comics.length === 1 ? "1 cómic" : `${comics.length} cómics`;
+  if (read === 0) return count;
+  return `${count} · ${read === comics.length ? "todo leído" : read === 1 ? "1 leído" : `${read} leídos`}`;
+}
+
 interface GroupListProps {
   groups: Group[];
   view: View;
@@ -68,18 +78,13 @@ export function GroupList({ groups, view, onOpen, scrollOffset }: GroupListProps
       view={view}
       scrollOffset={scrollOffset}
       render={({ name, comics }) => {
-        const read = comics.filter(isFinished).length;
-        const count = comics.length === 1 ? "1 cómic" : `${comics.length} cómics`;
-        const progress = read === comics.length ? "todo leído" : read === 1 ? "1 leído" : `${read} leídos`;
-        const next = comics.find((comic) => !isFinished(comic)) ?? comics[0];
+        const next = nextIn(comics);
         return (
           <button className="comic-open group-open" title={name} onClick={() => onOpen(name)}>
             {next && <Cover key={next.id} comic={next} plain />}
             <span className="comic-text">
               <span className="comic-title">{name}</span>
-              <span className="comic-status">
-                {read === 0 ? count : `${count} · ${progress}`}
-              </span>
+              <span className="comic-status">{groupStatus(comics)}</span>
             </span>
           </button>
         );

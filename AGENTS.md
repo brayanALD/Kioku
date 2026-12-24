@@ -17,6 +17,10 @@ de forma sencilla y en español.
 | `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve páginas y portadas |
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
+| `ui/src/library` | Biblioteca: cuadrícula, lista y, en `bento/`, el tablero de tarjetas |
+| `ui/src/reader` | Lector |
+| `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas |
+| `ui/src/controls`, `ui/src/styles` | Controles compartidos y estilos por zonas |
 
 ## Reglas de arquitectura
 
@@ -46,6 +50,10 @@ de forma sencilla y en español.
 - Las páginas se dibujan con `PageCanvas` al tamaño visible. Con `<img>`, el navegador
   guardaría cada una a tamaño original (hasta 50 MB).
 - Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).
+- En el Bento, `bento/layout.ts` coloca y `bento/content.ts` elige qué se ve; ninguno conoce
+  React. La posición es absoluta para dibujar solo las tarjetas visibles.
+- Las distribuciones Bento guardan solo las tarjetas elegidas; el resto de la biblioteca se
+  reparte solo. Van en SQLite para que se vayan con su cómic o su colección.
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
 - El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.

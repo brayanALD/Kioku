@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { PageCanvas, type Box } from "./PageCanvas";
 
-/** Las portadas y miniaturas que crea Kioku nunca superan este ancho. */
+/** Las portadas y miniaturas normales nunca superan este ancho; las grandes, este otro. */
 const REDUCED_WIDTH = 400;
+export const LARGE_WIDTH = 900;
 
 interface Props {
   src: string;
+  /** Ancho que Kioku nunca supera al crear esta imagen. */
+  maxWidth?: number;
   onError?: () => void;
 }
 
@@ -13,7 +16,7 @@ interface Props {
  * Portada o miniatura. Kioku las entrega reducidas, salvo en formatos que solo
  * sabe leer la ventana, como AVIF: esas se reducen aquí para no ocupar memoria.
  */
-export function SmallImage({ src, onError }: Props) {
+export function SmallImage({ src, maxWidth = REDUCED_WIDTH, onError }: Props) {
   const [box, setBox] = useState<Box | null>(null);
   if (box) {
     return (
@@ -34,7 +37,7 @@ export function SmallImage({ src, onError }: Props) {
       draggable={false}
       onError={onError}
       onLoad={({ currentTarget: image }) => {
-        if (image.naturalWidth <= REDUCED_WIDTH) return;
+        if (image.naturalWidth <= maxWidth) return;
         // Conserva la proporción y cubre todo el hueco.
         const scale = Math.max(
           image.clientWidth / image.naturalWidth,

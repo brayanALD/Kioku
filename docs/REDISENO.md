@@ -198,6 +198,18 @@ ui/src/
 | 5. Integración | Todo junto, migraciones y ajustes | Una biblioteca anterior se abre sin pérdidas |
 | 6. Validación | Temas, resoluciones, memoria y regresión | Resultados anotados en este documento |
 
+La fase 3 está terminada. La 4 espera aprobación.
+
+Medidas de la fase 3 en el equipo de desarrollo, con 1.500 cómics y las portadas ya creadas:
+
+| | Bento | Cuadrícula |
+|---|---|---|
+| Desplazarse, tema oscuro | 67 fps | 72 fps |
+| Desplazarse, cristal oscuro | 65 fps | 72 fps |
+| Tarjetas dibujadas a la vez | 37 | 28 |
+
+Arrastrar una tarjeta va a 71 fps y cambiar su tamaño tarda menos de 20 ms.
+
 No se publica nada en GitHub hasta la autorización expresa.
 
 ## 8. Propuesta de diseño
@@ -237,8 +249,11 @@ pierde la sombra y su borde es discontinuo. Sobre ilustraciones no hay luz blanc
 ### Biblioteca
 
 - El panel lateral flota y agrupa secciones, colecciones, tema y configuración.
-- Bento de ocho columnas. Tamaños: pequeña 1×2, media 2×2, vertical 2×3, alta 2×4, ancha 3×3 y
-  grande 4×4. Con menos de 820 px pasa a cuatro columnas.
+- Bento con un número par de columnas según el ancho, nunca menos de cuatro. Tamaños: pequeña
+  1×2, media 2×2, vertical 2×3, alta 2×4, ancha 3×3 y grande 4×4. Si queda un hueco pequeño, la
+  tarjeta de al lado crece una celda.
+- Las portadas reales son verticales: en las tarjetas anchas la portada va entera a un lado y su
+  imagen desenfocada da color al fondo.
 - Organizar es un modo aparte: arrastrar, mover con botones, cambiar tamaño, destacar, quitar,
   espaciado, varias distribuciones y restaurar.
 

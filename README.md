@@ -7,6 +7,10 @@ Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
   WEBP y AVIF).
 - **Biblioteca:** portadas, búsqueda, series, autores, editoriales, géneros, favoritos,
   colecciones propias y lectura reciente.
+- **Bento:** un tablero con tarjetas de seis tamaños que colocas a tu gusto. También hay
+  cuadrícula y lista.
+- **Apariencia:** temas Oscuro, Claro, Cristal oscuro y Cristal claro, con color de acento,
+  fondo de color editable y relieve ajustable.
 - **Lector:** modo manga, doble página, zoom, pantalla completa, miniaturas, marcadores y
   atajos configurables.
 - **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
@@ -53,6 +57,19 @@ Kioku está pensado también para macOS y Linux, pero allí aún no se ha probad
 
 No se pueden leer archivos protegidos con contraseña ni RAR divididos en varias partes.
 
+## Organizar el Bento
+
+En la Biblioteca, elige la vista **Bento** y pulsa **Organizar**.
+
+- Arrastra una tarjeta para moverla, o elígela y usa las flechas del teclado.
+- Al elegirla puedes cambiar su tamaño, destacarla o quitarla del tablero.
+- Busca un cómic, una serie o una colección para darle su propia tarjeta.
+- Guarda varias distribuciones y cambia de una a otra. El tablero no cambia de
+  verdad hasta pulsar **Listo**.
+
+Si no eliges nada, Kioku propone una distribución: la lectura a medias, lo último que llegó,
+tus series y tus colecciones.
+
 ## Controles del lector
 
 | Acción | Tecla o ratón |
@@ -69,7 +86,7 @@ No se pueden leer archivos protegidos con contraseña ni RAR divididos en varias
 | Pantalla completa | `F` o `F11` |
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
-En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos. En la biblioteca,
+En modo manga, `←` avanza. Las teclas se cambian en Configuración → Atajos. En la biblioteca,
 `Ctrl+F` busca sin distinguir acentos.
 
 ## Desarrollo

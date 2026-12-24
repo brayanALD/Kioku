@@ -2,6 +2,14 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
+## Sin publicar
+
+- Diseño nuevo de toda la interfaz.
+- Cuatro temas: Oscuro, Claro, Cristal oscuro y Cristal claro, que cambian sin reiniciar.
+- Pantalla de Configuración con vista previa: fondo de color editable, color de acento, relieve
+  y animaciones.
+- Vista Bento: tarjetas de seis tamaños que se arrastran, con varias distribuciones guardadas.
+
 ## 0.9.0
 
 Primera versión con instalador.
