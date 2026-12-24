@@ -1,8 +1,4 @@
-use std::{
-    fs::File,
-    io::Read,
-    panic::{AssertUnwindSafe, catch_unwind},
-};
+use std::{fs::File, io::Read};
 
 use hayro::{
     PixmapSettings, RenderCache, RenderSettings,
@@ -19,6 +15,7 @@ use hayro::{
 use crate::{
     ComicError, ComicSource, PageImage,
     bmp::{self, HEADER_BYTES},
+    guard,
     image::detect_mime,
 };
 
@@ -104,11 +101,6 @@ impl ComicSource for PdfSource {
             Ok(start)
         })
     }
-}
-
-/// Un fallo interno del lector de PDF solo afecta a la página pedida.
-fn guard<T>(work: impl FnOnce() -> Result<T, ComicError>) -> Result<T, ComicError> {
-    catch_unwind(AssertUnwindSafe(work)).unwrap_or(Err(ComicError::Damaged))
 }
 
 /// Devuelve el JPEG de una página si es lo único que muestra y la ocupa entera.

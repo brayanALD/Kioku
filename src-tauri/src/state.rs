@@ -3,7 +3,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     time::{SystemTime, UNIX_EPOCH},
@@ -25,6 +25,7 @@ pub struct OpenBook {
     source: Mutex<Box<dyn ComicSource>>,
     /// Miniaturas ya creadas. Pesan unos KB cada una y se liberan al cerrar.
     thumbnails: Mutex<HashMap<usize, Vec<u8>>>,
+    sizes: OnceLock<Vec<Option<PageSize>>>,
 }
 
 /// Ancho y alto de una página en píxeles.
@@ -39,8 +40,20 @@ impl OpenBook {
         lock(&self.source).read_page(index)
     }
 
+    /// Tamaño de todas las páginas. Se calcula una sola vez, y se abandona si
+    /// `still_open` indica que el cómic ya se cerró.
+    pub fn page_sizes(&self, still_open: impl Fn() -> bool) -> &[Option<PageSize>] {
+        self.sizes.get_or_init(|| {
+            // El archivo se libera entre página y página: así no retrasa a la que se lee.
+            (0..self.page_count)
+                .take_while(|_| still_open())
+                .map(|index| self.page_size(index))
+                .collect()
+        })
+    }
+
     /// Tamaño de una página, o `None` si no se puede conocer sin mostrarla.
-    pub fn page_size(&self, index: usize) -> Option<PageSize> {
+    fn page_size(&self, index: usize) -> Option<PageSize> {
         let start = lock(&self.source)
             .read_page_start(index, SIZE_SAMPLE)
             .ok()?;
@@ -179,6 +192,7 @@ impl AppState {
             comic_id,
             source: Mutex::new(source),
             thumbnails: Mutex::default(),
+            sizes: OnceLock::new(),
         });
         *lock(&self.book) = Some(Arc::clone(&book));
         Ok(book)

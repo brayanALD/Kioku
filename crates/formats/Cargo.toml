@@ -10,8 +10,13 @@ comic-core.workspace = true
 thiserror.workspace = true
 # Lector de PDF en Rust. Versión fija: su API aún cambia entre versiones.
 hayro = "=0.10.0"
+# Lector de RAR en Rust, sin código de UnRAR. Solo la parte de lectura; versión
+# fija porque cambia a menudo.
+rars = { version = "=0.13.4", default-features = false }
 # Solo DEFLATE en Rust puro: es lo que usan los CBZ.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+# Para crear los RAR de las pruebas.
+rars = { version = "=0.13.4", default-features = false, features = ["write"] }
 tempfile.workspace = true

@@ -130,7 +130,7 @@ pub fn import_files(
         .dialog()
         .file()
         .set_title("Importar cómics")
-        .add_filter("Cómics", &["cbz", "zip", "pdf"])
+        .add_filter("Cómics", &["cbz", "zip", "cbr", "rar", "pdf"])
         .blocking_pick_files()
     else {
         return Ok(None);
@@ -193,11 +193,7 @@ pub fn page_sizes(state: State<'_, AppState>, id: u64) -> Vec<Option<PageSize>> 
     let Some(book) = state.book(id) else {
         return Vec::new();
     };
-    // El archivo se libera entre página y página: así no retrasa a la que se lee.
-    (0..book.page_count)
-        .take_while(|_| state.book(id).is_some())
-        .map(|index| book.page_size(index))
-        .collect()
+    book.page_sizes(|| state.book(id).is_some()).to_vec()
 }
 
 #[tauri::command(async)]

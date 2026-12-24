@@ -104,7 +104,7 @@ fn explains_why_a_file_cannot_be_opened() {
     ));
     assert!(matches!(open_error(b""), ComicError::Unrecognized));
     assert!(matches!(
-        open_error(b"Rar!\x1a\x07\x01\x00"),
+        open_error(b"7z\xbc\xaf\x27\x1c\x00\x04"),
         ComicError::NotSupportedYet(_)
     ));
     let empty = zip_bytes(&[("nota.txt", vec![1])], CompressionMethod::Stored);

@@ -15,6 +15,8 @@ pub enum ComicError {
     Damaged,
     #[error("El cómic está protegido con contraseña.")]
     Encrypted,
+    #[error("El cómic está dividido en varias partes. Únelas en un solo archivo para leerlo.")]
+    MultiVolume,
     #[error("El archivo no contiene imágenes compatibles.")]
     NoPages,
     #[error("El archivo contiene demasiados elementos.")]
