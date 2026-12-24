@@ -1,31 +1,53 @@
-//! Sirve las páginas a la interfaz como `comic://localhost/<id>/<página>`.
+//! Sirve imágenes a la interfaz:
+//! - `comic://localhost/page/<apertura>/<página>`: página del cómic abierto.
+//! - `comic://localhost/cover/<cómic>`: portada de la biblioteca.
 //!
 //! Así viajan los bytes originales, sin convertirlos a texto ni copiarlos al disco.
 
 use tauri::http::{Response, StatusCode, header};
 
-use crate::state::AppState;
+use crate::{covers, state::AppState};
 
 pub const SCHEME: &str = "comic";
 
 pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
-    let page = parse(path)
-        .and_then(|(id, index)| Some((state.book(id)?, index)))
-        .map(|(book, index)| book.read_page(index));
-    match page {
-        Some(Ok(page)) => build(StatusCode::OK, page.mime, page.bytes),
+    let image = match parse(path) {
+        Some(Address::Page { book, index }) => state
+            .book(book)
+            .map(|book| book.read_page(index).map_err(|error| error.to_string())),
+        Some(Address::Cover(comic)) => Some(covers::cover(state, comic)),
+        None => None,
+    };
+    match image {
+        Some(Ok(image)) => build(StatusCode::OK, image.mime, image.bytes),
         Some(Err(error)) => build(
             StatusCode::UNPROCESSABLE_ENTITY,
             "text/plain; charset=utf-8",
-            error.to_string().into_bytes(),
+            error.into_bytes(),
         ),
         None => build(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
     }
 }
 
-fn parse(path: &str) -> Option<(u64, usize)> {
-    let (id, index) = path.strip_prefix('/')?.split_once('/')?;
-    Some((id.parse().ok()?, index.parse().ok()?))
+#[derive(Debug, PartialEq, Eq)]
+enum Address {
+    Page { book: u64, index: usize },
+    Cover(i64),
+}
+
+fn parse(path: &str) -> Option<Address> {
+    let (kind, rest) = path.strip_prefix('/')?.split_once('/')?;
+    match kind {
+        "page" => {
+            let (book, index) = rest.split_once('/')?;
+            Some(Address::Page {
+                book: book.parse().ok()?,
+                index: index.parse().ok()?,
+            })
+        }
+        "cover" => Some(Address::Cover(rest.parse().ok()?)),
+        _ => None,
+    }
 }
 
 fn build(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -53,8 +75,23 @@ mod tests {
 
     #[test]
     fn accepts_only_well_formed_addresses() {
-        assert_eq!(parse("/17/3"), Some((17, 3)));
-        for path in ["", "/", "/17", "/17/", "/a/3", "/17/-1", "/17/3/4", "/../3"] {
+        assert_eq!(
+            parse("/page/17/3"),
+            Some(Address::Page { book: 17, index: 3 })
+        );
+        assert_eq!(parse("/cover/5"), Some(Address::Cover(5)));
+        for path in [
+            "",
+            "/",
+            "/17/3",
+            "/page/17",
+            "/page/a/3",
+            "/page/17/-1",
+            "/page/17/3/4",
+            "/cover/",
+            "/cover/../x",
+            "/otro/1",
+        ] {
             assert_eq!(parse(path), None, "{path}");
         }
     }

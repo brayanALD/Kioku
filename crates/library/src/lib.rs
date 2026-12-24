@@ -1,101 +1,153 @@
-//! Progreso de lectura guardado en una base de datos local.
+//! Biblioteca personal: cómics conocidos y progreso de lectura, en SQLite.
 #![forbid(unsafe_code)]
+
+mod fingerprint;
+mod scan;
+mod schema;
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-const SCHEMA_VERSION: i64 = 1;
+pub use fingerprint::fingerprint;
+pub use scan::{ScanResult, scan_folder};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
-    #[error("No se pudo acceder a los datos de lectura: {0}")]
+    #[error("No se pudo acceder a los datos de la biblioteca: {0}")]
     Database(#[from] rusqlite::Error),
-    #[error("Los datos de lectura son de una versión más reciente de Kioku.")]
+    #[error("Los datos de la biblioteca son de una versión más reciente de Kioku.")]
     NewerSchema,
     #[error("La ruta del archivo contiene caracteres no válidos.")]
     InvalidPath,
 }
 
-/// Punto en el que quedó una lectura. `page` empieza en 0.
+/// Cómic guardado en la biblioteca. `page` empieza en 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Progress {
+pub struct Comic {
+    /// Crece con cada cómic añadido, así que también indica el orden de llegada.
+    pub id: i64,
     pub path: PathBuf,
+    pub fingerprint: Option<String>,
     pub page: usize,
     pub page_count: usize,
+    /// Orden de la última lectura; `None` si nunca se abrió.
+    pub read_order: Option<i64>,
+}
+
+/// Qué ocurrió al añadir un cómic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddOutcome {
+    Added,
+    AlreadyKnown,
+    /// Ya estaba, pero el archivo cambió de sitio: conserva su progreso.
+    Moved,
 }
 
 pub struct Library {
     connection: Connection,
 }
 
+const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order";
+
 impl Library {
-    /// Abre la base de datos y la crea si no existe.
+    /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
     pub fn open(path: &Path) -> Result<Self, LibraryError> {
-        let connection = Connection::open(path)?;
-        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version > SCHEMA_VERSION {
-            return Err(LibraryError::NewerSchema);
-        }
-        if version < 1 {
-            connection.execute_batch(
-                "BEGIN;
-                 CREATE TABLE reading_progress (
-                     path       TEXT PRIMARY KEY,
-                     page       INTEGER NOT NULL,
-                     page_count INTEGER NOT NULL,
-                     read_order INTEGER NOT NULL
-                 );
-                 PRAGMA user_version = 1;
-                 COMMIT;",
-            )?;
-        }
+        let mut connection = Connection::open(path)?;
+        schema::migrate(&mut connection)?;
+        // Escrituras rápidas sin riesgo de dañar los datos ante un corte.
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
         Ok(Self { connection })
     }
 
-    /// Guarda la página actual y marca el cómic como el último leído.
-    pub fn save_progress(&self, progress: &Progress) -> Result<(), LibraryError> {
+    /// Añade un cómic o actualiza sus datos si ya se conocía.
+    pub fn add(
+        &self,
+        path: &Path,
+        fingerprint: &str,
+        page_count: usize,
+    ) -> Result<(Comic, AddOutcome), LibraryError> {
+        let text = path_text(path)?;
+        let (id, outcome) = if let Some(known) = self.find("path = ?1", text)? {
+            (known.id, AddOutcome::AlreadyKnown)
+        } else if let Some(moved) = self.moved_from(fingerprint)? {
+            (moved.id, AddOutcome::Moved)
+        } else {
+            self.connection.execute(
+                "INSERT INTO comics (path, page_count) VALUES (?1, ?2)",
+                params![text, page_count as i64],
+            )?;
+            (self.connection.last_insert_rowid(), AddOutcome::Added)
+        };
         self.connection.execute(
-            "INSERT INTO reading_progress (path, page, page_count, read_order)
-             VALUES (?1, ?2, ?3,
-                     (SELECT COALESCE(MAX(read_order), 0) + 1 FROM reading_progress))
-             ON CONFLICT (path) DO UPDATE SET
-                 page = excluded.page,
-                 page_count = excluded.page_count,
-                 read_order = excluded.read_order",
-            params![
-                path_text(&progress.path)?,
-                progress.page as i64,
-                progress.page_count as i64
-            ],
+            "UPDATE comics SET path = ?2, fingerprint = ?3, page_count = ?4,
+                 page = MIN(page, ?4 - 1)
+             WHERE id = ?1",
+            params![id, text, fingerprint, page_count as i64],
+        )?;
+        let comic = self
+            .comic(id)?
+            .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
+        Ok((comic, outcome))
+    }
+
+    /// Busca el mismo contenido registrado en una ruta que ya no existe.
+    /// Si el archivo anterior sigue ahí, es una copia y no un traslado.
+    fn moved_from(&self, fingerprint: &str) -> Result<Option<Comic>, LibraryError> {
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM comics WHERE fingerprint = ?1"
+        ))?;
+        let candidates = statement
+            .query_map([fingerprint], read_comic)?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(candidates
+            .into_iter()
+            .find(|comic| matches!(comic.path.try_exists(), Ok(false))))
+    }
+
+    /// Guarda la página actual y marca el cómic como el último leído.
+    pub fn save_progress(&self, id: i64, page: usize) -> Result<(), LibraryError> {
+        self.connection.execute(
+            "UPDATE comics SET page = MIN(?2, page_count - 1),
+                 read_order = (SELECT COALESCE(MAX(read_order), 0) + 1 FROM comics)
+             WHERE id = ?1",
+            params![id, page as i64],
         )?;
         Ok(())
     }
 
-    pub fn progress(&self, path: &Path) -> Result<Option<Progress>, LibraryError> {
-        let found = self
+    pub fn comics(&self) -> Result<Vec<Comic>, LibraryError> {
+        let mut statement = self
             .connection
-            .query_row(
-                "SELECT path, page, page_count FROM reading_progress WHERE path = ?1",
-                [path_text(path)?],
-                read_progress,
-            )
-            .optional()?;
-        Ok(found)
+            .prepare_cached(&format!("SELECT {COLUMNS} FROM comics ORDER BY id"))?;
+        let comics = statement
+            .query_map([], read_comic)?
+            .collect::<Result<_, _>>()?;
+        Ok(comics)
     }
 
-    /// Último cómic leído, si hay alguno.
-    pub fn last_read(&self) -> Result<Option<Progress>, LibraryError> {
-        let found = self
+    pub fn comic(&self, id: i64) -> Result<Option<Comic>, LibraryError> {
+        self.find("id = ?1", id)
+    }
+
+    /// Olvida un cómic y su progreso. El archivo no se toca.
+    pub fn remove(&self, id: i64) -> Result<(), LibraryError> {
+        self.connection
+            .execute("DELETE FROM comics WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// `condition` es siempre un texto fijo de este módulo, nunca datos externos.
+    fn find(
+        &self,
+        condition: &str,
+        value: impl rusqlite::ToSql,
+    ) -> Result<Option<Comic>, LibraryError> {
+        let mut statement = self
             .connection
-            .query_row(
-                "SELECT path, page, page_count FROM reading_progress
-                 ORDER BY read_order DESC LIMIT 1",
-                [],
-                read_progress,
-            )
-            .optional()?;
-        Ok(found)
+            .prepare_cached(&format!("SELECT {COLUMNS} FROM comics WHERE {condition}"))?;
+        Ok(statement.query_row([value], read_comic).optional()?)
     }
 }
 
@@ -103,11 +155,14 @@ fn path_text(path: &Path) -> Result<&str, LibraryError> {
     path.to_str().ok_or(LibraryError::InvalidPath)
 }
 
-fn read_progress(row: &Row) -> rusqlite::Result<Progress> {
-    Ok(Progress {
-        path: PathBuf::from(row.get::<_, String>(0)?),
-        page: row.get::<_, u32>(1)? as usize,
-        page_count: row.get::<_, u32>(2)? as usize,
+fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
+    Ok(Comic {
+        id: row.get(0)?,
+        path: PathBuf::from(row.get::<_, String>(1)?),
+        fingerprint: row.get(2)?,
+        page: row.get::<_, u32>(3)? as usize,
+        page_count: row.get::<_, u32>(4)? as usize,
+        read_order: row.get(5)?,
     })
 }
 
@@ -116,55 +171,69 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
-    fn progress(path: &str, page: usize) -> Progress {
-        Progress {
-            path: path.into(),
-            page,
-            page_count: 20,
-        }
+    fn library(dir: &TempDir) -> Library {
+        Library::open(&dir.path().join("kioku.db")).unwrap()
     }
 
     #[test]
     fn remembers_progress_after_reopening() {
         let dir = TempDir::new().unwrap();
-        let file = dir.path().join("kioku.db");
-        {
-            let library = Library::open(&file).unwrap();
-            assert_eq!(library.last_read().unwrap(), None);
-            library.save_progress(&progress("C:/Ñ/a.cbz", 3)).unwrap();
-            library.save_progress(&progress("C:/b.cbz", 1)).unwrap();
-            library.save_progress(&progress("C:/Ñ/a.cbz", 7)).unwrap();
-        }
+        let (a, b) = {
+            let library = library(&dir);
+            let (a, outcome) = library.add(Path::new("C:/Ñ/a.cbz"), "aa", 20).unwrap();
+            assert_eq!(outcome, AddOutcome::Added);
+            let (b, _) = library.add(Path::new("C:/b.cbz"), "bb", 5).unwrap();
+            library.save_progress(b.id, 99).unwrap();
+            library.save_progress(a.id, 7).unwrap();
+            (a.id, b.id)
+        };
 
-        let library = Library::open(&file).unwrap();
-        assert_eq!(
-            library.last_read().unwrap(),
-            Some(progress("C:/Ñ/a.cbz", 7))
+        let library = library(&dir);
+        let (a, b) = (
+            library.comic(a).unwrap().unwrap(),
+            library.comic(b).unwrap().unwrap(),
         );
-        assert_eq!(
-            library.progress(Path::new("C:/b.cbz")).unwrap(),
-            Some(progress("C:/b.cbz", 1))
-        );
-        assert_eq!(library.progress(Path::new("C:/otro.cbz")).unwrap(), None);
+        assert_eq!((a.page, b.page), (7, 4), "la página no supera el final");
+        assert!(a.read_order > b.read_order);
+        assert_eq!(library.comics().unwrap(), [a, b]);
     }
 
     #[test]
-    fn refuses_unusable_databases_without_overwriting_them() {
+    fn follows_moved_files_but_keeps_copies_apart() {
         let dir = TempDir::new().unwrap();
-        let newer = dir.path().join("nueva.db");
-        Connection::open(&newer)
-            .unwrap()
-            .pragma_update(None, "user_version", 99)
-            .unwrap();
-        assert!(matches!(
-            Library::open(&newer),
-            Err(LibraryError::NewerSchema)
-        ));
+        let library = library(&dir);
+        let (old, new, copy) = (
+            dir.path().join("viejo.cbz"),
+            dir.path().join("nuevo.cbz"),
+            dir.path().join("copia.cbz"),
+        );
+        std::fs::write(&old, "x").unwrap();
+        let (comic, _) = library.add(&old, "huella", 10).unwrap();
+        library.save_progress(comic.id, 6).unwrap();
 
-        let damaged = dir.path().join("rota.db");
-        let content = "esto no es una base de datos ".repeat(100);
-        std::fs::write(&damaged, &content).unwrap();
-        assert!(Library::open(&damaged).is_err());
-        assert_eq!(std::fs::read_to_string(&damaged).unwrap(), content);
+        std::fs::rename(&old, &new).unwrap();
+        let (moved, outcome) = library.add(&new, "huella", 10).unwrap();
+        assert_eq!(outcome, AddOutcome::Moved);
+        assert_eq!((moved.id, moved.page, &moved.path), (comic.id, 6, &new));
+
+        std::fs::copy(&new, &copy).unwrap();
+        let (copied, outcome) = library.add(&copy, "huella", 10).unwrap();
+        assert_eq!(outcome, AddOutcome::Added);
+        assert_eq!(copied.page, 0);
+    }
+
+    #[test]
+    fn updates_a_file_that_changed_in_place_and_forgets_removed_ones() {
+        let dir = TempDir::new().unwrap();
+        let library = library(&dir);
+        let path = Path::new("C:/a.cbz");
+        let (comic, _) = library.add(path, "antes", 20).unwrap();
+        library.save_progress(comic.id, 15).unwrap();
+        let (changed, outcome) = library.add(path, "ahora", 8).unwrap();
+        assert_eq!(outcome, AddOutcome::AlreadyKnown);
+        assert_eq!((changed.page, changed.page_count), (7, 8));
+
+        library.remove(comic.id).unwrap();
+        assert!(library.comics().unwrap().is_empty());
     }
 }

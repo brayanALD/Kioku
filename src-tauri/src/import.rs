@@ -1,0 +1,155 @@
+//! Importación de cómics a la biblioteca. Nunca copia ni modifica los archivos.
+
+use std::path::{Path, PathBuf};
+
+use comic_formats::ComicError;
+use comic_library::{AddOutcome, ScanResult, scan_folder};
+use serde::Serialize;
+
+use crate::state::{AppState, ImportPermit, absolute};
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct ImportProgress {
+    pub done: usize,
+    pub total: usize,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct ImportSummary {
+    pub added: usize,
+    pub known: usize,
+    pub moved: usize,
+    pub cancelled: bool,
+    pub failed: Vec<ImportFailure>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImportFailure {
+    pub name: String,
+    pub reason: String,
+}
+
+pub fn import_folder(
+    state: &AppState,
+    permit: &ImportPermit,
+    folder: &Path,
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    let folder = absolute(folder)?;
+    let ScanResult { files, unreadable } =
+        scan_folder(&folder, comic_formats::is_supported, || {
+            permit.is_cancelled()
+        });
+    let mut summary = import(state, permit, &files, true, progress)?;
+    summary
+        .failed
+        .extend(unreadable.into_iter().map(|(path, error)| ImportFailure {
+            name: display_name(&path),
+            reason: format!("No se pudo leer la carpeta: {error}"),
+        }));
+    Ok(summary)
+}
+
+pub fn import_files(
+    state: &AppState,
+    permit: &ImportPermit,
+    files: &[PathBuf],
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    import(state, permit, files, false, progress)
+}
+
+/// `from_scan` indica que nadie eligió los archivos uno a uno: un ZIP sin
+/// imágenes es entonces un archivo ajeno, no un error que haya que mostrar.
+fn import(
+    state: &AppState,
+    permit: &ImportPermit,
+    files: &[PathBuf],
+    from_scan: bool,
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    // Sin biblioteca fallarían todos: mejor un único aviso.
+    drop(state.library()?);
+
+    let mut summary = ImportSummary::default();
+    let total = files.len();
+    for (done, path) in files.iter().enumerate() {
+        if permit.is_cancelled() {
+            break;
+        }
+        progress(ImportProgress { done, total });
+
+        let result = match comic_formats::open(path) {
+            Ok(comic) => absolute(path).and_then(|path| state.register(&path, comic.page_count())),
+            Err(ComicError::NoPages) if from_scan => continue,
+            Err(error) => Err(error.to_string()),
+        };
+        match result {
+            Ok((_, AddOutcome::Added)) => summary.added += 1,
+            Ok((_, AddOutcome::AlreadyKnown)) => summary.known += 1,
+            Ok((_, AddOutcome::Moved)) => summary.moved += 1,
+            Err(reason) => summary.failed.push(ImportFailure {
+                name: display_name(path),
+                reason,
+            }),
+        }
+    }
+    summary.cancelled = permit.is_cancelled();
+    Ok(summary)
+}
+
+fn display_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::Cell, fs};
+
+    use super::*;
+    use crate::test_support::{cbz, state};
+    use tempfile::TempDir;
+
+    #[test]
+    fn imports_a_folder_once_and_reports_problems() {
+        let dir = TempDir::new().unwrap();
+        let comics = dir.path().join("cómics");
+        fs::create_dir_all(comics.join("serie")).unwrap();
+        fs::write(comics.join("uno.cbz"), cbz(&["1.png", "2.png"])).unwrap();
+        fs::write(comics.join("serie/dos.cbz"), cbz(&["1.png"])).unwrap();
+        fs::write(comics.join("programa.zip"), cbz(&["leeme.txt"])).unwrap();
+        fs::write(comics.join("roto.cbz"), b"PK\x03\x04").unwrap();
+        fs::write(comics.join("nota.txt"), b"hola").unwrap();
+        let state = state(&dir);
+
+        let calls = Cell::new(0);
+        let permit = state.import.start().unwrap();
+        let first =
+            import_folder(&state, &permit, &comics, |_| calls.set(calls.get() + 1)).unwrap();
+        assert_eq!((first.added, first.known), (2, 0));
+        assert_eq!(first.failed.len(), 1);
+        assert_eq!(first.failed[0].name, "roto.cbz");
+        assert_eq!(calls.get(), 4);
+
+        let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
+        assert_eq!((again.added, again.known), (0, 2));
+        assert_eq!(state.library().unwrap().comics().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn stops_when_cancelled_and_explains_unusable_files() {
+        let dir = TempDir::new().unwrap();
+        let empty = dir.path().join("vacio.zip");
+        fs::write(&empty, cbz(&["leeme.txt"])).unwrap();
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+
+        let files = [empty.clone(), empty];
+        let summary = import_files(&state, &permit, &files, |_| state.import.cancel()).unwrap();
+        assert!(summary.cancelled);
+        assert_eq!(summary.failed.len(), 1);
+    }
+}

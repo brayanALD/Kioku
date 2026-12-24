@@ -2,8 +2,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod covers;
+mod import;
 mod page_protocol;
 mod state;
+#[cfg(test)]
+mod test_support;
+
+use std::path::PathBuf;
 
 use tauri::Manager;
 
@@ -25,14 +31,19 @@ fn main() {
         )
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            app.manage(AppState::new(&data_dir));
+            let cache_dir = app.path().app_cache_dir()?;
+            let startup_file = std::env::args_os().nth(1).map(PathBuf::from);
+            app.manage(AppState::new(&data_dir, &cache_dir, startup_file));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::startup_comic,
-            commands::pick_comic,
-            commands::last_read,
-            commands::continue_reading,
+            commands::library_comics,
+            commands::open_comic,
+            commands::remove_comic,
+            commands::import_files,
+            commands::import_folder,
+            commands::cancel_import,
             commands::save_progress,
             commands::close_comic,
         ])

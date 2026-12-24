@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { engine, pageUrl, type OpenedComic } from "./engine";
+import { engine, pageUrl, type OpenedComic } from "../engine";
 import { createProgressSaver } from "./progress";
 
 const CONTROLS_HIDE_MS = 2500;

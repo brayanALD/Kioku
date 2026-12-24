@@ -22,6 +22,11 @@ pub trait ComicSource: Send {
     fn read_page(&mut self, index: usize) -> Result<PageImage, ComicError>;
 }
 
+/// Indica si ya existe un lector para la extensión del archivo.
+pub fn is_supported(path: &Path) -> bool {
+    matches!(ComicFormat::from_path(path), Some(ComicFormat::Zip))
+}
+
 /// Abre un cómic eligiendo el lector por su contenido, no por su extensión.
 pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
     let mut header = Vec::with_capacity(8);

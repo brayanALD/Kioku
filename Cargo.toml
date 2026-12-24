@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/formats", "crates/library", "src-tauri"]
+members = ["crates/core", "crates/formats", "crates/imaging", "crates/library", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,7 @@ rust-version = "1.101"
 [workspace.dependencies]
 comic-core = { path = "crates/core" }
 comic-formats = { path = "crates/formats" }
+comic-imaging = { path = "crates/imaging" }
 comic-library = { path = "crates/library" }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
@@ -22,8 +23,11 @@ debug = "line-tables-only"
 lto = "thin"
 strip = true
 
-# Descomprimir sin optimizar haría lento el lector durante el desarrollo.
+# Descomprimir y reducir imágenes sin optimizar haría lento el lector durante el desarrollo.
 # Se nombran solo estas para no recompilar todo lo demás.
+[profile.dev.package.comic-imaging]
+opt-level = 3
+
 [profile.dev.package.zip]
 opt-level = 3
 
@@ -34,4 +38,19 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.image-webp]
 opt-level = 3

@@ -12,11 +12,10 @@ de forma sencilla y en español.
 |---|---|
 | `crates/core` | Modelos y reglas puras. No depende de Tauri ni de la interfaz |
 | `crates/formats` | Lee cada formato mediante el trait `ComicSource` |
-| `crates/library` | Progreso de lectura en SQLite |
-| `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve las páginas |
+| `crates/imaging` | Reduce páginas a portadas |
+| `crates/library` | Biblioteca y progreso en SQLite; busca archivos en carpetas |
+| `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve páginas y portadas |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
-
-Crate previsto; créalo cuando tenga código real: `crates/imaging` (miniaturas y caché).
 
 ## Reglas de arquitectura
 
@@ -26,8 +25,12 @@ Crate previsto; créalo cuando tenga código real: `crates/imaging` (miniaturas 
 - El trabajo pesado no se ejecuta en el hilo de la ventana.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
   lo recibido al arrancar o lo ya guardado.
-- Para cambiar la base de datos, sube `SCHEMA_VERSION` y añade una migración;
-  no edites las anteriores.
+- Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
+  (`crates/library/src/schema.rs`); no edites los anteriores.
+- Un cómic se reconoce por su ruta y, si se movió, por la huella de su contenido.
+- Las portadas son caché: se pueden borrar y se vuelven a crear.
+- Las listas largas se muestran virtualizadas (solo las filas visibles).
+- Avisar a la ventana es caro: agrupa los avisos frecuentes.
 
 ## Seguridad de archivos
 

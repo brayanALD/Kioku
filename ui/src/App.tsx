@@ -1,27 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { engine, type OpenedComic } from "./engine";
-import { Reader } from "./Reader";
-import { Welcome } from "./Welcome";
+import { Library } from "./library/Library";
+import { useTheme } from "./preferences";
+import { Reader } from "./reader/Reader";
 
 export function App() {
-  const [comic, setComic] = useState<OpenedComic | null>(null);
+  const [theme, setTheme] = useTheme();
+  const [opened, setOpened] = useState<OpenedComic | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
   const busy = useRef(false);
+  // Al volver del lector, la biblioteca sigue donde estaba.
+  const scrollOffset = useRef(0);
 
   const open = useCallback(async (request: () => Promise<OpenedComic | null>) => {
     if (busy.current) return;
     busy.current = true;
-    setOpening(true);
     setError(null);
     try {
-      const opened = await request();
-      if (opened) setComic(opened);
+      const comic = await request();
+      if (comic) setOpened(comic);
     } catch (reason) {
       setError(String(reason));
     } finally {
       busy.current = false;
-      setOpening(false);
     }
   }, []);
 
@@ -29,15 +30,17 @@ export function App() {
     void open(engine.startupComic);
   }, [open]);
 
-  if (comic) {
-    return <Reader key={comic.id} comic={comic} onClose={() => setComic(null)} />;
+  if (opened) {
+    return <Reader key={opened.id} comic={opened} onClose={() => setOpened(null)} />;
   }
   return (
-    <Welcome
-      error={error}
-      opening={opening}
-      onPick={() => open(engine.pickComic)}
-      onContinue={() => open(engine.continueReading)}
+    <Library
+      theme={theme}
+      onTheme={setTheme}
+      openError={error}
+      onDismissError={() => setError(null)}
+      onOpen={(id) => void open(() => engine.openComic(id))}
+      scrollOffset={scrollOffset}
     />
   );
 }

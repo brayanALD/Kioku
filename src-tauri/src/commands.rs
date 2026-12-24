@@ -1,15 +1,25 @@
 //! Órdenes que la interfaz puede pedir al motor.
 //!
-//! La interfaz nunca envía rutas: solo puede abrir lo que se eligió en el
-//! diálogo, lo recibido al arrancar o el último cómic leído.
+//! La interfaz nunca envía rutas: abre cómics por su ficha, y los archivos
+//! nuevos llegan siempre del diálogo del sistema o al arrancar.
 
-use std::path::Path;
+use std::{
+    cell::Cell,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
+use comic_library::Comic;
 use serde::Serialize;
-use tauri::{AppHandle, State};
-use tauri_plugin_dialog::DialogExt;
+use tauri::{AppHandle, State, ipc::Channel};
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
-use crate::state::AppState;
+use crate::{
+    import::{self, ImportProgress, ImportSummary},
+    state::{AppState, title},
+};
+
+const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,10 +32,27 @@ pub struct OpenedComic {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LastRead {
+pub struct ComicSummary {
+    id: i64,
     title: String,
+    /// Solo para mostrarla; la interfaz no puede abrir rutas.
+    path: String,
     page: usize,
     page_count: usize,
+    read_order: Option<i64>,
+}
+
+impl From<Comic> for ComicSummary {
+    fn from(comic: Comic) -> Self {
+        Self {
+            id: comic.id,
+            title: title(&comic.path),
+            path: comic.path.to_string_lossy().into_owned(),
+            page: comic.page,
+            page_count: comic.page_count,
+            read_order: comic.read_order,
+        }
+    }
 }
 
 #[tauri::command(async)]
@@ -36,48 +63,77 @@ pub fn startup_comic(state: State<'_, AppState>) -> Result<Option<OpenedComic>, 
         .transpose()
 }
 
-/// Muestra el diálogo del sistema. Devuelve `None` si se cancela.
 #[tauri::command(async)]
-pub fn pick_comic(
+pub fn library_comics(state: State<'_, AppState>) -> Result<Vec<ComicSummary>, String> {
+    let comics = state
+        .library()?
+        .comics()
+        .map_err(|error| error.to_string())?;
+    Ok(comics.into_iter().map(ComicSummary::from).collect())
+}
+
+#[tauri::command(async)]
+pub fn open_comic(state: State<'_, AppState>, id: i64) -> Result<OpenedComic, String> {
+    let path = state.comic(id)?.path;
+    open(&state, &path)
+}
+
+/// Quita la ficha y el progreso. El archivo del cómic no se toca.
+#[tauri::command(async)]
+pub fn remove_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    state
+        .library()?
+        .remove(id)
+        .map_err(|error| error.to_string())
+}
+
+/// Pide archivos y los importa. Devuelve `None` si se cancela el diálogo.
+#[tauri::command(async)]
+pub fn import_files(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<Option<OpenedComic>, String> {
-    let Some(file) = app
+    on_progress: Channel<ImportProgress>,
+) -> Result<Option<ImportSummary>, String> {
+    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    let Some(files) = app
         .dialog()
         .file()
-        .set_title("Abrir cómic")
+        .set_title("Importar cómics")
         .add_filter("Cómics CBZ", &["cbz", "zip"])
-        .blocking_pick_file()
+        .blocking_pick_files()
     else {
         return Ok(None);
     };
-    let path = file
-        .into_path()
-        .map_err(|error| format!("La ruta no es válida: {error}"))?;
-    open(&state, &path).map(Some)
+    let files = files
+        .into_iter()
+        .map(into_path)
+        .collect::<Result<Vec<_>, _>>()?;
+    import::import_files(&state, &permit, &files, report_to(on_progress)).map(Some)
 }
 
+/// Pide una carpeta e importa sus cómics, incluidas las subcarpetas.
 #[tauri::command(async)]
-pub fn last_read(state: State<'_, AppState>) -> Result<Option<LastRead>, String> {
-    let last = state
-        .library()?
-        .last_read()
-        .map_err(|error| error.to_string())?;
-    Ok(last.map(|progress| LastRead {
-        title: title(&progress.path),
-        page: progress.page,
-        page_count: progress.page_count,
-    }))
+pub fn import_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    on_progress: Channel<ImportProgress>,
+) -> Result<Option<ImportSummary>, String> {
+    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    let Some(folder) = app
+        .dialog()
+        .file()
+        .set_title("Importar una carpeta")
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let folder = into_path(folder)?;
+    import::import_folder(&state, &permit, &folder, report_to(on_progress)).map(Some)
 }
 
-#[tauri::command(async)]
-pub fn continue_reading(state: State<'_, AppState>) -> Result<OpenedComic, String> {
-    let last = state
-        .library()?
-        .last_read()
-        .map_err(|error| error.to_string())?
-        .ok_or("Todavía no hay ninguna lectura guardada.")?;
-    open(&state, &last.path)
+#[tauri::command]
+pub fn cancel_import(state: State<'_, AppState>) {
+    state.import.cancel();
 }
 
 #[tauri::command(async)]
@@ -92,24 +148,32 @@ pub fn close_comic(state: State<'_, AppState>, id: u64) {
 
 fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     let book = state.open_book(path)?;
-    // Sin datos guardados se empieza por el principio. Si la base de datos falla,
-    // la interfaz lo sabrá al guardar la primera página.
-    let start_page = state
-        .library()
-        .ok()
-        .and_then(|library| library.progress(&book.path).ok().flatten())
-        .map_or(0, |progress| progress.page.min(book.page_count - 1));
     Ok(OpenedComic {
         id: book.id,
         title: title(&book.path),
         page_count: book.page_count,
-        start_page,
+        start_page: book.start_page,
     })
 }
 
-fn title(path: &Path) -> String {
-    path.file_stem()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
+fn into_path(file: FilePath) -> Result<PathBuf, String> {
+    file.into_path()
+        .map_err(|error| format!("La ruta no es válida: {error}"))
+}
+
+/// Avisa del avance como mucho 10 veces por segundo: cada aviso cuesta mucho
+/// más que importar un cómic.
+fn report_to(channel: Channel<ImportProgress>) -> impl Fn(ImportProgress) {
+    let last_sent = Cell::new(None::<Instant>);
+    move |progress| {
+        let recent = last_sent
+            .get()
+            .is_some_and(|sent| sent.elapsed() < Duration::from_millis(100));
+        if recent {
+            return;
+        }
+        last_sent.set(Some(Instant::now()));
+        // Si la ventana ya no escucha, la importación puede continuar.
+        let _ = channel.send(progress);
+    }
 }

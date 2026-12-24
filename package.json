@@ -13,6 +13,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "3.15.4",
     "@fontsource/m-plus-rounded-1c": "5.3.1",
     "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",

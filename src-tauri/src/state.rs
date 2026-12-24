@@ -1,18 +1,24 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use comic_formats::{ComicError, ComicSource, PageImage};
-use comic_library::{Library, Progress};
+use comic_library::{AddOutcome, Comic, Library, fingerprint};
 
 /// Cómic abierto. El `id` cambia en cada apertura para no mezclar páginas.
 pub struct OpenBook {
     pub id: u64,
     pub path: PathBuf,
     pub page_count: usize,
+    pub start_page: usize,
+    /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
+    comic_id: Result<i64, String>,
     source: Mutex<Box<dyn ComicSource>>,
 }
 
@@ -29,10 +35,50 @@ pub struct AppState {
     library: Result<Mutex<Library>, String>,
     /// Archivo recibido al arrancar, por ejemplo con "Abrir con…".
     startup_file: Mutex<Option<PathBuf>>,
+    pub covers_dir: PathBuf,
+    /// Permite crear una sola portada a la vez, para limitar la memoria.
+    pub cover_turn: Mutex<()>,
+    pub import: ImportControl,
+}
+
+/// Evita dos importaciones a la vez y permite detener la que está en curso.
+#[derive(Default)]
+pub struct ImportControl {
+    running: AtomicBool,
+    cancelled: AtomicBool,
+}
+
+impl ImportControl {
+    /// Devuelve `None` si ya hay una importación. Al soltar el permiso, termina.
+    pub fn start(&self) -> Option<ImportPermit<'_>> {
+        if self.running.swap(true, Ordering::AcqRel) {
+            return None;
+        }
+        self.cancelled.store(false, Ordering::Release);
+        Some(ImportPermit(self))
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+    }
+}
+
+pub struct ImportPermit<'a>(&'a ImportControl);
+
+impl ImportPermit<'_> {
+    pub fn is_cancelled(&self) -> bool {
+        self.0.cancelled.load(Ordering::Acquire)
+    }
+}
+
+impl Drop for ImportPermit<'_> {
+    fn drop(&mut self) {
+        self.0.running.store(false, Ordering::Release);
+    }
 }
 
 impl AppState {
-    pub fn new(data_dir: &Path) -> Self {
+    pub fn new(data_dir: &Path, cache_dir: &Path, startup_file: Option<PathBuf>) -> Self {
         let library = fs::create_dir_all(data_dir)
             .map_err(|error| format!("No se pudo crear la carpeta de datos: {error}"))
             .and_then(|()| {
@@ -42,7 +88,10 @@ impl AppState {
         Self {
             book: Mutex::new(None),
             library,
-            startup_file: Mutex::new(std::env::args_os().nth(1).map(PathBuf::from)),
+            startup_file: Mutex::new(startup_file),
+            covers_dir: cache_dir.join("covers"),
+            cover_turn: Mutex::new(()),
+            import: ImportControl::default(),
         }
     }
 
@@ -50,19 +99,41 @@ impl AppState {
         self.library.as_ref().map(lock).map_err(Clone::clone)
     }
 
+    pub fn comic(&self, id: i64) -> Result<Comic, String> {
+        self.library()?
+            .comic(id)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "Este cómic ya no está en la biblioteca.".into())
+    }
+
     pub fn take_startup_file(&self) -> Option<PathBuf> {
         lock(&self.startup_file).take()
     }
 
+    /// Guarda el cómic en la biblioteca, o actualiza su ficha si ya estaba.
+    pub fn register(&self, path: &Path, page_count: usize) -> Result<(Comic, AddOutcome), String> {
+        let fingerprint =
+            fingerprint(path).map_err(|error| format!("No se pudo leer el archivo: {error}"))?;
+        self.library()?
+            .add(path, &fingerprint, page_count)
+            .map_err(|error| error.to_string())
+    }
+
     /// Abre un cómic y sustituye al anterior. Si falla, el anterior sigue abierto.
     pub fn open_book(&self, path: &Path) -> Result<Arc<OpenBook>, String> {
-        let path =
-            std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))?;
+        let path = absolute(path)?;
         let source = comic_formats::open(&path).map_err(|error| error.to_string())?;
+        let page_count = source.page_count();
+        let (comic_id, start_page) = match self.register(&path, page_count) {
+            Ok((comic, _)) => (Ok(comic.id), comic.page),
+            Err(reason) => (Err(reason), 0),
+        };
         let book = Arc::new(OpenBook {
             id: new_id(),
-            page_count: source.page_count(),
             path,
+            page_count,
+            start_page,
+            comic_id,
             source: Mutex::new(source),
         });
         *lock(&self.book) = Some(Arc::clone(&book));
@@ -89,15 +160,23 @@ impl AppState {
         let Some(book) = self.book(id) else {
             return Ok(());
         };
-        let progress = Progress {
-            path: book.path.clone(),
-            page: page.min(book.page_count - 1),
-            page_count: book.page_count,
-        };
+        let comic_id = book.comic_id.clone()?;
         self.library()?
-            .save_progress(&progress)
+            .save_progress(comic_id, page)
             .map_err(|error| error.to_string())
     }
+}
+
+pub fn absolute(path: &Path) -> Result<PathBuf, String> {
+    std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))
+}
+
+/// Nombre visible de un cómic: el del archivo, sin la extensión.
+pub fn title(path: &Path) -> String {
+    path.file_stem()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Identificador distinto en cada apertura, también entre sesiones.
@@ -113,7 +192,7 @@ fn new_id() -> u64 {
 }
 
 /// Toma el candado aunque otro hilo fallara mientras lo tenía.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -125,5 +204,16 @@ mod tests {
     fn ids_never_repeat() {
         let ids: Vec<u64> = (0..100).map(|_| new_id()).collect();
         assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn only_one_import_runs_at_a_time() {
+        let control = ImportControl::default();
+        let permit = control.start().unwrap();
+        assert!(control.start().is_none());
+        control.cancel();
+        assert!(permit.is_cancelled());
+        drop(permit);
+        assert!(!control.start().unwrap().is_cancelled());
     }
 }
