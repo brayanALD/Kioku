@@ -11,6 +11,7 @@ mod state;
 #[cfg(test)]
 mod test_support;
 mod turns;
+mod window;
 
 use std::{
     env,
@@ -22,6 +23,7 @@ use comic_formats::{PDF_WORKER_ARGUMENT, serve_pdf};
 use tauri::{Emitter, Manager};
 
 use state::AppState;
+use window::WindowMemory;
 
 fn main() -> ExitCode {
     let mut arguments = env::args_os().skip(1);
@@ -78,7 +80,23 @@ fn run_application(startup_file: Option<PathBuf>) {
             let data_dir = app.path().app_data_dir()?;
             let cache_dir = app.path().app_cache_dir()?;
             app.manage(AppState::new(&data_dir, &cache_dir, startup_file.clone()));
+            let memory = WindowMemory::new(&data_dir);
+            if let Some(window) = app.get_webview_window("main") {
+                memory.restore(&window);
+                // Nace oculta para que no se la vea saltar a su sitio.
+                window.show()?;
+            }
+            app.manage(memory);
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            let app = window.app_handle();
+            if let (Some(memory), Some(window)) = (
+                app.try_state::<WindowMemory>(),
+                app.get_webview_window(window.label()),
+            ) {
+                memory.follow(&window, event);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::startup_comic,
@@ -105,7 +123,8 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::save_mode,
             commands::save_bookmark,
             commands::page_sizes,
-            commands::set_fullscreen,
+            window::screens,
+            window::set_fullscreen,
             commands::close_comic,
         ])
         .run(tauri::generate_context!())

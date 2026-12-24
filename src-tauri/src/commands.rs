@@ -12,7 +12,7 @@ use std::{
 use comic_core::Details;
 use comic_library::{Collection, Comic, Library, LibraryError, ReadingMode};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State, WebviewWindow, ipc::Channel};
+use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::{
@@ -342,13 +342,6 @@ pub fn page_sizes(state: State<'_, AppState>, id: u64) -> Vec<Option<PageSize>> 
         return Vec::new();
     };
     book.page_sizes(|| state.book(id).is_some()).to_vec()
-}
-
-#[tauri::command(async)]
-pub fn set_fullscreen(window: WebviewWindow, fullscreen: bool) -> Result<(), String> {
-    window
-        .set_fullscreen(fullscreen)
-        .map_err(|error| format!("No se pudo cambiar a pantalla completa: {error}"))
 }
 
 #[tauri::command(async)]

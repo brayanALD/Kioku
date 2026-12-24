@@ -9,11 +9,14 @@ import {
   ZoomOut,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type MouseEvent } from "react";
 import { Choice } from "../controls/Choice";
 import { Switch } from "../controls/Switch";
 import { engine, type OpenedComic, type PageSize, type ReadingMode } from "../engine";
 import { FITS, useFit, usePageTransition, type Fit } from "../preferences";
+import type { ReaderSettings } from "../settings/settings";
+import { saveSettings, useSettings } from "../settings/store";
+import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
 import { Panel, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
@@ -21,7 +24,8 @@ import { buildSpreads } from "./spreads";
 import { canScroll, Stage } from "./Stage";
 import { useZoom, ZOOM_STEP } from "./zoom";
 
-const CONTROLS_HIDE_MS = 2500;
+/** Franja de arriba y de abajo que muestra los controles al leer sin distracciones. */
+const EDGE_PX = 90;
 const SCROLL_STEP_PX = 120;
 
 interface Props {
@@ -37,9 +41,11 @@ export function Reader({ comic, onClose }: Props) {
   const [fit, setFit] = useFit();
   const [transition, setTransition] = usePageTransition();
   const [panel, setPanel] = useState<PanelTab | null>(null);
-  const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [controlsVisible, showControls] = useAutoHide();
+  const settings = useSettings();
+  const screenMode = useScreenMode();
+  const fullscreen = screenMode !== "window";
+  const activity = useActivity(settings.reader);
   const { shortcuts, assign, restore } = useShortcuts();
   const stage = useRef<HTMLDivElement>(null);
   const { zoom, zoomBy, resetZoom } = useZoom(stage);
@@ -109,23 +115,16 @@ export function Reader({ comic, onClose }: Props) {
     }
   }
 
-  async function changeFullscreen(next: boolean) {
-    try {
-      await engine.setFullscreen(next);
-      setFullscreen(next);
-    } catch (reason) {
-      setError(String(reason));
-    }
+  function toggleFullscreen() {
+    changeScreen((mode) => toggled(mode, true), settings.reader.screen).catch((reason) => setError(String(reason)));
   }
 
-  // Si otro cómic ocupa su lugar, la ventana no debe quedarse a pantalla completa.
-  const leaveFullscreen = useEffectEvent(() => {
-    if (fullscreen) engine.setFullscreen(false).catch(console.error);
-  });
-  useEffect(() => () => leaveFullscreen(), []);
+  function toggleFocus() {
+    const controls = settings.reader.controls === "edges" ? "move" : "edges";
+    saveSettings({ ...settings, reader: { ...settings.reader, controls } });
+  }
 
   async function close() {
-    if (fullscreen) await changeFullscreen(false);
     await saver.flush();
     onClose();
     engine.closeComic(comic.id).catch(console.error);
@@ -148,26 +147,28 @@ export function Reader({ comic, onClose }: Props) {
     zoomReset: resetZoom,
     fit: () => {
       changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
-      showControls();
+      activity.show();
     },
     doublePage: () => changeMode({ ...mode, doublePage: !mode.doublePage }),
     direction: () => {
       changeMode({ ...mode, rightToLeft: !mode.rightToLeft });
-      showControls();
+      activity.show();
     },
     bookmark: () => {
       void toggleBookmark();
-      showControls();
+      activity.show();
     },
     pages: () => setPanel(panel === "pages" ? null : "pages"),
-    fullscreen: () => void changeFullscreen(!fullscreen),
+    focus: toggleFocus,
+    fullscreen: toggleFullscreen,
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
       if (panel) setPanel(null);
-      else if (fullscreen) void changeFullscreen(false);
+      // Quien siempre lee a pantalla completa espera volver a la biblioteca.
+      else if (screenMode === "reader" && !settings.reader.fullscreen) toggleFullscreen();
       else void close();
       return;
     }
@@ -187,14 +188,19 @@ export function Reader({ comic, onClose }: Props) {
   }, []);
 
   const shown = spread.map((index) => index + 1).join("-");
-  const classes = ["reader", !controlsVisible && !panel && "controls-hidden", panel && "with-panel"];
+  const classes = [
+    "reader",
+    !activity.controls && !panel && "controls-hidden",
+    !activity.pointer && !panel && "pointer-hidden",
+    panel && "with-panel",
+  ];
 
   return (
     <main
       className={classes.filter(Boolean).join(" ")}
       data-theme="glass-dark"
-      onMouseMove={showControls}
-      onFocus={showControls}
+      onMouseMove={activity.onMouseMove}
+      onFocus={activity.show}
       onMouseDown={(event) => {
         // Un botón pulsado con el ratón no se queda con el teclado.
         if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
@@ -242,7 +248,7 @@ export function Reader({ comic, onClose }: Props) {
         <BarButton
           icon={fullscreen ? Minimize : Maximize}
           label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-          onClick={() => void changeFullscreen(!fullscreen)}
+          onClick={toggleFullscreen}
         />
         </div>
       </header>
@@ -347,18 +353,36 @@ function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
   return sizes;
 }
 
-/** Muestra los controles al haber actividad y los oculta tras un momento. */
-function useAutoHide(): [boolean, () => void] {
-  const [visible, setVisible] = useState(true);
+/** Muestra los controles y el puntero al haber actividad, y los oculta tras un momento. */
+function useActivity({ controls: when, hideAfter }: ReaderSettings) {
+  const [controls, setControls] = useState(true);
+  const [pointer, setPointer] = useState(true);
   const timer = useRef<number>(undefined);
-  const show = useCallback(() => {
-    setVisible(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setVisible(false), CONTROLS_HIDE_MS);
-  }, []);
+
+  const wake = useCallback(
+    (withControls: boolean, stay = false) => {
+      setPointer(true);
+      if (withControls) setControls(true);
+      window.clearTimeout(timer.current);
+      if (stay) return;
+      timer.current = window.setTimeout(() => {
+        setControls(false);
+        setPointer(false);
+      }, hideAfter * 1000);
+    },
+    [hideAfter],
+  );
+  const show = useCallback(() => wake(true), [wake]);
+  // Al cambiar de ajuste se ven un momento: así se nota qué cambió.
   useEffect(() => {
     show();
     return () => window.clearTimeout(timer.current);
-  }, [show]);
-  return [visible, show];
+  }, [show, when]);
+
+  function onMouseMove({ clientY, target, currentTarget }: MouseEvent<HTMLElement>) {
+    const overControls = target instanceof Element && target.closest(".bar") !== null;
+    const nearEdge = clientY < EDGE_PX || clientY > currentTarget.clientHeight - EDGE_PX;
+    wake(when === "move" || nearEdge || overControls, overControls);
+  }
+  return { controls, pointer, show, onMouseMove };
 }

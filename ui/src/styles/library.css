@@ -143,6 +143,12 @@
   margin-top: auto;
 }
 
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .theme-dots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

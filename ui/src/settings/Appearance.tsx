@@ -128,7 +128,7 @@ export function Appearance({ draft, changed, onChange, onApply, onDiscard }: Pro
       <footer className="settings-foot">
         <button
           className="button"
-          onClick={() => onChange({ ...defaultSettings(), savedMeshes: draft.savedMeshes })}
+          onClick={() => onChange({ ...defaultSettings(), savedMeshes: draft.savedMeshes, reader: draft.reader })}
         >
           <RotateCcw />
           Valores iniciales

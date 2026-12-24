@@ -28,6 +28,7 @@ interface Props {
   onDismissError: () => void;
   onOpen: (id: number) => void;
   onSettings: () => void;
+  onFullscreen: () => void;
   /** La búsqueda se conserva al volver del lector. */
   query: string;
   onQuery: (query: string) => void;
@@ -35,7 +36,7 @@ interface Props {
 }
 
 export function Library(props: Props) {
-  const { openError, onDismissError, onOpen, onSettings, query, onQuery, scrollOffset } = props;
+  const { openError, onDismissError, onOpen, onSettings, onFullscreen, query, onQuery, scrollOffset } = props;
   const [comics, setComics] = useState<Comic[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -255,6 +256,7 @@ export function Library(props: Props) {
         current={boardShowsCurrent ? undefined : shelf.current}
         onOpen={onOpen}
         onSettings={onSettings}
+        onFullscreen={onFullscreen}
       />
       <main className="library-main">
         <header className="toolbar">

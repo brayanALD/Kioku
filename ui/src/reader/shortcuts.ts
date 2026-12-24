@@ -20,6 +20,7 @@ export const ACTIONS = {
   direction: "Modo manga",
   bookmark: "Poner o quitar marcador",
   pages: "Panel de páginas",
+  focus: "Leer sin distracciones",
   fullscreen: "Pantalla completa",
 } as const;
 
@@ -47,6 +48,7 @@ const DEFAULTS: Shortcuts = {
   direction: ["m"],
   bookmark: ["b"],
   pages: ["p"],
+  focus: ["s"],
   fullscreen: ["f", "F11"],
 };
 
@@ -92,23 +94,30 @@ export function actionFor(shortcuts: Shortcuts, key: string): Action | undefined
 const STORAGE_KEY = "kioku.shortcuts";
 
 /** Lee lo guardado. Las acciones ausentes o dañadas usan sus teclas iniciales. */
-function load(): Shortcuts {
+export function loadShortcuts(): Shortcuts {
   let saved: Partial<Record<Action, unknown>> = {};
   try {
     saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
   } catch {
     // Un valor ilegible equivale a no haber cambiado nada.
   }
+  const own = new Map(
+    ACTION_IDS.flatMap((action) => {
+      const keys = saved[action];
+      return Array.isArray(keys) ? [[action, keys.filter((key) => typeof key === "string")] as const] : [];
+    }),
+  );
+  // Una acción añadida después no le quita la tecla a la que ya la usaba.
+  const taken = new Set([...own.values()].flat());
   const shortcuts = { ...DEFAULTS };
   for (const action of ACTION_IDS) {
-    const keys = saved[action];
-    if (Array.isArray(keys)) shortcuts[action] = keys.filter((key) => typeof key === "string");
+    shortcuts[action] = own.get(action) ?? DEFAULTS[action].filter((key) => !taken.has(key));
   }
   return shortcuts;
 }
 
 export function useShortcuts() {
-  const [shortcuts, setShortcuts] = useState(load);
+  const [shortcuts, setShortcuts] = useState(loadShortcuts);
 
   /** Asigna una tecla. Si la usaba otra acción, esa se queda sin ella. */
   const assign = useCallback((action: Action, key: string) => {

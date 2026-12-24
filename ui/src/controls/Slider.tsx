@@ -9,7 +9,7 @@ interface Props {
 
 /** Deslizador con su nombre y su valor a la vista. */
 export function Slider({ label, value, range: [min, max], step = 1, unit, onChange }: Props) {
-  const text = `${value} ${unit}`;
+  const text = `${value.toLocaleString("es")} ${unit}`;
   return (
     <label className="slider">
       <span>

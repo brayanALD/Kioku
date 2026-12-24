@@ -9,6 +9,22 @@ export type Relief = (typeof RELIEFS)[number];
 export const MOTIONS = ["system", "on", "off"] as const;
 export type Motion = (typeof MOTIONS)[number];
 
+/** Cuándo aparecen los controles del lector. "edges" es leer sin distracciones. */
+export const CONTROLS = ["move", "edges"] as const;
+export type Controls = (typeof CONTROLS)[number];
+
+/** Segundos de quietud antes de ocultar los controles. */
+export const HIDE_AFTER = [1, 8] as const;
+
+export interface ReaderSettings {
+  /** Los cómics se abren a pantalla completa. */
+  fullscreen: boolean;
+  /** Monitor para leer a pantalla completa; `null` es el que ocupa la ventana. */
+  screen: string | null;
+  controls: Controls;
+  hideAfter: number;
+}
+
 /** Combinación de colores guardada por la persona. */
 export interface SavedMesh {
   name: string;
@@ -28,6 +44,7 @@ export interface Settings {
   meshMotion: boolean;
   mesh: Record<Tone, Mesh>;
   savedMeshes: SavedMesh[];
+  reader: ReaderSettings;
 }
 
 /** Aumenta si cambia el significado de algo ya guardado. */
@@ -45,11 +62,14 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
+    reader: { fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
   };
 }
 
 const oneOf = <T>(options: readonly T[], value: unknown, fallback: T): T =>
   options.find((option) => option === value) ?? fallback;
+const number = (value: unknown, [min, max]: readonly [number, number], fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
 const boolean = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
 
 /**
@@ -78,6 +98,17 @@ export function parseSettings(text: string | null, oldTheme: string | null = nul
     meshMotion: boolean(data.meshMotion, initial.meshMotion),
     mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
     savedMeshes: parseSavedMeshes(data.savedMeshes),
+    reader: parseReader(data.reader, initial.reader),
+  };
+}
+
+function parseReader(saved: unknown, initial: ReaderSettings): ReaderSettings {
+  const data = (saved ?? {}) as Partial<Record<keyof ReaderSettings, unknown>>;
+  return {
+    fullscreen: boolean(data.fullscreen, initial.fullscreen),
+    screen: typeof data.screen === "string" ? data.screen : initial.screen,
+    controls: oneOf(CONTROLS, data.controls, initial.controls),
+    hideAfter: number(data.hideAfter, HIDE_AFTER, initial.hideAfter),
   };
 }
 

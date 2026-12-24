@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Keyboard, LibraryBig, Palette, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Keyboard, LibraryBig, Monitor, Palette, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Choice } from "../controls/Choice";
 import { engine, type SavedLayout } from "../engine";
@@ -10,15 +10,17 @@ import { FIT_NAMES, TRANSITION_OPTIONS } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
+import { ScreenSection } from "./ScreenSection";
 import type { Settings } from "./settings";
 import { previewSettings, saveSettings, useSettings } from "./store";
 
-type Section = "appearance" | "library" | "reading" | "shortcuts";
+type Section = "appearance" | "library" | "reading" | "screen" | "shortcuts";
 
 const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["appearance", "Apariencia", Palette],
   ["library", "Biblioteca", LibraryBig],
   ["reading", "Lectura", BookOpen],
+  ["screen", "Pantalla", Monitor],
   ["shortcuts", "Atajos", Keyboard],
 ];
 
@@ -32,6 +34,12 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
 
   useEffect(() => previewSettings(draft), [draft]);
   useEffect(() => () => previewSettings(null), []);
+
+  /** Guarda al momento lo que no necesita vista previa, sin aplicar la apariencia pendiente. */
+  function change(part: Partial<Settings>) {
+    saveSettings({ ...saved, ...part });
+    setDraft((current) => ({ ...current, ...part }));
+  }
 
   const leave = () => (changed ? setLeaving(true) : onClose());
 
@@ -100,6 +108,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         )}
         {section === "library" && <LibrarySection />}
         {section === "reading" && <Reading />}
+        {section === "screen" && <ScreenSection reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "shortcuts" && <ShortcutSection />}
       </main>
     </div>

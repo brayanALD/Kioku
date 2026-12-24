@@ -89,6 +89,14 @@ export interface Layout {
 
 export type SavedLayout = Layout & { id: number };
 
+/** Monitor conectado, con su tamaño en píxeles. */
+export interface Screen {
+  name: string;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
 export interface ImportProgress {
   done: number;
   total: number;
@@ -139,7 +147,10 @@ export const engine = {
     invoke<void>("save_bookmark", { id, page, marked }),
   /** `null` en las páginas cuyo tamaño no se pudo conocer. */
   pageSizes: (id: number) => invoke<(PageSize | null)[]>("page_sizes", { id }),
-  setFullscreen: (fullscreen: boolean) => invoke<void>("set_fullscreen", { fullscreen }),
+  screens: () => invoke<Screen[]>("screens"),
+  /** `screen` es el nombre de un monitor; `null`, el que ocupa la ventana. */
+  setFullscreen: (fullscreen: boolean, screen: string | null) =>
+    invoke<void>("set_fullscreen", { fullscreen, screen }),
   closeComic: (id: number) => invoke<void>("close_comic", { id }),
 };
 

@@ -5,6 +5,8 @@ import {
   Layers,
   LibraryBig,
   PenTool,
+  Maximize,
+  Minimize,
   Plus,
   Settings,
   Star,
@@ -15,6 +17,7 @@ import type { Collection, Comic } from "../engine";
 import { Logo } from "../Logo";
 import { saveSettings, useSettings } from "../settings/store";
 import { themeInUse } from "../theme/apply";
+import { useScreenMode } from "../window/fullscreen";
 import { THEME_NAMES, THEMES, type Theme } from "../theme/themes";
 import { readingStatus } from "./collection";
 import { Cover } from "./Cover";
@@ -49,6 +52,7 @@ interface Props {
   current: Comic | undefined;
   onOpen: (id: number) => void;
   onSettings: () => void;
+  onFullscreen: () => void;
 }
 
 function iconOf(place: Place): LucideIcon {
@@ -57,7 +61,9 @@ function iconOf(place: Place): LucideIcon {
 }
 
 export function Sidebar(props: Props) {
-  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, onSettings } = props;
+  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, onSettings, onFullscreen } = props;
+  const fullscreen = useScreenMode() !== "window";
+  const screenLabel = fullscreen ? "Salir de pantalla completa" : "Pantalla completa";
 
   function item({ place: target, name, count }: NavEntry) {
     const inside =
@@ -110,10 +116,15 @@ export function Sidebar(props: Props) {
       </div>
       <div className="sidebar-foot">
         <ThemeDots />
-        <button className="nav-item" onClick={onSettings}>
-          <Settings />
-          <strong>Configuración</strong>
-        </button>
+        <div className="sidebar-actions">
+          <button className="nav-item" onClick={onSettings}>
+            <Settings />
+            <strong>Configuración</strong>
+          </button>
+          <button className="button icon-only" aria-label={screenLabel} title={screenLabel} onClick={onFullscreen}>
+            {fullscreen ? <Minimize /> : <Maximize />}
+          </button>
+        </div>
       </div>
     </div>
   );
