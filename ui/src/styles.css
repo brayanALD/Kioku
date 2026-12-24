@@ -407,7 +407,8 @@ progress {
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
 }
 
-.cover img {
+.cover img,
+.cover .small-image {
   display: block;
   width: 100%;
   height: 100%;
@@ -415,7 +416,7 @@ progress {
   transition: transform 200ms;
 }
 
-.comic-open:hover img {
+.comic-open:hover :is(img, .small-image) {
   transform: scale(1.03);
 }
 
@@ -446,6 +447,13 @@ progress {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+.cover .small-image,
+.thumbnail .small-image {
+  /* Manda el hueco disponible, no el tamaño del dibujo. */
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .cover-favorite {
@@ -952,7 +960,8 @@ progress {
   border-color: var(--accent);
 }
 
-.thumbnail img {
+.thumbnail img,
+.thumbnail .small-image {
   flex: 1;
   width: 100%;
   min-height: 0;

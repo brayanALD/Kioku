@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { coverUrl, type Comic } from "../engine";
+import { SmallImage } from "../SmallImage";
 import { isFinished } from "./collection";
 
 interface Props {
@@ -19,7 +20,7 @@ export function Cover({ comic, plain = false }: Props) {
       {failed ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (
-        <img src={coverUrl(comic.id)} alt="" draggable={false} onError={() => setFailedPath(comic.path)} />
+        <SmallImage src={coverUrl(comic.id)} onError={() => setFailedPath(comic.path)} />
       )}
       {!plain && comic.favorite && (
         <span className="cover-favorite" role="img" aria-label="Favorito">

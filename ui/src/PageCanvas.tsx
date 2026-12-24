@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { PageSize } from "../engine";
+import type { PageSize } from "./engine";
 
 const REPAINT_DELAY_MS = 120;
 const MAX_DECODING = 2;
@@ -12,13 +12,14 @@ export interface Box {
 interface Props {
   src: string;
   label: string;
+  className?: string;
   /** Tamaño en pantalla, o `undefined` si aún no se conoce. */
   box: Box | undefined;
   /** Las páginas vecinas se preparan, pero no se ven. */
   visible: boolean;
-  onSize: (size: PageSize) => void;
-  onPainted: () => void;
-  onUnmount: () => void;
+  onSize?: (size: PageSize) => void;
+  onPainted?: () => void;
+  onUnmount?: () => void;
   onError: () => void;
 }
 
@@ -28,17 +29,18 @@ interface Props {
  * Con `<img>`, el navegador conserva cada página descomprimida a su tamaño
  * original, que puede ocupar 50 MB. Aquí solo queda la copia reducida.
  */
-export function PageCanvas({ src, label, box, visible, onSize, onPainted, onUnmount, onError }: Props) {
+export function PageCanvas(props: Props) {
+  const { src, label, className = "page", box, visible, onSize, onPainted, onUnmount, onError } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   // Imagen original descomprimida. Se libera en cuanto se dibuja por primera vez.
   const original = useRef<ImageBitmap | null>(null);
   const [picture, setPicture] = useState<{ file: Blob; size: PageSize } | null>(null);
   const painted = useRef(false);
   const isVisible = useEffectEvent(() => visible);
-  const sizeKnown = useEffectEvent(onSize);
-  const paintDone = useEffectEvent(onPainted);
+  const sizeKnown = useEffectEvent((size: PageSize) => onSize?.(size));
+  const paintDone = useEffectEvent(() => onPainted?.());
   const failed = useEffectEvent(onError);
-  const unmounted = useEffectEvent(onUnmount);
+  const unmounted = useEffectEvent(() => onUnmount?.());
 
   useEffect(() => {
     const closing = new AbortController();
@@ -103,10 +105,10 @@ export function PageCanvas({ src, label, box, visible, onSize, onPainted, onUnmo
   return (
     <canvas
       ref={canvas}
-      className={visible ? "page" : "page waiting"}
+      className={visible ? className : `${className} waiting`}
       style={visible ? box : undefined}
-      role="img"
-      aria-label={label}
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
     />
   );
 }

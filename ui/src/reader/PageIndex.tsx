@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState } from "react";
 import { thumbnailUrl } from "../engine";
+import { SmallImage } from "../SmallImage";
 import { Choice } from "./Choice";
 
 const COLUMNS = 2;
@@ -69,7 +70,7 @@ export function PageIndex({ openedId, pageCount, visiblePages, bookmarks, onPage
                     aria-current={visiblePages.includes(page) || undefined}
                     onClick={() => onPage(page)}
                   >
-                    <img src={thumbnailUrl(openedId, page)} alt="" draggable={false} />
+                    <SmallImage src={thumbnailUrl(openedId, page)} />
                     <span className={marked ? "marked" : undefined}>{page + 1}</span>
                   </button>
                 </li>

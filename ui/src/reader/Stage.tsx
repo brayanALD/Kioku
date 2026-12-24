@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { pageUrl, type PageSize } from "../engine";
 import type { Fit } from "../preferences";
-import { PageCanvas, type Box } from "./PageCanvas";
+import { PageCanvas, type Box } from "../PageCanvas";
 import { ZOOM_STEP, type Point } from "./zoom";
 
 const WHEEL_PAUSE_MS = 250;

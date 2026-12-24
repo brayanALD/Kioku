@@ -48,7 +48,32 @@ pub fn reduce(page: &[u8], max: MaxSize) -> ImageResult<Vec<u8>> {
 
 /// Ancho y alto de una imagen. Suele bastar con sus primeros bytes.
 pub fn dimensions(start: &[u8]) -> Option<(u32, u32)> {
-    reader(start).ok()?.into_dimensions().ok()
+    let known = reader(start).ok()?.into_dimensions().ok();
+    known.or_else(|| avif_dimensions(start))
+}
+
+/// Ancho y alto de un AVIF, que solo sabe mostrar la ventana.
+///
+/// Están en sus cajas `ispe`: una para la imagen y, si está dividida en trozos,
+/// otra por cada uno. La mayor es la de la imagen completa.
+fn avif_dimensions(start: &[u8]) -> Option<(u32, u32)> {
+    if !matches!(start.get(4..12), Some(b"ftypavif" | b"ftypavis")) {
+        return None;
+    }
+    // Tras el nombre van 4 bytes de versión, el ancho y el alto.
+    start
+        .windows(16)
+        .filter(|window| window.starts_with(b"ispe"))
+        .map(|window| {
+            let number = |at: usize| {
+                window[at..at + 4]
+                    .iter()
+                    .fold(0, |total, byte| total << 8 | u32::from(*byte))
+            };
+            (number(8), number(12))
+        })
+        .filter(|(width, height)| (1..=MAX_SIDE).contains(width) && (1..=MAX_SIDE).contains(height))
+        .max_by_key(|(width, height)| u64::from(*width) * u64::from(*height))
 }
 
 fn reader(page: &[u8]) -> ImageResult<ImageReader<Cursor<&[u8]>>> {
@@ -100,6 +125,24 @@ mod tests {
         assert_eq!(dimensions(&page[..64]), Some((640, 480)));
         assert_eq!(dimensions(&page[..12]), None);
         assert_eq!(dimensions(b"no es una imagen"), None);
+    }
+
+    #[test]
+    fn knows_the_size_of_an_avif() {
+        let ispe = |width: u32, height: u32| {
+            [
+                &b"\0\0\0\x14ispe\0\0\0\0"[..],
+                &width.to_be_bytes(),
+                &height.to_be_bytes(),
+            ]
+            .concat()
+        };
+        let header = b"\0\0\0\x1cftypavif\0\0\0\0".to_vec();
+        let image = [header.clone(), ispe(512, 512), ispe(3000, 2300)].concat();
+        assert_eq!(dimensions(&image), Some((3000, 2300)));
+        assert_eq!(dimensions(&header), None);
+        // Un tamaño imposible no se cree.
+        assert_eq!(dimensions(&[header, ispe(0, u32::MAX)].concat()), None);
     }
 
     #[test]
