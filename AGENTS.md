@@ -21,6 +21,10 @@ de forma sencilla y en español.
 
 - Las dependencias van hacia dentro: `ui` → `src-tauri` → `crates/*` → `core`.
 - Cada formato implementa un trait común; añadir uno no debe cambiar los demás.
+- En PDF, una página que solo es un JPEG se entrega tal cual; las demás se dibujan con
+  `hayro` (versión fija) y viajan en BMP, porque comprimirlas tarda más que dibujarlas.
+- Un PDF abierto está entero en memoria. No lo proyectes con `mmap`: al desconectar
+  una memoria USB, Windows cerraría la aplicación.
 - Nunca cargues todas las páginas en memoria. Las cachés tienen un límite.
 - El trabajo pesado no se ejecuta en el hilo de la ventana.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,

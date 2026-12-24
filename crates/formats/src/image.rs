@@ -1,6 +1,6 @@
 use std::path::Path;
 
-/// Una página tal como está guardada, sin recomprimir.
+/// Una página tal como está guardada o, si hubo que dibujarla, en BMP.
 #[derive(Debug)]
 pub struct PageImage {
     pub mime: &'static str,

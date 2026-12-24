@@ -133,7 +133,7 @@ export function Library({ theme, onTheme, openError, onDismissError, onOpen, scr
           <div className="empty">
             <Logo size={104} />
             <h2>Tu biblioteca está vacía</h2>
-            <p>Importa tus cómics CBZ. Los archivos se quedan donde están y nunca se modifican.</p>
+            <p>Importa tus cómics CBZ o PDF. Los archivos se quedan donde están y nunca se modifican.</p>
             <div className="empty-actions">{importButtons}</div>
           </div>
         ) : shown.length === 0 ? (

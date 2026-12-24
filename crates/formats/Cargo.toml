@@ -8,6 +8,8 @@ rust-version.workspace = true
 [dependencies]
 comic-core.workspace = true
 thiserror.workspace = true
+# Lector de PDF en Rust. Versión fija: su API aún cambia entre versiones.
+hayro = "=0.10.0"
 # Solo DEFLATE en Rust puro: es lo que usan los CBZ.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

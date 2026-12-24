@@ -3,8 +3,10 @@
 //! Los archivos se abren en solo lectura y nada se extrae al disco.
 #![forbid(unsafe_code)]
 
+mod bmp;
 mod error;
 mod image;
+mod pdf_source;
 mod zip_source;
 
 use std::{fs::File, io::Read, path::Path};
@@ -28,7 +30,10 @@ pub trait ComicSource: Send {
 
 /// Indica si ya existe un lector para la extensión del archivo.
 pub fn is_supported(path: &Path) -> bool {
-    matches!(ComicFormat::from_path(path), Some(ComicFormat::Zip))
+    matches!(
+        ComicFormat::from_path(path),
+        Some(ComicFormat::Zip | ComicFormat::Pdf)
+    )
 }
 
 /// Abre un cómic eligiendo el lector por su contenido, no por su extensión.
@@ -38,6 +43,7 @@ pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
 
     match ComicFormat::from_signature(&header) {
         Some(ComicFormat::Zip) => Ok(Box::new(zip_source::ZipSource::open(File::open(path)?)?)),
+        Some(ComicFormat::Pdf) => Ok(Box::new(pdf_source::PdfSource::open(File::open(path)?)?)),
         Some(other) => Err(ComicError::NotSupportedYet(other.label())),
         None => Err(ComicError::Unrecognized),
     }

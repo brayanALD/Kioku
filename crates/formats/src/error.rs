@@ -19,6 +19,8 @@ pub enum ComicError {
     NoPages,
     #[error("El archivo contiene demasiados elementos.")]
     TooManyEntries,
+    #[error("El archivo supera el tamaño máximo permitido (1 GB).")]
+    FileTooLarge,
     #[error("La página supera el tamaño máximo permitido.")]
     PageTooLarge,
     #[error("La página solicitada no existe.")]

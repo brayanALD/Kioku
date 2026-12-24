@@ -8,6 +8,7 @@ export function App() {
   const [theme, setTheme] = useTheme();
   const [opened, setOpened] = useState<OpenedComic | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const busy = useRef(false);
   // Al volver del lector, la biblioteca sigue donde estaba.
   const scrollOffset = useRef(0);
@@ -15,6 +16,7 @@ export function App() {
   const open = useCallback(async (request: () => Promise<OpenedComic | null>) => {
     if (busy.current) return;
     busy.current = true;
+    setOpening(true);
     setError(null);
     try {
       const comic = await request();
@@ -23,6 +25,7 @@ export function App() {
       setError(String(reason));
     } finally {
       busy.current = false;
+      setOpening(false);
     }
   }, []);
 
@@ -34,13 +37,20 @@ export function App() {
     return <Reader key={opened.id} comic={opened} onClose={() => setOpened(null)} />;
   }
   return (
-    <Library
-      theme={theme}
-      onTheme={setTheme}
-      openError={error}
-      onDismissError={() => setError(null)}
-      onOpen={(id) => void open(() => engine.openComic(id))}
-      scrollOffset={scrollOffset}
-    />
+    <>
+      <Library
+        theme={theme}
+        onTheme={setTheme}
+        openError={error}
+        onDismissError={() => setError(null)}
+        onOpen={(id) => void open(() => engine.openComic(id))}
+        scrollOffset={scrollOffset}
+      />
+      {opening && (
+        <p className="opening" role="status">
+          Abriendo…
+        </p>
+      )}
+    </>
   );
 }
