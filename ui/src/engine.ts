@@ -1,5 +1,6 @@
 // Única puerta de la interfaz hacia el motor en Rust.
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 /** Modo de lectura, propio de cada cómic. */
 export interface ReadingMode {
@@ -75,6 +76,11 @@ export type ImportKind = "files" | "folder";
 
 export const engine = {
   startupComic: () => invoke<OpenedComic | null>("startup_comic"),
+  /** Avisa cuando se abre un cómic desde Windows. Devuelve cómo dejar de escuchar. */
+  onOpenRequested(listener: () => void) {
+    const listening = listen("open-requested", listener);
+    return () => void listening.then((stop) => stop());
+  },
   libraryComics: () => invoke<Comic[]>("library_comics"),
   openComic: (id: number) => invoke<OpenedComic>("open_comic", { id }),
   removeComic: (id: number) => invoke<void>("remove_comic", { id }),

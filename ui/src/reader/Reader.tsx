@@ -116,6 +116,12 @@ export function Reader({ comic, onClose }: Props) {
     }
   }
 
+  // Si otro cómic ocupa su lugar, la ventana no debe quedarse a pantalla completa.
+  const leaveFullscreen = useEffectEvent(() => {
+    if (fullscreen) engine.setFullscreen(false).catch(console.error);
+  });
+  useEffect(() => () => leaveFullscreen(), []);
+
   async function close() {
     if (fullscreen) await changeFullscreen(false);
     await saver.flush();

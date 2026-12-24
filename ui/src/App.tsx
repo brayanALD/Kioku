@@ -31,7 +31,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void open(engine.startupComic);
+    const openRequested = () => void open(engine.startupComic);
+    openRequested();
+    return engine.onOpenRequested(openRequested);
   }, [open]);
 
   if (opened) {

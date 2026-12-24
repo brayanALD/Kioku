@@ -96,7 +96,7 @@ pub struct AppState {
     book: Mutex<Option<Arc<OpenBook>>>,
     /// Si los datos no se pueden abrir se conserva el motivo: leer sigue siendo posible.
     library: Result<Mutex<Library>, String>,
-    /// Archivo recibido al arrancar, por ejemplo con "Abrir con…".
+    /// Archivo que Windows pide abrir, al arrancar o con Kioku ya abierto.
     startup_file: Mutex<Option<PathBuf>>,
     pub covers_dir: PathBuf,
     /// Limita cuántas imágenes se reducen a la vez, y con ello la memoria.
@@ -167,6 +167,10 @@ impl AppState {
             .comic(id)
             .map_err(|error| error.to_string())?
             .ok_or_else(|| "Este cómic ya no está en la biblioteca.".into())
+    }
+
+    pub fn open_later(&self, file: PathBuf) {
+        *lock(&self.startup_file) = Some(file);
     }
 
     pub fn take_startup_file(&self) -> Option<PathBuf> {

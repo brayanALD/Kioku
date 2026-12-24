@@ -11,10 +11,14 @@ mod state;
 mod test_support;
 mod turns;
 
-use std::{env, path::PathBuf, process::ExitCode};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use comic_formats::{PDF_WORKER_ARGUMENT, serve_pdf};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use state::AppState;
 
@@ -42,6 +46,21 @@ fn read_pdf(path: Option<PathBuf>) -> ExitCode {
 
 fn run_application(startup_file: Option<PathBuf>) {
     tauri::Builder::default()
+        // Debe ser el primero: si Kioku ya está abierto, este proceso termina aquí.
+        .plugin(tauri_plugin_single_instance::init(
+            |app, arguments, folder| {
+                if let Some(file) = arguments.get(1) {
+                    app.state::<AppState>()
+                        .open_later(Path::new(&folder).join(file));
+                    // Si la ventana aún se está creando, lo leerá al terminar.
+                    let _ = app.emit("open-requested", ());
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            },
+        ))
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(
             page_protocol::SCHEME,
