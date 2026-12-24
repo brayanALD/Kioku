@@ -57,5 +57,5 @@ function describe({ added, known, moved, cancelled, failed }: ImportSummary): st
   if (known > 0) parts.push(known === 1 ? "1 ya estaba" : `${known} ya estaban`);
   if (cancelled) return ["Importación detenida", ...parts].join(" · ");
   if (parts.length > 0) return parts.join(" · ");
-  return failed.length > 0 ? "No se añadió ningún cómic." : "No se encontraron cómics CBZ, CBR o PDF en esa carpeta.";
+  return failed.length > 0 ? "No se añadió ningún cómic." : "No se encontraron cómics en esa carpeta.";
 }

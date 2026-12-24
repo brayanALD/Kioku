@@ -10,10 +10,9 @@ use rars::{Archive, ArchiveReadOptions, ArchiveReader, Error, ErrorKind, Members
 use crate::{
     ComicError, ComicSource, PageImage, guard,
     image::{detect_mime, is_page_name},
+    read::{MAX_ENTRIES, MAX_PAGE_BYTES},
 };
 
-const MAX_ENTRIES: usize = 50_000;
-const MAX_PAGE_BYTES: u64 = 128 * 1024 * 1024;
 /// Memoria que un RAR puede exigir para descomprimirse.
 const MAX_DICTIONARY_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_WORKSPACE_BYTES: u64 = 400 * 1024 * 1024;

@@ -13,6 +13,9 @@ pub enum ComicFormat {
 }
 
 impl ComicFormat {
+    /// Bytes iniciales que bastan para reconocer cualquier formato.
+    pub const SIGNATURE_BYTES: usize = 262;
+
     /// Deduce el formato por la extensión, sin abrir el archivo.
     ///
     /// Es solo un primer filtro: el contenido debe validarse antes de procesarlo.
@@ -38,6 +41,8 @@ impl ComicFormat {
             Some(Self::SevenZip)
         } else if header.starts_with(b"%PDF-") {
             Some(Self::Pdf)
+        } else if header.get(257..262) == Some(b"ustar") {
+            Some(Self::Tar)
         } else {
             None
         }
@@ -99,6 +104,11 @@ mod tests {
             ComicFormat::from_signature(b"Rar!\x1a\x07\x01\x00"),
             Some(ComicFormat::Rar)
         );
+        let mut tar = vec![b'a'; 257];
+        assert_eq!(ComicFormat::from_signature(&tar), None);
+        tar.extend(b"ustar");
+        assert_eq!(tar.len(), ComicFormat::SIGNATURE_BYTES);
+        assert_eq!(ComicFormat::from_signature(&tar), Some(ComicFormat::Tar));
         assert_eq!(ComicFormat::from_signature(b"hola"), None);
         assert_eq!(ComicFormat::from_signature(b""), None);
     }

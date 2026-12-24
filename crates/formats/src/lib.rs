@@ -5,13 +5,16 @@
 
 mod bmp;
 mod error;
+mod folder_source;
 mod image;
 mod pdf_source;
 mod rar_source;
+mod read;
+mod tar_source;
 mod zip_source;
 
 use std::{
-    fs::File,
+    fs::{self, File},
     io::Read,
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
@@ -20,6 +23,7 @@ use std::{
 use comic_core::ComicFormat;
 
 pub use error::ComicError;
+pub use folder_source::{folder_pages, is_comic_folder};
 pub use image::PageImage;
 
 /// Contrato que cumple cualquier formato: contar páginas y leer una concreta.
@@ -43,18 +47,28 @@ fn guard<T>(work: impl FnOnce() -> Result<T, ComicError>) -> Result<T, ComicErro
 pub fn is_supported(path: &Path) -> bool {
     matches!(
         ComicFormat::from_path(path),
-        Some(ComicFormat::Zip | ComicFormat::Rar | ComicFormat::Pdf)
+        Some(ComicFormat::Zip | ComicFormat::Rar | ComicFormat::Tar | ComicFormat::Pdf)
     )
 }
 
-/// Abre un cómic eligiendo el lector por su contenido, no por su extensión.
+/// Abre un archivo o una carpeta de imágenes, eligiendo el lector por su
+/// contenido y no por su extensión.
 pub fn open(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
-    let mut header = Vec::with_capacity(8);
-    File::open(path)?.take(8).read_to_end(&mut header)?;
+    if fs::metadata(path)?.is_dir() {
+        return Ok(Box::new(folder_source::FolderSource::open(path)?));
+    }
+    let mut header = Vec::with_capacity(ComicFormat::SIGNATURE_BYTES);
+    File::open(path)?
+        .take(ComicFormat::SIGNATURE_BYTES as u64)
+        .read_to_end(&mut header)?;
 
-    match ComicFormat::from_signature(&header) {
+    // Los TAR antiguos no llevan firma: solo los delata la extensión.
+    let format = ComicFormat::from_signature(&header)
+        .or_else(|| ComicFormat::from_path(path).filter(|format| *format == ComicFormat::Tar));
+    match format {
         Some(ComicFormat::Zip) => Ok(Box::new(zip_source::ZipSource::open(File::open(path)?)?)),
         Some(ComicFormat::Rar) => Ok(Box::new(rar_source::RarSource::open(File::open(path)?)?)),
+        Some(ComicFormat::Tar) => Ok(Box::new(tar_source::TarSource::open(File::open(path)?)?)),
         Some(ComicFormat::Pdf) => Ok(Box::new(pdf_source::PdfSource::open(File::open(path)?)?)),
         Some(other) => Err(ComicError::NotSupportedYet(other.label())),
         None => Err(ComicError::Unrecognized),

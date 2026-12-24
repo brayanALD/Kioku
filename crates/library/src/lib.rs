@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-pub use fingerprint::fingerprint;
+pub use fingerprint::{fingerprint, folder_fingerprint};
 pub use reading::ReadingMode;
 pub use scan::{ScanResult, scan_folder};
 

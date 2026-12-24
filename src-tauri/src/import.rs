@@ -36,11 +36,13 @@ pub fn import_folder(
     progress: impl Fn(ImportProgress),
 ) -> Result<ImportSummary, String> {
     let folder = absolute(folder)?;
-    let ScanResult { files, unreadable } =
-        scan_folder(&folder, comic_formats::is_supported, || {
-            permit.is_cancelled()
-        });
-    let mut summary = import(state, permit, &files, true, progress)?;
+    let ScanResult { comics, unreadable } = scan_folder(
+        &folder,
+        comic_formats::is_supported,
+        comic_formats::is_comic_folder,
+        || permit.is_cancelled(),
+    );
+    let mut summary = import(state, permit, &comics, true, progress)?;
     summary
         .failed
         .extend(unreadable.into_iter().map(|(path, error)| ImportFailure {
@@ -110,7 +112,10 @@ mod tests {
     use std::{cell::Cell, fs};
 
     use super::*;
-    use crate::test_support::{cbz, state};
+    use crate::{
+        state::title,
+        test_support::{PIXEL, cbz, state},
+    };
     use tempfile::TempDir;
 
     #[test]
@@ -137,6 +142,34 @@ mod tests {
         let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
         assert_eq!((again.added, again.known), (0, 2));
         assert_eq!(state.library().unwrap().comics().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn imports_image_folders_and_follows_them_when_moved() {
+        let dir = TempDir::new().unwrap();
+        let comics = dir.path().join("cómics");
+        let volume = comics.join("Serie/Vol. 2");
+        fs::create_dir_all(&volume).unwrap();
+        for name in ["1.png", "2.png", "3.png"] {
+            fs::write(volume.join(name), PIXEL).unwrap();
+        }
+        // Una portada suelta no convierte la carpeta de la serie en un cómic.
+        fs::write(comics.join("Serie/portada.png"), PIXEL).unwrap();
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+
+        let first = import_folder(&state, &permit, &comics, |_| {}).unwrap();
+        assert_eq!((first.added, first.failed.len()), (1, 0));
+        let book = state.open_book(&volume).unwrap();
+        assert_eq!((book.page_count, title(&volume)), (3, "Vol. 2".into()));
+        state.save_progress(book.id, 1).unwrap();
+        state.close_book(book.id);
+
+        let moved = comics.join("Vol. 2 (leído)");
+        fs::rename(&volume, &moved).unwrap();
+        let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
+        assert_eq!((again.added, again.moved), (0, 1));
+        assert_eq!(state.open_book(&moved).unwrap().start_page, 1);
     }
 
     #[test]

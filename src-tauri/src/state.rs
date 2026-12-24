@@ -11,7 +11,9 @@ use std::{
 
 use comic_formats::{ComicError, ComicSource, PageImage};
 use comic_imaging::THUMBNAIL;
-use comic_library::{AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint};
+use comic_library::{
+    AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint, folder_fingerprint,
+};
 use serde::Serialize;
 
 /// Cómic abierto. El `id` cambia en cada apertura para no mezclar páginas.
@@ -168,8 +170,13 @@ impl AppState {
 
     /// Guarda el cómic en la biblioteca, o actualiza su ficha si ya estaba.
     pub fn register(&self, path: &Path, page_count: usize) -> Result<(Comic, AddOutcome), String> {
-        let fingerprint =
-            fingerprint(path).map_err(|error| format!("No se pudo leer el archivo: {error}"))?;
+        let fingerprint = if path.is_dir() {
+            let pages = comic_formats::folder_pages(path).map_err(|error| error.to_string())?;
+            folder_fingerprint(&pages)
+        } else {
+            fingerprint(path)
+        }
+        .map_err(|error| format!("No se pudo leer el cómic: {error}"))?;
         self.library()?
             .add(path, &fingerprint, page_count)
             .map_err(|error| error.to_string())
@@ -261,10 +268,15 @@ pub fn absolute(path: &Path) -> Result<PathBuf, String> {
     std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))
 }
 
-/// Nombre visible de un cómic: el del archivo, sin la extensión.
+/// Nombre visible de un cómic: el de su carpeta o el del archivo sin la extensión.
 pub fn title(path: &Path) -> String {
-    path.file_stem()
-        .unwrap_or(path.as_os_str())
+    // "Vol. 2" es el nombre completo de una carpeta: no tiene extensión que quitar.
+    let name = if comic_formats::is_supported(path) {
+        path.file_stem()
+    } else {
+        path.file_name()
+    };
+    name.unwrap_or(path.as_os_str())
         .to_string_lossy()
         .into_owned()
 }

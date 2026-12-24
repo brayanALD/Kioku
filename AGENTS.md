@@ -34,7 +34,8 @@ de forma sencilla y en español.
   lo recibido al arrancar o lo ya guardado.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
   (`crates/library/src/schema.rs`); no edites los anteriores.
-- Un cómic se reconoce por su ruta y, si se movió, por la huella de su contenido.
+- Un cómic es un archivo o una carpeta de imágenes (`is_comic_folder` decide cuáles).
+  Se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
 - Las listas largas se muestran virtualizadas (solo las filas visibles).
 - El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.

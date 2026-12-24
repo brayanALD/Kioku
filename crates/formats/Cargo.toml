@@ -16,6 +16,9 @@ rars = { version = "=0.13.4", default-features = false }
 # Solo DEFLATE en Rust puro: es lo que usan los CBZ.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+# Solo para localizar las páginas de un CBT; no se extrae nada al disco.
+tar = { version = "0.4.46", default-features = false }
+
 [dev-dependencies]
 # Para crear los RAR de las pruebas.
 rars = { version = "=0.13.4", default-features = false, features = ["write"] }
