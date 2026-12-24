@@ -1,22 +1,43 @@
-import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { engine, type OpenedComic } from "./engine";
+import { Reader } from "./Reader";
+import { Welcome } from "./Welcome";
 
 export function App() {
-  const [status, setStatus] = useState("Conectando con el motor…");
+  const [comic, setComic] = useState<OpenedComic | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const busy = useRef(false);
 
-  useEffect(() => {
-    invoke<string>("engine_version")
-      .then((version) => setStatus(`Motor Rust conectado · v${version}`))
-      .catch((error) => setStatus(`Sin conexión con el motor: ${error}`));
+  const open = useCallback(async (request: () => Promise<OpenedComic | null>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setOpening(true);
+    setError(null);
+    try {
+      const opened = await request();
+      if (opened) setComic(opened);
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      busy.current = false;
+      setOpening(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void open(engine.startupComic);
+  }, [open]);
+
+  if (comic) {
+    return <Reader key={comic.id} comic={comic} onClose={() => setComic(null)} />;
+  }
   return (
-    <main className="welcome">
-      <h1>Kioku</h1>
-      <p>La base está lista. La apertura de archivos CBZ llega en la siguiente etapa.</p>
-      <p className="status" role="status">
-        {status}
-      </p>
-    </main>
+    <Welcome
+      error={error}
+      opening={opening}
+      onPick={() => open(engine.pickComic)}
+      onContinue={() => open(engine.continueReading)}
+    />
   );
 }

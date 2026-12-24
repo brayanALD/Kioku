@@ -1,0 +1,15 @@
+[package]
+name = "comic-formats"
+description = "Lectura segura de los distintos formatos de cómic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+comic-core.workspace = true
+thiserror.workspace = true
+# Solo DEFLATE en Rust puro: es lo que usan los CBZ.
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile.workspace = true

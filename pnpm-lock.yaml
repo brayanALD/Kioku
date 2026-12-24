@@ -166,6 +166,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/m-plus-rounded-1c':
+        specifier: 5.3.1
+        version: 5.3.1
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
@@ -196,6 +199,9 @@ importers:
         version: 8.4.4
 
 packages:
+
+  '@fontsource/m-plus-rounded-1c@5.3.1':
+    resolution: {integrity: sha512-G6Ta2plpcS/OD2h2djA3kpxeuyhd36b8WEdNpb1poyhKF7PMTFC2jTuWGb250Ds6QeIZm7hB0ztlVITgZ5E/Pw==}
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -724,6 +730,8 @@ packages:
         optional: true
 
 snapshots:
+
+  '@fontsource/m-plus-rounded-1c@5.3.1': {}
 
   '@oxc-project/types@0.163.0': {}
 

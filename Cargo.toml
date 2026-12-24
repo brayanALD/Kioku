@@ -1,11 +1,18 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "src-tauri"]
+members = ["crates/core", "crates/formats", "crates/library", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
+
+[workspace.dependencies]
+comic-core = { path = "crates/core" }
+comic-formats = { path = "crates/formats" }
+comic-library = { path = "crates/library" }
+tempfile = "3.27.0"
+thiserror = "2.0.21"
 
 # Menos información de depuración: compila antes y con menos memoria.
 [profile.dev]
@@ -14,3 +21,17 @@ debug = "line-tables-only"
 [profile.release]
 lto = "thin"
 strip = true
+
+# Descomprimir sin optimizar haría lento el lector durante el desarrollo.
+# Se nombran solo estas para no recompilar todo lo demás.
+[profile.dev.package.zip]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3

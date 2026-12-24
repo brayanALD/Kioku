@@ -27,6 +27,32 @@ impl ComicFormat {
             _ => None,
         }
     }
+
+    /// Reconoce el formato por los primeros bytes, que no engañan como la extensión.
+    pub fn from_signature(header: &[u8]) -> Option<Self> {
+        if header.starts_with(b"PK\x03\x04") || header.starts_with(b"PK\x05\x06") {
+            Some(Self::Zip)
+        } else if header.starts_with(b"Rar!\x1a\x07") {
+            Some(Self::Rar)
+        } else if header.starts_with(b"7z\xbc\xaf\x27\x1c") {
+            Some(Self::SevenZip)
+        } else if header.starts_with(b"%PDF-") {
+            Some(Self::Pdf)
+        } else {
+            None
+        }
+    }
+
+    /// Nombre breve para mostrar en mensajes.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Zip => "CBZ/ZIP",
+            Self::Rar => "CBR/RAR",
+            Self::Tar => "CBT/TAR",
+            Self::SevenZip => "CB7/7Z",
+            Self::Pdf => "PDF",
+        }
+    }
 }
 
 #[cfg(test)]
@@ -61,5 +87,19 @@ mod tests {
         for name in ["notas.txt", "sin_extension", ".cbz", ""] {
             assert_eq!(ComicFormat::from_path(Path::new(name)), None);
         }
+    }
+
+    #[test]
+    fn recognizes_signatures_and_rejects_unknown_content() {
+        assert_eq!(
+            ComicFormat::from_signature(b"PK\x03\x04rest"),
+            Some(ComicFormat::Zip)
+        );
+        assert_eq!(
+            ComicFormat::from_signature(b"Rar!\x1a\x07\x01\x00"),
+            Some(ComicFormat::Rar)
+        );
+        assert_eq!(ComicFormat::from_signature(b"hola"), None);
+        assert_eq!(ComicFormat::from_signature(b""), None);
     }
 }

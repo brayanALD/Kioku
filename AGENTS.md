@@ -11,12 +11,12 @@ de forma sencilla y en español.
 | Ruta | Responsabilidad |
 |---|---|
 | `crates/core` | Modelos y reglas puras. No depende de Tauri ni de la interfaz |
-| `src-tauri` | Ventana y comandos. Solo conecta la interfaz con el motor |
-| `ui` | Interfaz React. No contiene lógica de archivos |
+| `crates/formats` | Lee cada formato mediante el trait `ComicSource` |
+| `crates/library` | Progreso de lectura en SQLite |
+| `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve las páginas |
+| `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 
-Crates previstos; créalos cuando tengan código real, no antes:
-`crates/formats` (un lector por formato), `crates/library` (SQLite) y
-`crates/imaging` (miniaturas y caché).
+Crate previsto; créalo cuando tenga código real: `crates/imaging` (miniaturas y caché).
 
 ## Reglas de arquitectura
 
@@ -24,6 +24,10 @@ Crates previstos; créalos cuando tengan código real, no antes:
 - Cada formato implementa un trait común; añadir uno no debe cambiar los demás.
 - Nunca cargues todas las páginas en memoria. Las cachés tienen un límite.
 - El trabajo pesado no se ejecuta en el hilo de la ventana.
+- La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
+  lo recibido al arrancar o lo ya guardado.
+- Para cambiar la base de datos, sube `SCHEMA_VERSION` y añade una migración;
+  no edites las anteriores.
 
 ## Seguridad de archivos
 

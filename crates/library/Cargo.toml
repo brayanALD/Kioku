@@ -1,0 +1,14 @@
+[package]
+name = "comic-library"
+description = "Datos personales de lectura guardados en SQLite"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# "bundled" incluye SQLite: no hace falta instalarlo aparte.
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
