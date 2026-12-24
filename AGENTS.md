@@ -30,6 +30,8 @@ de forma sencilla y en español.
 - Un cómic se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
 - Las listas largas se muestran virtualizadas (solo las filas visibles).
+- El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.
+- Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables.
 - Avisar a la ventana es caro: agrupa los avisos frecuentes.
 
 ## Seguridad de archivos

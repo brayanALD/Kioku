@@ -3,6 +3,7 @@
 use std::{fs, io, path::Path};
 
 use comic_formats::PageImage;
+use comic_imaging::COVER;
 
 use crate::state::{AppState, lock};
 
@@ -34,7 +35,7 @@ pub fn cover(state: &AppState, comic_id: i64) -> Result<PageImage, String> {
         .find_map(|index| source.read_page(index).ok())
         .ok_or("Ninguna de las primeras páginas se puede leer.")?;
     // AVIF y otras variantes que no sabemos reducir: las mostrará la propia ventana.
-    let Ok(bytes) = comic_imaging::cover_jpeg(&page.bytes) else {
+    let Ok(bytes) = comic_imaging::reduce(&page.bytes, COVER) else {
         return Ok(page);
     };
     // Sin caché todo funciona, solo que más lento la próxima vez.

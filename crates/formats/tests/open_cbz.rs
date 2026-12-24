@@ -64,6 +64,8 @@ fn reads_pages_in_order_without_changing_the_file() {
         Err(ComicError::PageOutOfRange)
     ));
     assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert_eq!(comic.read_page_start(0, 6).unwrap(), jpeg("uno")[..6]);
+    assert_eq!(comic.read_page_start(0, 999).unwrap(), jpeg("uno"));
 }
 
 #[test]

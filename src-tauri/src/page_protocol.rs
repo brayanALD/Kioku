@@ -1,5 +1,6 @@
 //! Sirve imágenes a la interfaz:
 //! - `comic://localhost/page/<apertura>/<página>`: página del cómic abierto.
+//! - `comic://localhost/thumb/<apertura>/<página>`: su miniatura.
 //! - `comic://localhost/cover/<cómic>`: portada de la biblioteca.
 //!
 //! Así viajan los bytes originales, sin convertirlos a texto ni copiarlos al disco.
@@ -15,6 +16,11 @@ pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
         Some(Address::Page { book, index }) => state
             .book(book)
             .map(|book| book.read_page(index).map_err(|error| error.to_string())),
+        Some(Address::Thumbnail { book, index }) => state.book(book).map(|book| {
+            state
+                .thumbnail(&book, index)
+                .map_err(|error| error.to_string())
+        }),
         Some(Address::Cover(comic)) => Some(covers::cover(state, comic)),
         None => None,
     };
@@ -32,17 +38,20 @@ pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
 #[derive(Debug, PartialEq, Eq)]
 enum Address {
     Page { book: u64, index: usize },
+    Thumbnail { book: u64, index: usize },
     Cover(i64),
 }
 
 fn parse(path: &str) -> Option<Address> {
     let (kind, rest) = path.strip_prefix('/')?.split_once('/')?;
     match kind {
-        "page" => {
+        "page" | "thumb" => {
             let (book, index) = rest.split_once('/')?;
-            Some(Address::Page {
-                book: book.parse().ok()?,
-                index: index.parse().ok()?,
+            let (book, index) = (book.parse().ok()?, index.parse().ok()?);
+            Some(if kind == "page" {
+                Address::Page { book, index }
+            } else {
+                Address::Thumbnail { book, index }
             })
         }
         "cover" => Some(Address::Cover(rest.parse().ok()?)),
@@ -78,6 +87,10 @@ mod tests {
         assert_eq!(
             parse("/page/17/3"),
             Some(Address::Page { book: 17, index: 3 })
+        );
+        assert_eq!(
+            parse("/thumb/17/3"),
+            Some(Address::Thumbnail { book: 17, index: 3 })
         );
         assert_eq!(parse("/cover/5"), Some(Address::Cover(5)));
         for path in [

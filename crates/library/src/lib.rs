@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod fingerprint;
+mod reading;
 mod scan;
 mod schema;
 
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 pub use fingerprint::fingerprint;
+pub use reading::ReadingMode;
 pub use scan::{ScanResult, scan_folder};
 
 #[derive(Debug, thiserror::Error)]
@@ -58,6 +60,8 @@ impl Library {
         // Escrituras rápidas sin riesgo de dañar los datos ante un corte.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
+        // Al quitar un cómic se van también sus marcadores.
+        connection.pragma_update(None, "foreign_keys", true)?;
         Ok(Self { connection })
     }
 

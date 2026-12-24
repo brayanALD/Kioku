@@ -9,14 +9,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use comic_library::Comic;
-use serde::Serialize;
-use tauri::{AppHandle, State, ipc::Channel};
+use comic_library::{Comic, ReadingMode};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, State, WebviewWindow, ipc::Channel};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::{
     import::{self, ImportProgress, ImportSummary},
-    state::{AppState, title},
+    state::{AppState, PageSize, title},
 };
 
 const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
@@ -28,6 +28,37 @@ pub struct OpenedComic {
     title: String,
     page_count: usize,
     start_page: usize,
+    mode: Mode,
+    bookmarks: Vec<usize>,
+}
+
+/// Modo de lectura tal como lo ve la interfaz.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mode {
+    right_to_left: bool,
+    double_page: bool,
+    first_alone: bool,
+}
+
+impl From<ReadingMode> for Mode {
+    fn from(mode: ReadingMode) -> Self {
+        Self {
+            right_to_left: mode.right_to_left,
+            double_page: mode.double_page,
+            first_alone: mode.first_alone,
+        }
+    }
+}
+
+impl From<Mode> for ReadingMode {
+    fn from(mode: Mode) -> Self {
+        Self {
+            right_to_left: mode.right_to_left,
+            double_page: mode.double_page,
+            first_alone: mode.first_alone,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -142,17 +173,55 @@ pub fn save_progress(state: State<'_, AppState>, id: u64, page: usize) -> Result
 }
 
 #[tauri::command(async)]
+pub fn save_mode(state: State<'_, AppState>, id: u64, mode: Mode) -> Result<(), String> {
+    state.save_mode(id, mode.into())
+}
+
+#[tauri::command(async)]
+pub fn save_bookmark(
+    state: State<'_, AppState>,
+    id: u64,
+    page: usize,
+    marked: bool,
+) -> Result<(), String> {
+    state.save_bookmark(id, page, marked)
+}
+
+/// Tamaño de todas las páginas, para emparejarlas bien en doble página.
+#[tauri::command(async)]
+pub fn page_sizes(state: State<'_, AppState>, id: u64) -> Vec<Option<PageSize>> {
+    let Some(book) = state.book(id) else {
+        return Vec::new();
+    };
+    // El archivo se libera entre página y página: así no retrasa a la que se lee.
+    (0..book.page_count)
+        .take_while(|_| state.book(id).is_some())
+        .map(|index| book.page_size(index))
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn set_fullscreen(window: WebviewWindow, fullscreen: bool) -> Result<(), String> {
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|error| format!("No se pudo cambiar a pantalla completa: {error}"))
+}
+
+#[tauri::command(async)]
 pub fn close_comic(state: State<'_, AppState>, id: u64) {
     state.close_book(id);
 }
 
 fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     let book = state.open_book(path)?;
+    let (mode, bookmarks) = state.reading_data(&book);
     Ok(OpenedComic {
         id: book.id,
         title: title(&book.path),
         page_count: book.page_count,
         start_page: book.start_page,
+        mode: mode.into(),
+        bookmarks,
     })
 }
 

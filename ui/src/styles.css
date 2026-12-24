@@ -514,50 +514,74 @@ progress {
   color-scheme: dark;
 }
 
-.reader.controls-hidden,
-.reader.controls-hidden .turn {
+.reader.controls-hidden .stage {
   cursor: none;
 }
 
-.page {
+.stage {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  display: flex;
+  overflow: auto;
+  scrollbar-width: none;
+  cursor: pointer;
 }
 
-.page[hidden] {
+.stage:active {
+  cursor: grabbing;
+}
+
+.spread {
+  position: relative;
+  flex: none;
+  display: flex;
+  margin: auto;
+}
+
+.spread.right-to-left {
+  flex-direction: row-reverse;
+}
+
+.page {
+  flex: none;
   display: block;
+  margin: 0;
+}
+
+/* Páginas vecinas: se cargan, pero aún no se ven. */
+.page.waiting {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
   visibility: hidden;
 }
 
 .page-error {
+  display: grid;
+  place-content: center;
+  padding: 2rem;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+}
+
+.page-loading {
   position: absolute;
   inset: 0;
   display: grid;
   place-content: center;
   margin: 0;
-  padding: 2rem;
-  color: var(--ink);
-  text-align: center;
+  color: var(--ink-soft);
+  /* Solo aparece si la página tarda. */
+  animation: appear 200ms 500ms backwards;
 }
 
-.turn {
-  position: absolute;
-  inset-block: 0;
-  width: 50%;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.turn-back {
-  left: 0;
-}
-
-.turn-next {
-  right: 0;
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .bar {
@@ -585,7 +609,13 @@ progress {
   visibility: hidden;
 }
 
+.bar .button {
+  flex: none;
+}
+
 .bar h1 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   font-size: 1rem;
@@ -606,6 +636,184 @@ progress {
   text-align: right;
 }
 
+.reader .button[aria-pressed="true"],
+.reader .button[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.zoom {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.zoom .button {
+  min-width: 44px;
+  padding-inline: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom .button:nth-child(2) {
+  min-width: 4.5rem;
+}
+
+.panel {
+  position: absolute;
+  inset: 4.25rem 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 21rem;
+  max-width: 100%;
+  padding: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.panel p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.panel .segmented {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.panel .segmented button {
+  flex: 1 1 auto;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel .button {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings section {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.settings h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.settings .segmented {
+  flex-wrap: wrap;
+}
+
+/* Dos opciones por fila. */
+.settings .segmented button {
+  flex-basis: 45%;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.check input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.thumbnails {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumbnails li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.25rem;
+}
+
+.thumbnail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.thumbnail:hover {
+  background: var(--line);
+}
+
+.thumbnail[aria-current] {
+  border-color: var(--accent);
+}
+
+.thumbnail img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.thumbnail .marked {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.shortcuts {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcuts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+}
+
+.shortcuts .button {
+  flex: none;
+}
+
+/* Con sitio suficiente, el panel aparta la página en lugar de taparla. */
+@media (min-width: 60rem) {
+  .with-panel .stage,
+  .with-panel .bar-bottom {
+    right: 21rem;
+  }
+}
+
 .reader-message {
   position: absolute;
   bottom: 5rem;
@@ -617,6 +825,7 @@ progress {
 
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation: none !important;
     transition: none !important;
   }
 }

@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { engine, pageUrl, type OpenedComic } from "../engine";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { engine, type OpenedComic, type PageSize, type ReadingMode } from "../engine";
+import { FITS, useFit, type Fit } from "../preferences";
+import { Panel, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
+import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
+import { buildSpreads } from "./spreads";
+import { canScroll, Stage } from "./Stage";
+import { useZoom, ZOOM_STEP } from "./zoom";
 
 const CONTROLS_HIDE_MS = 2500;
-const WHEEL_PAUSE_MS = 250;
+const SCROLL_STEP_PX = 120;
 
 interface Props {
   comic: OpenedComic;
@@ -13,129 +19,269 @@ interface Props {
 export function Reader({ comic, onClose }: Props) {
   const lastPage = comic.pageCount - 1;
   const [page, setPage] = useState(comic.startPage);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [mode, setMode] = useState(comic.mode);
+  const [bookmarks, setBookmarks] = useState(comic.bookmarks);
+  const [fit, setFit] = useFit();
+  const [panel, setPanel] = useState<PanelTab | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [controlsVisible, showControls] = useAutoHide();
+  const { shortcuts, assign, restore } = useShortcuts();
+  const stage = useRef<HTMLDivElement>(null);
+  const { zoom, zoomBy, resetZoom } = useZoom(stage);
+  const enterAtEnd = useRef(false);
+
+  const sizes = usePageSizes(comic.id, mode.doublePage);
+  const spreads = useMemo(() => buildSpreads(comic.pageCount, mode, sizes), [comic.pageCount, mode, sizes]);
+  const position = spreads.findIndex((pages) => pages.includes(page));
+  const spread = spreads[position] ?? [page];
+  // Solo existen la vista actual y sus vecinas; el resto no ocupa memoria.
+  const preload = [...(spreads[position + 1] ?? []), ...(spreads[position - 1] ?? [])];
 
   const saver = useMemo(
     () =>
       createProgressSaver(
-        (value) => engine.saveProgress(comic.id, value).then(() => setSaveError(null)),
-        (reason) => setSaveError(String(reason)),
+        (value) => engine.saveProgress(comic.id, value).then(() => setError(null)),
+        (reason) => setError(`No se está guardando tu progreso. ${reason}`),
       ),
     [comic.id],
   );
-  useEffect(() => saver.push(page), [saver, page]);
+  // Ver la última página, aunque sea en pareja, cuenta como terminar.
+  const reached = spread.includes(lastPage) ? lastPage : page;
+  useEffect(() => saver.push(reached), [saver, reached]);
 
-  const move = useCallback(
-    (step: number) => setPage((current) => clamp(current + step, lastPage)),
-    [lastPage],
-  );
+  function goTo(target: number) {
+    enterAtEnd.current = false;
+    setPage(target);
+  }
 
-  const close = useCallback(async () => {
+  function turn(step: number, atEnd = false) {
+    const next = spreads[position + step]?.[0];
+    if (next === undefined) return;
+    enterAtEnd.current = atEnd;
+    setPage(next);
+  }
+
+  /** Recorre la página por tramos y, al llegar al borde, pasa a la siguiente. */
+  function readOn(step: number) {
+    const view = stage.current;
+    if (view && canScroll(view, step)) view.scrollBy({ top: step * view.clientHeight * 0.85, behavior: "smooth" });
+    else turn(step, step < 0);
+  }
+
+  function changeMode(next: ReadingMode) {
+    setMode(next);
+    engine
+      .saveMode(comic.id, next)
+      .catch((reason) => setError(`No se pudo recordar el modo de lectura. ${reason}`));
+  }
+
+  function changeFit(next: Fit) {
+    resetZoom();
+    setFit(next);
+  }
+
+  const markedHere = bookmarks.filter((marked) => spread.includes(marked));
+  async function toggleBookmark() {
+    const adding = markedHere.length === 0;
+    const pages = adding ? spread.slice(0, 1) : markedHere;
+    try {
+      for (const target of pages) await engine.saveBookmark(comic.id, target, adding);
+      setBookmarks((current) =>
+        [...current.filter((marked) => !pages.includes(marked)), ...(adding ? pages : [])].sort((a, b) => a - b),
+      );
+    } catch (reason) {
+      setError(`No se pudo guardar el marcador. ${reason}`);
+    }
+  }
+
+  async function changeFullscreen(next: boolean) {
+    try {
+      await engine.setFullscreen(next);
+      setFullscreen(next);
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
+
+  async function close() {
+    if (fullscreen) await changeFullscreen(false);
     await saver.flush();
     onClose();
     engine.closeComic(comic.id).catch(console.error);
-  }, [saver, onClose, comic.id]);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
-      const actions: Record<string, () => void> = {
-        ArrowRight: () => move(1),
-        ArrowLeft: () => move(-1),
-        PageDown: () => move(1),
-        PageUp: () => move(-1),
-        Home: () => setPage(0),
-        End: () => setPage(lastPage),
-        Escape: () => void close(),
-      };
-      // Espacio sobre un botón con foco debe pulsar ese botón.
-      const onButton = event.target instanceof HTMLButtonElement;
-      if (event.key === " " && !onButton) actions[" "] = () => move(event.shiftKey ? -1 : 1);
-
-      const action = actions[event.key];
-      if (!action) return;
-      event.preventDefault();
-      action();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [move, close, lastPage]);
-
-  const lastWheel = useRef(0);
-  function onWheel(event: React.WheelEvent) {
-    if (event.ctrlKey || event.deltaY === 0) return;
-    // Un gesto del panel táctil genera muchos eventos: cuenta como un solo paso.
-    if (event.timeStamp - lastWheel.current < WHEEL_PAUSE_MS) return;
-    lastWheel.current = event.timeStamp;
-    move(Math.sign(event.deltaY));
   }
 
-  // Solo existen la página actual y sus vecinas; el resto no ocupa memoria.
-  const loaded = [page, page + 1, page - 1].filter((index) => index >= 0 && index <= lastPage);
+  const forwardSide = mode.rightToLeft ? -1 : 1;
+  const actions: Record<Action, () => void> = {
+    right: () => turn(forwardSide),
+    left: () => turn(-forwardSide),
+    next: () => turn(1),
+    previous: () => turn(-1),
+    forward: () => readOn(1),
+    backward: () => readOn(-1),
+    down: () => stage.current?.scrollBy({ top: SCROLL_STEP_PX, behavior: "smooth" }),
+    up: () => stage.current?.scrollBy({ top: -SCROLL_STEP_PX, behavior: "smooth" }),
+    first: () => goTo(0),
+    last: () => goTo(lastPage),
+    zoomIn: () => zoomBy(ZOOM_STEP),
+    zoomOut: () => zoomBy(1 / ZOOM_STEP),
+    zoomReset: resetZoom,
+    fit: () => {
+      changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
+      showControls();
+    },
+    doublePage: () => changeMode({ ...mode, doublePage: !mode.doublePage }),
+    direction: () => {
+      changeMode({ ...mode, rightToLeft: !mode.rightToLeft });
+      showControls();
+    },
+    bookmark: () => {
+      void toggleBookmark();
+      showControls();
+    },
+    pages: () => setPanel(panel === "pages" ? null : "pages"),
+    fullscreen: () => void changeFullscreen(!fullscreen),
+  };
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (panel) setPanel(null);
+      else if (fullscreen) void changeFullscreen(false);
+      else void close();
+      return;
+    }
+    const key = keyOf(event);
+    // Espacio sobre un control con foco debe pulsar ese control.
+    const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement;
+    if (!key || (onControl && key.endsWith(" "))) return;
+    const action = actionFor(shortcuts, key);
+    if (!action) return;
+    event.preventDefault();
+    actions[action]();
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const shown = spread.map((index) => index + 1).join("-");
+  const classes = ["reader", !controlsVisible && !panel && "controls-hidden", panel && "with-panel"];
 
   return (
     <main
-      className={controlsVisible ? "reader" : "reader controls-hidden"}
+      className={classes.filter(Boolean).join(" ")}
       onMouseMove={showControls}
       onFocus={showControls}
-      onWheel={onWheel}
+      onMouseDown={(event) => {
+        // Un botón pulsado con el ratón no se queda con el teclado.
+        if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+      }}
     >
-      {loaded.map((index) => (
-        <Page key={index} src={pageUrl(comic.id, index)} number={index + 1} visible={index === page} />
-      ))}
-      <button className="turn turn-back" tabIndex={-1} aria-label="Página anterior" onClick={() => move(-1)} />
-      <button className="turn turn-next" tabIndex={-1} aria-label="Página siguiente" onClick={() => move(1)} />
+      <Stage
+        ref={stage}
+        openedId={comic.id}
+        spread={spread}
+        preload={preload}
+        rightToLeft={mode.rightToLeft}
+        fit={fit}
+        zoom={zoom}
+        enterAtEnd={enterAtEnd}
+        onTurn={turn}
+        onZoom={zoomBy}
+      />
 
       <header className="bar bar-top">
-        <button className="button" onClick={close}>
+        <button className="button" onClick={() => void close()}>
           Volver
         </button>
         <h1 title={comic.title}>{comic.title}</h1>
+        <button className="button" aria-pressed={markedHere.length > 0} onClick={() => void toggleBookmark()}>
+          {markedHere.length > 0 ? "Marcada" : "Marcar"}
+        </button>
+        <button
+          className="button"
+          aria-expanded={panel === "pages"}
+          onClick={() => setPanel(panel === "pages" ? null : "pages")}
+        >
+          Páginas
+        </button>
+        <button
+          className="button"
+          aria-expanded={panel === "settings"}
+          onClick={() => setPanel(panel === "settings" ? null : "settings")}
+        >
+          Ajustes
+        </button>
+        <button className="button" onClick={() => void changeFullscreen(!fullscreen)}>
+          {fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+        </button>
       </header>
+      {panel && (
+        <Panel
+          tab={panel}
+          onTab={setPanel}
+          onClose={() => setPanel(null)}
+          openedId={comic.id}
+          pageCount={comic.pageCount}
+          visiblePages={spread}
+          bookmarks={bookmarks}
+          onPage={goTo}
+          mode={mode}
+          onMode={changeMode}
+          fit={fit}
+          onFit={changeFit}
+          shortcuts={shortcuts}
+          onAssign={assign}
+          onRestore={restore}
+        />
+      )}
       <footer className="bar bar-bottom">
         <input
           type="range"
+          dir={mode.rightToLeft ? "rtl" : "ltr"}
           aria-label="Página"
-          aria-valuetext={`Página ${page + 1} de ${comic.pageCount}`}
+          aria-valuetext={`Página ${shown} de ${comic.pageCount}`}
           min={0}
           max={lastPage}
           disabled={lastPage === 0}
-          value={page}
-          onChange={(event) => setPage(Number(event.target.value))}
+          value={reached}
+          onChange={(event) => goTo(Number(event.target.value))}
         />
         <output>
-          {page + 1} / {comic.pageCount}
+          {shown} / {comic.pageCount}
         </output>
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button className="button" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+            −
+          </button>
+          <button className="button" title="Quitar el zoom" onClick={resetZoom}>
+            {Math.round(zoom * 100)} %
+          </button>
+          <button className="button" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
+            +
+          </button>
+        </div>
       </footer>
-      {saveError && (
+      {error && (
         <p className="message reader-message" role="alert">
-          No se está guardando tu progreso. {saveError}
+          {error}
         </p>
       )}
     </main>
   );
 }
 
-function Page({ src, number, visible }: { src: string; number: number; visible: boolean }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return visible ? (
-      <p className="page-error" role="alert">
-        No se pudo mostrar la página {number}. Puede estar dañada; las demás siguen disponibles.
-      </p>
-    ) : null;
-  }
-  return (
-    <img
-      className="page"
-      src={src}
-      alt={`Página ${number}`}
-      hidden={!visible}
-      draggable={false}
-      onError={() => setFailed(true)}
-    />
-  );
+/** Tamaños de las páginas; solo se piden si hacen falta para formar parejas. */
+function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
+  const [sizes, setSizes] = useState<(PageSize | null)[]>([]);
+  useEffect(() => {
+    if (!needed) return;
+    // Sin tamaños también se puede leer: solo se emparejan todas las páginas.
+    engine.pageSizes(openedId).then(setSizes, console.error);
+  }, [openedId, needed]);
+  return sizes;
 }
 
 /** Muestra los controles al haber actividad y los oculta tras un momento. */
@@ -152,8 +298,4 @@ function useAutoHide(): [boolean, () => void] {
     return () => window.clearTimeout(timer.current);
   }, [show]);
   return [visible, show];
-}
-
-function clamp(page: number, last: number): number {
-  return Math.min(Math.max(page, 0), last);
 }

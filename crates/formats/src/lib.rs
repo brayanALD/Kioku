@@ -20,6 +20,10 @@ pub trait ComicSource: Send {
 
     /// Lee una sola página; `index` empieza en 0.
     fn read_page(&mut self, index: usize) -> Result<PageImage, ComicError>;
+
+    /// Lee como mucho los primeros `limit` bytes de una página, sin validarla.
+    /// Basta para conocer su tamaño sin descomprimirla entera.
+    fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError>;
 }
 
 /// Indica si ya existe un lector para la extensión del archivo.

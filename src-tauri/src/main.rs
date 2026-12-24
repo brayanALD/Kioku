@@ -45,6 +45,10 @@ fn main() {
             commands::import_folder,
             commands::cancel_import,
             commands::save_progress,
+            commands::save_mode,
+            commands::save_bookmark,
+            commands::page_sizes,
+            commands::set_fullscreen,
             commands::close_comic,
         ])
         .run(tauri::generate_context!())

@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     sync::{
@@ -9,7 +10,9 @@ use std::{
 };
 
 use comic_formats::{ComicError, ComicSource, PageImage};
-use comic_library::{AddOutcome, Comic, Library, fingerprint};
+use comic_imaging::THUMBNAIL;
+use comic_library::{AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint};
+use serde::Serialize;
 
 /// Cómic abierto. El `id` cambia en cada apertura para no mezclar páginas.
 pub struct OpenBook {
@@ -20,11 +23,51 @@ pub struct OpenBook {
     /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
     comic_id: Result<i64, String>,
     source: Mutex<Box<dyn ComicSource>>,
+    /// Miniaturas ya creadas. Pesan unos KB cada una y se liberan al cerrar.
+    thumbnails: Mutex<HashMap<usize, Vec<u8>>>,
 }
+
+/// Ancho y alto de una página en píxeles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct PageSize(u32, u32);
+
+/// Bytes que bastan casi siempre para encontrar el tamaño de una imagen.
+const SIZE_SAMPLE: u64 = 64 * 1024;
 
 impl OpenBook {
     pub fn read_page(&self, index: usize) -> Result<PageImage, ComicError> {
         lock(&self.source).read_page(index)
+    }
+
+    /// Tamaño de una página, o `None` si no se puede conocer sin mostrarla.
+    pub fn page_size(&self, index: usize) -> Option<PageSize> {
+        let start = lock(&self.source)
+            .read_page_start(index, SIZE_SAMPLE)
+            .ok()?;
+        comic_imaging::dimensions(&start).map(|(width, height)| PageSize(width, height))
+    }
+
+    /// Miniatura de una página. `turn` evita reducir varias imágenes a la vez.
+    fn thumbnail(&self, index: usize, turn: &Mutex<()>) -> Result<PageImage, ComicError> {
+        let cached = || lock(&self.thumbnails).get(&index).cloned();
+        let jpeg = |bytes| PageImage {
+            mime: "image/jpeg",
+            bytes,
+        };
+        if let Some(bytes) = cached() {
+            return Ok(jpeg(bytes));
+        }
+        let _turn = lock(turn);
+        if let Some(bytes) = cached() {
+            return Ok(jpeg(bytes));
+        }
+        let page = self.read_page(index)?;
+        // Formatos que no sabemos reducir: los mostrará la propia ventana.
+        let Ok(bytes) = comic_imaging::reduce(&page.bytes, THUMBNAIL) else {
+            return Ok(page);
+        };
+        lock(&self.thumbnails).insert(index, bytes.clone());
+        Ok(jpeg(bytes))
     }
 }
 
@@ -135,6 +178,7 @@ impl AppState {
             start_page,
             comic_id,
             source: Mutex::new(source),
+            thumbnails: Mutex::default(),
         });
         *lock(&self.book) = Some(Arc::clone(&book));
         Ok(book)
@@ -155,15 +199,47 @@ impl AppState {
         }
     }
 
+    pub fn thumbnail(&self, book: &OpenBook, index: usize) -> Result<PageImage, ComicError> {
+        book.thumbnail(index, &self.cover_turn)
+    }
+
     pub fn save_progress(&self, id: u64, page: usize) -> Result<(), String> {
+        self.update_book(id, |library, comic| library.save_progress(comic, page))
+    }
+
+    pub fn save_mode(&self, id: u64, mode: ReadingMode) -> Result<(), String> {
+        self.update_book(id, |library, comic| library.set_reading_mode(comic, mode))
+    }
+
+    pub fn save_bookmark(&self, id: u64, page: usize, marked: bool) -> Result<(), String> {
+        self.update_book(id, |library, comic| {
+            library.set_bookmark(comic, page, marked)
+        })
+    }
+
+    /// Guarda un dato del cómic abierto en la biblioteca.
+    fn update_book(
+        &self,
+        id: u64,
+        save: impl FnOnce(&Library, i64) -> Result<(), LibraryError>,
+    ) -> Result<(), String> {
         // Un aviso tardío de un cómic ya cerrado no tiene nada que guardar.
         let Some(book) = self.book(id) else {
             return Ok(());
         };
         let comic_id = book.comic_id.clone()?;
-        self.library()?
-            .save_progress(comic_id, page)
-            .map_err(|error| error.to_string())
+        save(&*self.library()?, comic_id).map_err(|error| error.to_string())
+    }
+
+    /// Modo de lectura y marcadores. Si no hay datos, los valores iniciales.
+    pub fn reading_data(&self, book: &OpenBook) -> (ReadingMode, Vec<usize>) {
+        let (Ok(id), Ok(library)) = (&book.comic_id, self.library()) else {
+            return Default::default();
+        };
+        (
+            library.reading_mode(*id).unwrap_or_default(),
+            library.bookmarks(*id).unwrap_or_default(),
+        )
     }
 }
 

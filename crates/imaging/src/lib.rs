@@ -1,22 +1,57 @@
-//! Reducción de páginas a portadas ligeras.
+//! Reducción de páginas a portadas y miniaturas, y lectura de su tamaño.
 #![forbid(unsafe_code)]
 
 use std::io::Cursor;
 
 use image::{ImageReader, ImageResult, Limits, codecs::jpeg::JpegEncoder};
 
-const COVER_WIDTH: u32 = 400;
-const COVER_HEIGHT: u32 = 600;
-const COVER_QUALITY: u8 = 82;
+/// Tamaño máximo de una imagen reducida, en píxeles.
+#[derive(Debug, Clone, Copy)]
+pub struct MaxSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+pub const COVER: MaxSize = MaxSize {
+    width: 400,
+    height: 600,
+};
+/// Miniatura para el índice de páginas.
+pub const THUMBNAIL: MaxSize = MaxSize {
+    width: 200,
+    height: 300,
+};
+const QUALITY: u8 = 82;
 
 /// Límites al abrir una imagen: una página normal ocupa menos de 100 MB.
 const MAX_SIDE: u32 = 20_000;
 const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
 
-/// Crea una portada JPEG que cabe en 400 × 600 píxeles sin deformarse.
+/// Crea una copia JPEG que cabe en `max` sin deformarse.
 ///
 /// Las imágenes más pequeñas no se amplían.
-pub fn cover_jpeg(page: &[u8]) -> ImageResult<Vec<u8>> {
+pub fn reduce(page: &[u8], max: MaxSize) -> ImageResult<Vec<u8>> {
+    let image = reader(page)?.decode()?;
+    let reduced = if image.width() > max.width || image.height() > max.height {
+        image.thumbnail(max.width, max.height)
+    } else {
+        image
+    };
+
+    let mut jpeg = Vec::new();
+    // JPEG no admite transparencia: se convierte a RGB.
+    reduced
+        .to_rgb8()
+        .write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, QUALITY))?;
+    Ok(jpeg)
+}
+
+/// Ancho y alto de una imagen. Suele bastar con sus primeros bytes.
+pub fn dimensions(start: &[u8]) -> Option<(u32, u32)> {
+    reader(start).ok()?.into_dimensions().ok()
+}
+
+fn reader(page: &[u8]) -> ImageResult<ImageReader<Cursor<&[u8]>>> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
@@ -24,19 +59,7 @@ pub fn cover_jpeg(page: &[u8]) -> ImageResult<Vec<u8>> {
 
     let mut reader = ImageReader::new(Cursor::new(page)).with_guessed_format()?;
     reader.limits(limits);
-    let image = reader.decode()?;
-    let cover = if image.width() > COVER_WIDTH || image.height() > COVER_HEIGHT {
-        image.thumbnail(COVER_WIDTH, COVER_HEIGHT)
-    } else {
-        image
-    };
-
-    let mut jpeg = Vec::new();
-    // JPEG no admite transparencia: se convierte a RGB.
-    cover
-        .to_rgb8()
-        .write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, COVER_QUALITY))?;
-    Ok(jpeg)
+    Ok(reader)
 }
 
 #[cfg(test)]
@@ -51,7 +74,7 @@ mod tests {
     }
 
     fn size_of_cover(image: DynamicImage) -> (u32, u32) {
-        let cover = image::load_from_memory(&cover_jpeg(&png(image)).unwrap()).unwrap();
+        let cover = image::load_from_memory(&reduce(&png(image), COVER).unwrap()).unwrap();
         (cover.width(), cover.height())
     }
 
@@ -72,10 +95,18 @@ mod tests {
     }
 
     #[test]
+    fn knows_the_size_from_the_first_bytes() {
+        let page = png(DynamicImage::new_rgb8(640, 480));
+        assert_eq!(dimensions(&page[..64]), Some((640, 480)));
+        assert_eq!(dimensions(&page[..12]), None);
+        assert_eq!(dimensions(b"no es una imagen"), None);
+    }
+
+    #[test]
     fn rejects_damaged_and_oversized_images() {
-        assert!(cover_jpeg(b"no es una imagen").is_err());
+        assert!(reduce(b"no es una imagen", COVER).is_err());
         let valid = png(DynamicImage::new_rgb8(500, 500));
-        assert!(cover_jpeg(&valid[..valid.len() / 2]).is_err());
-        assert!(cover_jpeg(&png(DynamicImage::new_luma8(MAX_SIDE + 1, 1))).is_err());
+        assert!(reduce(&valid[..valid.len() / 2], COVER).is_err());
+        assert!(reduce(&png(DynamicImage::new_luma8(MAX_SIDE + 1, 1)), COVER).is_err());
     }
 }

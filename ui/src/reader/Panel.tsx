@@ -1,0 +1,117 @@
+import type { ReactNode } from "react";
+import type { ReadingMode } from "../engine";
+import { FITS, type Fit } from "../preferences";
+import { Choice } from "./Choice";
+import { PageIndex } from "./PageIndex";
+import { ShortcutList } from "./ShortcutList";
+import type { Action, Shortcuts } from "./shortcuts";
+
+export type PanelTab = "pages" | "settings" | "shortcuts";
+
+export const FIT_NAMES: Record<Fit, string> = {
+  screen: "Página entera",
+  width: "Ancho",
+  height: "Alto",
+  original: "Tamaño real",
+};
+
+interface Props {
+  tab: PanelTab;
+  onTab: (tab: PanelTab) => void;
+  onClose: () => void;
+  openedId: number;
+  pageCount: number;
+  visiblePages: number[];
+  bookmarks: number[];
+  onPage: (page: number) => void;
+  mode: ReadingMode;
+  onMode: (mode: ReadingMode) => void;
+  fit: Fit;
+  onFit: (fit: Fit) => void;
+  shortcuts: Shortcuts;
+  onAssign: (action: Action, key: string) => void;
+  onRestore: () => void;
+}
+
+export function Panel(props: Props) {
+  const { tab, onTab, onClose } = props;
+  return (
+    <aside className="panel" aria-label="Opciones del lector">
+      <div className="panel-head">
+        <Choice
+          label="Sección"
+          value={tab}
+          options={[
+            ["pages", "Páginas"],
+            ["settings", "Ajustes"],
+            ["shortcuts", "Atajos"],
+          ]}
+          onChange={onTab}
+        />
+        <button className="button" onClick={onClose}>
+          Cerrar
+        </button>
+      </div>
+      {tab === "pages" && <PageIndex {...props} />}
+      {tab === "settings" && <Settings {...props} />}
+      {tab === "shortcuts" && <ShortcutList {...props} />}
+    </aside>
+  );
+}
+
+function Settings({ mode, onMode, fit, onFit }: Props) {
+  return (
+    <div className="panel-body settings">
+      <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
+        <Choice
+          label="Sentido de lectura"
+          value={mode.rightToLeft ? "rtl" : "ltr"}
+          options={[
+            ["ltr", "Occidental →"],
+            ["rtl", "← Manga"],
+          ]}
+          onChange={(value) => onMode({ ...mode, rightToLeft: value === "rtl" })}
+        />
+      </Field>
+      <Field title="Páginas a la vez">
+        <Choice
+          label="Páginas a la vez"
+          value={mode.doublePage ? "two" : "one"}
+          options={[
+            ["one", "Una"],
+            ["two", "Dos"],
+          ]}
+          onChange={(value) => onMode({ ...mode, doublePage: value === "two" })}
+        />
+        {mode.doublePage && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={mode.firstAlone}
+              onChange={(event) => onMode({ ...mode, firstAlone: event.target.checked })}
+            />
+            Mostrar la portada sola. Cámbialo si las parejas no coinciden.
+          </label>
+        )}
+      </Field>
+      <Field title="Ajuste de página" hint="Se aplica a todos los cómics.">
+        <Choice
+          label="Ajuste de página"
+          value={fit}
+          options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
+          onChange={onFit}
+        />
+      </Field>
+    </div>
+  );
+}
+
+function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {children}
+      {hint && <p>{hint}</p>}
+    </section>
+  );
+}

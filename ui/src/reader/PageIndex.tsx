@@ -1,0 +1,83 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useRef, useState } from "react";
+import { thumbnailUrl } from "../engine";
+import { Choice } from "./Choice";
+
+const COLUMNS = 2;
+const ROW_HEIGHT = 252;
+
+interface Props {
+  openedId: number;
+  pageCount: number;
+  visiblePages: number[];
+  bookmarks: number[];
+  onPage: (page: number) => void;
+}
+
+/** Miniaturas de las páginas o solo de las marcadas. */
+export function PageIndex({ openedId, pageCount, visiblePages, bookmarks, onPage }: Props) {
+  const [onlyMarked, setOnlyMarked] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const count = onlyMarked ? bookmarks.length : pageCount;
+  const pageAt = (position: number) => (onlyMarked ? bookmarks[position] : position);
+
+  const rows = useVirtualizer({
+    count: Math.ceil(count / COLUMNS),
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 1,
+  });
+
+  // Al abrir y al pasar página, la actual queda a la vista.
+  const current = visiblePages[0] ?? 0;
+  useEffect(() => {
+    if (!onlyMarked) rows.scrollToIndex(Math.floor(current / COLUMNS));
+  }, [rows, current, onlyMarked]);
+
+  return (
+    <>
+      <Choice
+        label="Páginas mostradas"
+        value={onlyMarked ? "marked" : "all"}
+        options={[
+          ["all", `Todas (${pageCount})`],
+          ["marked", `Marcadas (${bookmarks.length})`],
+        ]}
+        onChange={(value) => setOnlyMarked(value === "marked")}
+      />
+      {count === 0 && <p className="panel-empty">Marca una página con el botón "Marcar" para encontrarla aquí.</p>}
+      <div ref={scroller} className="panel-body">
+        <ul className="thumbnails" style={{ height: rows.getTotalSize() }}>
+          {rows.getVirtualItems().flatMap((row) =>
+            Array.from({ length: COLUMNS }, (_, column) => {
+              const position = row.index * COLUMNS + column;
+              const page = position < count ? pageAt(position) : undefined;
+              if (page === undefined) return null;
+              const marked = bookmarks.includes(page);
+              return (
+                <li
+                  key={page}
+                  style={{
+                    width: `${100 / COLUMNS}%`,
+                    height: row.size,
+                    transform: `translate(${column * 100}%, ${row.start}px)`,
+                  }}
+                >
+                  <button
+                    className="thumbnail"
+                    aria-label={`Ir a la página ${page + 1}${marked ? ", marcada" : ""}`}
+                    aria-current={visiblePages.includes(page) || undefined}
+                    onClick={() => onPage(page)}
+                  >
+                    <img src={thumbnailUrl(openedId, page)} alt="" draggable={false} />
+                    <span className={marked ? "marked" : undefined}>{page + 1}</span>
+                  </button>
+                </li>
+              );
+            }),
+          )}
+        </ul>
+      </div>
+    </>
+  );
+}

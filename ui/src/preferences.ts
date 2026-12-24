@@ -21,3 +21,8 @@ export function useTheme() {
   }, [theme]);
   return [theme, setTheme] as const;
 }
+
+/** Cómo se ajusta la página a la ventana. */
+export const FITS = ["screen", "width", "height", "original"] as const;
+export type Fit = (typeof FITS)[number];
+export const useFit = () => usePreference<Fit>("fit", FITS);

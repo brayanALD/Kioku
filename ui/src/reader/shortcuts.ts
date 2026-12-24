@@ -1,0 +1,130 @@
+import { useCallback, useState } from "react";
+
+/** Acciones del lector que se pueden asignar a teclas, con su nombre visible. */
+export const ACTIONS = {
+  right: "Pasar hacia la derecha",
+  left: "Pasar hacia la izquierda",
+  next: "Página siguiente",
+  previous: "Página anterior",
+  forward: "Bajar y, al final, avanzar",
+  backward: "Subir y, al principio, retroceder",
+  down: "Desplazar hacia abajo",
+  up: "Desplazar hacia arriba",
+  first: "Primera página",
+  last: "Última página",
+  zoomIn: "Acercar",
+  zoomOut: "Alejar",
+  zoomReset: "Quitar el zoom",
+  fit: "Cambiar el ajuste de página",
+  doublePage: "Una o dos páginas",
+  direction: "Modo manga",
+  bookmark: "Poner o quitar marcador",
+  pages: "Panel de páginas",
+  fullscreen: "Pantalla completa",
+} as const;
+
+export type Action = keyof typeof ACTIONS;
+export type Shortcuts = Record<Action, string[]>;
+
+export const ACTION_IDS = Object.keys(ACTIONS) as Action[];
+
+const DEFAULTS: Shortcuts = {
+  right: ["ArrowRight"],
+  left: ["ArrowLeft"],
+  next: ["PageDown"],
+  previous: ["PageUp"],
+  forward: [" "],
+  backward: ["Shift+ "],
+  down: ["ArrowDown"],
+  up: ["ArrowUp"],
+  first: ["Home"],
+  last: ["End"],
+  zoomIn: ["+", "="],
+  zoomOut: ["-"],
+  zoomReset: ["0"],
+  fit: ["a"],
+  doublePage: ["d"],
+  direction: ["m"],
+  bookmark: ["b"],
+  pages: ["p"],
+  fullscreen: ["f", "F11"],
+};
+
+/** Teclas que no se pueden asignar: salir, moverse entre botones y modificadoras. */
+const RESERVED = ["Escape", "Tab", "Enter", "Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Dead", "Unidentified", "Process"];
+
+/** Nombre estable de la tecla pulsada, o `null` si no puede ser un atajo. */
+export function keyOf(event: KeyboardEvent): string | null {
+  const altGraph = event.getModifierState("AltGraph");
+  if (((event.ctrlKey || event.altKey) && !altGraph) || event.metaKey) return null;
+  if (RESERVED.includes(event.key)) return null;
+  // Mayúsculas ya cambia símbolos como "+"; solo se anota en el resto de teclas.
+  if (event.key.length === 1 && event.key !== " ") return event.key.toLowerCase();
+  return event.shiftKey ? `Shift+${event.key}` : event.key;
+}
+
+const KEY_NAMES: Record<string, string> = {
+  " ": "Espacio",
+  ArrowRight: "→",
+  ArrowLeft: "←",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  PageDown: "Av Pág",
+  PageUp: "Re Pág",
+  Home: "Inicio",
+  End: "Fin",
+  Insert: "Insert",
+  Delete: "Supr",
+  Backspace: "Retroceso",
+};
+
+export function keyName(key: string): string {
+  const shifted = key.startsWith("Shift+");
+  const base = shifted ? key.slice("Shift+".length) : key;
+  const name = KEY_NAMES[base] ?? (base.length === 1 ? base.toUpperCase() : base);
+  return shifted ? `Mayús + ${name}` : name;
+}
+
+export function actionFor(shortcuts: Shortcuts, key: string): Action | undefined {
+  return ACTION_IDS.find((action) => shortcuts[action].includes(key));
+}
+
+const STORAGE_KEY = "kioku.shortcuts";
+
+/** Lee lo guardado. Las acciones ausentes o dañadas usan sus teclas iniciales. */
+function load(): Shortcuts {
+  let saved: Partial<Record<Action, unknown>> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
+  } catch {
+    // Un valor ilegible equivale a no haber cambiado nada.
+  }
+  const shortcuts = { ...DEFAULTS };
+  for (const action of ACTION_IDS) {
+    const keys = saved[action];
+    if (Array.isArray(keys)) shortcuts[action] = keys.filter((key) => typeof key === "string");
+  }
+  return shortcuts;
+}
+
+export function useShortcuts() {
+  const [shortcuts, setShortcuts] = useState(load);
+
+  /** Asigna una tecla. Si la usaba otra acción, esa se queda sin ella. */
+  const assign = useCallback((action: Action, key: string) => {
+    setShortcuts((current) => {
+      const next = { ...current };
+      for (const other of ACTION_IDS) next[other] = current[other].filter((used) => used !== key);
+      next[action] = [key];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const restore = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    setShortcuts(DEFAULTS);
+  }, []);
+
+  return { shortcuts, assign, restore };
+}

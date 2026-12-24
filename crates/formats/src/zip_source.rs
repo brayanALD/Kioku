@@ -4,7 +4,7 @@ use std::{
 };
 
 use comic_core::natural_cmp;
-use zip::{ZipArchive, result::ZipError};
+use zip::{ZipArchive, read::ZipFile, result::ZipError};
 
 use crate::{
     ComicError, ComicSource, PageImage,
@@ -40,6 +40,11 @@ impl ZipSource {
         let pages = pages.into_iter().map(|(index, _)| index).collect();
         Ok(Self { archive, pages })
     }
+
+    fn entry(&mut self, index: usize) -> Result<ZipFile<'_, BufReader<File>>, ComicError> {
+        let entry = *self.pages.get(index).ok_or(ComicError::PageOutOfRange)?;
+        self.archive.by_index(entry).map_err(from_zip_error)
+    }
 }
 
 impl ComicSource for ZipSource {
@@ -48,11 +53,13 @@ impl ComicSource for ZipSource {
     }
 
     fn read_page(&mut self, index: usize) -> Result<PageImage, ComicError> {
-        let entry = *self.pages.get(index).ok_or(ComicError::PageOutOfRange)?;
-        let reader = self.archive.by_index(entry).map_err(from_zip_error)?;
-        let bytes = read_limited(reader, MAX_PAGE_BYTES)?;
+        let bytes = read_limited(self.entry(index)?, MAX_PAGE_BYTES)?;
         let mime = detect_mime(&bytes).ok_or(ComicError::InvalidImage)?;
         Ok(PageImage { mime, bytes })
+    }
+
+    fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError> {
+        read_limited(self.entry(index)?.take(limit), limit)
     }
 }
 

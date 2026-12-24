@@ -5,20 +5,29 @@ Kioku significa "memoria" en japonés: la aplicación recordará dónde quedó c
 
 **Estado:** biblioteca y lector de archivos CBZ/ZIP. Importa carpetas completas,
 muestra portadas y recuerda la última página aunque muevas el archivo (vuelve a
-importar su nueva carpeta). Aún no hay modo manga, zoom, búsqueda ni otros formatos.
+importar su nueva carpeta). El lector tiene modo manga, doble página,
+zoom, pantalla completa, miniaturas y marcadores. Aún no hay búsqueda ni otros formatos.
 
 Kioku no copia, mueve ni modifica tus cómics. "Quitar de la biblioteca" solo
 elimina la ficha y su progreso.
 
 ## Controles del lector
 
-| Control | Acción |
+| Acción | Tecla o ratón |
 |---|---|
-| Flechas, AvPág/RePág, rueda | Cambiar de página |
-| Espacio / Mayús + Espacio | Siguiente / anterior |
-| Clic en la mitad derecha / izquierda | Siguiente / anterior |
-| Inicio / Fin | Primera / última página |
-| Escape | Volver a la biblioteca |
+| Pasar página | `←` `→`, `Re Pág` `Av Pág`, rueda o clic a cada lado |
+| Bajar por la página y avanzar | `Espacio` (`Mayús + Espacio` para volver) |
+| Primera o última página | `Inicio`, `Fin` |
+| Zoom | `+`, `-`, `0`, o `Ctrl` + rueda. Arrastra para moverte |
+| Cambiar el ajuste de página | `A` |
+| Una o dos páginas | `D` |
+| Modo manga | `M` |
+| Poner o quitar marcador | `B` |
+| Panel de páginas | `P` |
+| Pantalla completa | `F` o `F11` |
+| Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
+
+En modo manga, `←` avanza. Las teclas se cambian en Ajustes → Atajos.
 
 ## Desarrollo en Windows
 

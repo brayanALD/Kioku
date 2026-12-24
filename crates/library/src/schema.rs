@@ -26,6 +26,15 @@ const MIGRATIONS: &[&str] = &[
          SELECT path, page, page_count, read_order
          FROM reading_progress ORDER BY read_order;
      DROP TABLE reading_progress;",
+    // 3: modo de lectura de cada cómic (NULL: aún no elegido) y marcadores.
+    "ALTER TABLE comics ADD COLUMN right_to_left INTEGER;
+     ALTER TABLE comics ADD COLUMN double_page INTEGER;
+     ALTER TABLE comics ADD COLUMN first_alone INTEGER;
+     CREATE TABLE bookmarks (
+         comic_id INTEGER NOT NULL REFERENCES comics (id) ON DELETE CASCADE,
+         page     INTEGER NOT NULL,
+         PRIMARY KEY (comic_id, page)
+     ) WITHOUT ROWID;",
 ];
 
 pub(crate) fn migrate(connection: &mut Connection) -> Result<(), LibraryError> {

@@ -1,0 +1,196 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { pageUrl, type PageSize } from "../engine";
+import type { Fit } from "../preferences";
+import { ZOOM_STEP, type Point } from "./zoom";
+
+const WHEEL_PAUSE_MS = 250;
+const DRAG_START_PX = 5;
+/** Tamaño supuesto de una página que no se pudo leer. */
+const UNKNOWN_SIZE: PageSize = [1000, 1500];
+
+interface Props {
+  ref: RefObject<HTMLDivElement | null>;
+  openedId: number;
+  /** Páginas visibles, en orden de lectura. */
+  spread: number[];
+  /** Páginas cercanas que conviene tener listas. */
+  preload: number[];
+  rightToLeft: boolean;
+  fit: Fit;
+  zoom: number;
+  /** Al retroceder leyendo, la página anterior se muestra desde su final. */
+  enterAtEnd: RefObject<boolean>;
+  /** Avanza (1) o retrocede (-1) una vista. */
+  onTurn: (step: number, atEnd?: boolean) => void;
+  onZoom: (factor: number, point: Point) => void;
+}
+
+/** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
+export function Stage(props: Props) {
+  const { ref, openedId, spread, preload, rightToLeft, fit, zoom, enterAtEnd, onTurn, onZoom } = props;
+  const view = useSize(ref);
+  // Tamaño real de cada página ya cargada, o "error" si no se pudo mostrar.
+  const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
+  const mark = (page: number, result: PageSize | "error") =>
+    setLoaded((current) => ({ ...current, [page]: result }));
+
+  const ready = view !== null && spread.every((page) => loaded[page]);
+  const boxes = view && layout(spread.map((page) => sizeOf(loaded[page])), view, fit, zoom);
+
+  const spreadKey = spread.join();
+  useLayoutEffect(() => {
+    const stage = ref.current;
+    if (!stage || !ready) return;
+    const atEnd = enterAtEnd.current;
+    // Vale solo para esta llegada, no para cambios de ajuste posteriores.
+    enterAtEnd.current = false;
+    stage.scrollTo({
+      top: atEnd ? stage.scrollHeight : 0,
+      left: atEnd === rightToLeft ? 0 : stage.scrollWidth,
+      behavior: "instant",
+    });
+  }, [ref, spreadKey, ready, fit, rightToLeft, enterAtEnd]);
+
+  const lastWheel = useRef(0);
+  const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (event.ctrlKey) {
+      // Ctrl + rueda, o pellizcar en el panel táctil.
+      event.preventDefault();
+      const factor = Math.min(Math.max(Math.exp(-event.deltaY / 400), 1 / ZOOM_STEP), ZOOM_STEP);
+      onZoom(factor, { x: event.clientX, y: event.clientY });
+      return;
+    }
+    if (event.deltaY === 0 || !ref.current) return;
+    const step = Math.sign(event.deltaY);
+    const quiet = event.timeStamp - lastWheel.current >= WHEEL_PAUSE_MS;
+    if (canScroll(ref.current, step)) {
+      lastWheel.current = event.timeStamp;
+      return;
+    }
+    // Un gesto genera muchos eventos: cuenta como un solo paso.
+    if (!quiet) return;
+    lastWheel.current = event.timeStamp;
+    onTurn(step, step < 0);
+  });
+  useEffect(() => {
+    const stage = ref.current;
+    if (!stage) return;
+    const listener = (event: WheelEvent) => onWheel(event);
+    stage.addEventListener("wheel", listener, { passive: false });
+    return () => stage.removeEventListener("wheel", listener);
+  }, [ref]);
+
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    suppressClick.current = false;
+    // Con el dedo ya se encarga el sistema de desplazar.
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+    drag.current = { x: event.clientX, y: event.clientY, left, top, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (!start) return;
+    const [dx, dy] = [event.clientX - start.x, event.clientY - start.y];
+    start.moved ||= Math.hypot(dx, dy) > DRAG_START_PX;
+    if (start.moved) event.currentTarget.scrollTo({ left: start.left - dx, top: start.top - dy, behavior: "instant" });
+  }
+
+  function endDrag() {
+    suppressClick.current = drag.current?.moved ?? false;
+    drag.current = null;
+  }
+
+  function onClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (suppressClick.current) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const onRight = event.clientX > box.left + box.width / 2;
+    onTurn(onRight === rightToLeft ? -1 : 1);
+  }
+
+  const mounted = [...new Set([...spread, ...preload])].sort((a, b) => a - b);
+  return (
+    <div
+      ref={ref}
+      className="stage"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onClick={onClick}
+    >
+      <div className={rightToLeft ? "spread right-to-left" : "spread"}>
+        {mounted.map((page) => {
+          const box = ready ? boxes?.[spread.indexOf(page)] : undefined;
+          const className = box ? "page" : "page waiting";
+          return loaded[page] === "error" ? (
+            <p key={page} className={`${className} page-error`} style={box} role={box && "alert"}>
+              No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
+            </p>
+          ) : (
+            <img
+              key={page}
+              className={className}
+              style={box}
+              src={pageUrl(openedId, page)}
+              alt={`Página ${page + 1}`}
+              draggable={false}
+              onLoad={({ currentTarget: image }) => mark(page, [image.naturalWidth, image.naturalHeight])}
+              onError={() => mark(page, "error")}
+            />
+          );
+        })}
+      </div>
+      {!ready && <p className="page-loading">Cargando…</p>}
+    </div>
+  );
+}
+
+/** Indica si aún queda página por ver hacia abajo (1) o hacia arriba (-1). */
+export function canScroll(stage: HTMLElement, step: number): boolean {
+  const left = step > 0 ? stage.scrollHeight - stage.clientHeight - stage.scrollTop : stage.scrollTop;
+  return left > 2;
+}
+
+function sizeOf(result: PageSize | "error" | undefined): PageSize {
+  return result && result !== "error" ? result : UNKNOWN_SIZE;
+}
+
+/** Medidas en pantalla de cada página. Las parejas comparten la misma altura. */
+function layout(sizes: PageSize[], view: PageSize, fit: Fit, zoom: number) {
+  const height = Math.max(...sizes.map(([, pageHeight]) => pageHeight));
+  const widths = sizes.map(([width, pageHeight]) => (width * height) / pageHeight);
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const byWidth = view[0] / total;
+  const byHeight = view[1] / height;
+  const scale =
+    zoom *
+    {
+      screen: Math.min(byWidth, byHeight),
+      width: byWidth,
+      height: byHeight,
+      original: 1 / window.devicePixelRatio,
+    }[fit];
+  return widths.map((width) => ({
+    width: Math.floor(width * scale),
+    height: Math.floor(height * scale),
+  }));
+}
+
+function useSize(ref: RefObject<HTMLElement | null>): PageSize | null {
+  const [size, setSize] = useState<PageSize | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => setSize([element.clientWidth, element.clientHeight]);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}

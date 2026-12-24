@@ -1,12 +1,26 @@
 // Única puerta de la interfaz hacia el motor en Rust.
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 
+/** Modo de lectura, propio de cada cómic. */
+export interface ReadingMode {
+  /** Modo manga: se avanza hacia la izquierda. */
+  rightToLeft: boolean;
+  doublePage: boolean;
+  /** En doble página, la primera va sola. */
+  firstAlone: boolean;
+}
+
+/** Ancho y alto en píxeles. */
+export type PageSize = [number, number];
+
 /** Cómic abierto en el lector. Su `id` solo vale para esta apertura. */
 export interface OpenedComic {
   id: number;
   title: string;
   pageCount: number;
   startPage: number;
+  mode: ReadingMode;
+  bookmarks: number[];
 }
 
 /** Ficha de la biblioteca. Un `id` mayor significa añadido más tarde. */
@@ -46,6 +60,12 @@ export const engine = {
   },
   cancelImport: () => invoke<void>("cancel_import"),
   saveProgress: (id: number, page: number) => invoke<void>("save_progress", { id, page }),
+  saveMode: (id: number, mode: ReadingMode) => invoke<void>("save_mode", { id, mode }),
+  saveBookmark: (id: number, page: number, marked: boolean) =>
+    invoke<void>("save_bookmark", { id, page, marked }),
+  /** `null` en las páginas cuyo tamaño no se pudo conocer. */
+  pageSizes: (id: number) => invoke<(PageSize | null)[]>("page_sizes", { id }),
+  setFullscreen: (fullscreen: boolean) => invoke<void>("set_fullscreen", { fullscreen }),
   closeComic: (id: number) => invoke<void>("close_comic", { id }),
 };
 
@@ -53,4 +73,5 @@ export const engine = {
 const IMAGES = convertFileSrc("", "comic");
 
 export const pageUrl = (openedId: number, page: number) => `${IMAGES}page/${openedId}/${page}`;
+export const thumbnailUrl = (openedId: number, page: number) => `${IMAGES}thumb/${openedId}/${page}`;
 export const coverUrl = (comicId: number) => `${IMAGES}cover/${comicId}`;
