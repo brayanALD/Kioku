@@ -69,6 +69,8 @@ de forma sencilla y en español.
 - Los iconos son de Lucide y acompañan a un texto; si solo se ve el icono, el botón lleva
   `aria-label` y `title`.
 - Las animaciones son breves y respetan la preferencia del sistema.
+- Folio (referencia visual) no tiene licencia: no copies su código, texturas ni imágenes. El
+  plan del rediseño está en `docs/REDISENO.md`.
 - Sin botones decorativos ni datos simulados presentados como funciones terminadas.
 - No sobrescribas código funcional ni hagas cambios destructivos sin autorización.
 
