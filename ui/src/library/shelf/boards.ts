@@ -15,8 +15,8 @@ export interface Group<T> {
   /** Vacío si no hace falta decirlo, como cuando no hay más grupos. */
   name: string;
   items: readonly T[];
-  /** Todos de frente, aunque los demás grupos estén de canto. */
-  covers?: boolean;
+  /** Un adelanto: todos de frente, y solo los que caben en una balda. */
+  highlight?: boolean;
 }
 
 export interface Board<T> {
@@ -62,7 +62,7 @@ export function boardsFor<T>(groups: readonly Group<T>[], options: ShelfOptions<
   };
   const between = (a: Piece<T>["as"], b: Piece<T>["as"]) => (a === "spine" && b === "spine" ? SPINE_GAP : GAP);
   groups.forEach((group, at) => {
-    const books = group.items.map((item) => measure(item, group.covers === true));
+    const books = group.items.map((item) => measure(item, group.highlight === true));
     const total = books.reduce((sum, book, index) => sum + book.width + (index > 0 ? between(books[index - 1]!.as, book.as) : 0), 0);
     let board = boards.at(-1);
     const least = group.name ? LABEL_WIDTH : 0;
@@ -77,6 +77,7 @@ export function boardsFor<T>(groups: readonly Group<T>[], options: ShelfOptions<
     for (const book of books) {
       const gap = before ? between(before, book.as) : 0;
       if (before && x + gap + book.width > width) {
+        if (group.highlight) break;
         board = { pieces: [], labels: [] };
         boards.push(board);
         x = 0;

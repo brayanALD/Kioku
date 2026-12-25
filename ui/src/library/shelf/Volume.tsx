@@ -107,7 +107,7 @@ function Front({ comic, box }: { comic: Comic; box: Box }) {
   const height = ratio ? width / ratio : box.height;
   const part = isUnderway(comic) ? (comic.page + 1) / comic.pageCount : 0;
   return (
-    <span className="volume-front" data-cover={comic.id} style={{ width, height }}>
+    <span className="volume-front" data-cover={comic.id} data-side={comic.manga ? "left" : "right"} style={{ width, height }}>
       {failedPath === comic.path ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (

@@ -46,6 +46,16 @@ describe("baldas", () => {
     expect(board?.labels).toEqual([]);
   });
 
+  test("el adelanto ocupa una sola balda y no descuadra lo que sigue", () => {
+    const boards = boardsFor([{ ...group("Leyendo ahora", 20), highlight: true }, group("B", 4, 20)], options);
+    const [first, second] = boards;
+    expect(first?.labels).toMatchObject([{ name: "Leyendo ahora", count: 20 }]);
+    expect(first?.pieces.every(({ as }) => as === "cover")).toBe(true);
+    expect(second?.labels[0]?.name).toBe("B");
+    const all = boards.flatMap(({ pieces }) => pieces);
+    expect(all.map(({ index }) => index)).toEqual(all.map((_, at) => at));
+  });
+
   test("un lomo siempre se puede pulsar y nunca parece una caja", () => {
     expect(spineWidth(1, 200)).toBeGreaterThanOrEqual(24);
     expect(spineWidth(5000, 200)).toBeLessThanOrEqual(46);

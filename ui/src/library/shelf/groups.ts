@@ -9,9 +9,6 @@ export interface ShelfGroup extends Group<Comic> {
   place?: Place;
 }
 
-/** Lecturas a medias que caben de frente en la primera balda. */
-const MAX_UNDERWAY = 8;
-
 interface Options {
   place: Place;
   /** Series, autores o similares, si es lo que se está viendo. */
@@ -31,8 +28,8 @@ export function shelfGroups({ place, groups, shown, order, narrowed }: Options):
   // Un orden que no es por nombre se perdería al separar las series.
   const bySeries = order === "title" && !inSeries && place.kind !== "recent" ? series(shown) : [{ name: "", items: shown }];
   if (place.kind !== "all" || narrowed) return bySeries;
-  const underway = arrange(shown.filter(isUnderway), "read").slice(0, MAX_UNDERWAY);
-  return underway.length > 0 ? [{ name: "Leyendo ahora", items: underway, covers: true }, ...bySeries] : bySeries;
+  const underway = arrange(shown.filter(isUnderway), "read");
+  return underway.length > 0 ? [{ name: "Leyendo ahora", items: underway, highlight: true }, ...bySeries] : bySeries;
 }
 
 /** Cada serie con más de un tomo en su sitio, y lo demás junto al final. */
