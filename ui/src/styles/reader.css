@@ -238,6 +238,13 @@
   }
 }
 
+/* Con el panel abierto y poco sitio, sus opciones ya están en él. */
+@media (max-width: 75rem) {
+  .with-panel .bar-bottom :is(.segmented, .bar-switch) {
+    display: none;
+  }
+}
+
 /* En ventanas pequeñas queda lo imprescindible; el resto está en Ajustes. */
 @media (max-width: 60rem) {
   .bar .segmented,

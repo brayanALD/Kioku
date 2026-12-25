@@ -27,6 +27,8 @@
 
 body {
   margin: 0;
+  /* Cada zona se desplaza por su cuenta; la ventana, nunca. */
+  overflow: hidden;
   background: var(--paper);
   color: var(--ink);
   line-height: 1.45;

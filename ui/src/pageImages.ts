@@ -18,11 +18,27 @@ export async function loadPage(src: string, urgent: boolean, signal: AbortSignal
 }
 
 let lastId = 0;
+/** Páginas abiertas y sin soltar, y abiertas desde que existe el hilo. */
+let held = 0;
+let opened = 0;
 
 /** Prepara una imagen que ya se tiene. */
 export async function openPage(file: Blob, urgent: boolean): Promise<PageImage> {
   const id = ++lastId;
-  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file }));
+  held += 1;
+  opened += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    held -= 1;
+    tell({ kind: "release", id });
+    renewWorker();
+  };
+  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file })).catch((reason) => {
+    release();
+    throw reason;
+  });
   if (!("size" in reply)) throw new Error("La imagen no se pudo leer");
   return {
     size: reply.size,
@@ -33,8 +49,22 @@ export async function openPage(file: Blob, urgent: boolean): Promise<PageImage> 
       if (!("bitmap" in resized)) throw new Error("La imagen no se pudo reducir");
       return resized.bitmap;
     },
-    release: () => tell({ kind: "release", id }),
+    release,
   };
+}
+
+/** Páginas tras las que se cambia el hilo por uno nuevo. */
+const RENEW_AFTER = 24;
+
+/**
+ * El navegador apenas limpia la memoria de un hilo tan pequeño, y cada archivo leído
+ * seguiría ocupando la suya. Al terminar el hilo se libera todo de una vez.
+ */
+function renewWorker() {
+  if (opened < RENEW_AFTER || held > 0 || waiting.size > 0) return;
+  worker?.terminate();
+  worker = null;
+  opened = 0;
 }
 
 let worker: Worker | null = null;
