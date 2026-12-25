@@ -1,62 +1,9 @@
 import { useCallback, useMemo } from "react";
+import { t, type Messages } from "../i18n";
 import { store, useStored } from "../stored";
 
-/** Acciones del lector que se pueden asignar a teclas, con su nombre visible. */
-export const ACTIONS = {
-  right: "Pasar hacia la derecha",
-  left: "Pasar hacia la izquierda",
-  next: "Página siguiente",
-  previous: "Página anterior",
-  forward: "Bajar y, al final, avanzar",
-  backward: "Subir y, al principio, retroceder",
-  down: "Desplazar hacia abajo",
-  up: "Desplazar hacia arriba",
-  first: "Primera página",
-  last: "Última página",
-  zoomIn: "Acercar",
-  zoomOut: "Alejar",
-  zoomReset: "Quitar el zoom",
-  loupe: "Lupa: mantener pulsada, o pulsar para fijarla",
-  fit: "Cambiar el ajuste de página",
-  doublePage: "Una o dos páginas",
-  book: "Modo libro",
-  lightNeutral: "Luz neutra",
-  lightDay: "Luz de día",
-  lightNight: "Luz de noche",
-  lightLamp: "Lámpara",
-  lightOil: "Quinqué",
-  lightCandle: "Vela",
-  lightFire: "Chimenea",
-  strip: "Vista vertical",
-  direction: "Modo manga",
-  trim: "Quitar los márgenes vacíos",
-  panels: "Leer viñeta a viñeta",
-  bookmark: "Poner o quitar marcador",
-  pages: "Panel de páginas",
-  goTo: "Ir a una página",
-  nextVolume: "Tomo siguiente",
-  previousVolume: "Tomo anterior",
-  focus: "Leer sin distracciones",
-  fullscreen: "Pantalla completa",
-} as const;
-
-export type Action = keyof typeof ACTIONS;
-export type Shortcuts = Record<Action, string[]>;
-
-export const ACTION_IDS = Object.keys(ACTIONS) as Action[];
-
-/** Cómo se reparten en la lista de atajos. */
-export const ACTION_GROUPS: readonly (readonly [name: string, actions: readonly Action[]])[] = [
-  ["Pasar páginas", ["right", "left", "next", "previous", "forward", "backward", "down", "up", "first", "last", "goTo"]],
-  ["Cómo se ve", ["doublePage", "book", "strip", "direction", "fit", "trim", "zoomIn", "zoomOut", "zoomReset", "loupe", "panels"]],
-  ["Cómic y ventana", ["bookmark", "pages", "nextVolume", "previousVolume", "focus", "fullscreen"]],
-  [
-    "Luz del modo libro",
-    ["lightNeutral", "lightDay", "lightNight", "lightLamp", "lightOil", "lightCandle", "lightFire"],
-  ],
-];
-
-const DEFAULTS: Shortcuts = {
+/** Teclas iniciales de cada acción del lector. Sus nombres están en `t.reader.shortcuts`. */
+const DEFAULTS = {
   right: ["ArrowRight"],
   left: ["ArrowLeft"],
   next: ["PageDown"],
@@ -92,7 +39,20 @@ const DEFAULTS: Shortcuts = {
   previousVolume: ["Shift+PageUp"],
   focus: ["s"],
   fullscreen: ["f", "F11"],
-};
+} satisfies Record<string, string[]>;
+
+export type Action = keyof typeof DEFAULTS;
+export type Shortcuts = Record<Action, string[]>;
+
+export const ACTION_IDS = Object.keys(DEFAULTS) as Action[];
+
+/** Cómo se reparten en la lista de atajos. */
+export const ACTION_GROUPS: readonly (readonly [name: keyof Messages["reader"]["shortcuts"]["groups"], actions: readonly Action[]])[] = [
+  ["pages", ["right", "left", "next", "previous", "forward", "backward", "down", "up", "first", "last", "goTo"]],
+  ["look", ["doublePage", "book", "strip", "direction", "fit", "trim", "zoomIn", "zoomOut", "zoomReset", "loupe", "panels"]],
+  ["comic", ["bookmark", "pages", "nextVolume", "previousVolume", "focus", "fullscreen"]],
+  ["light", ["lightNeutral", "lightDay", "lightNight", "lightLamp", "lightOil", "lightCandle", "lightFire"]],
+];
 
 /** Teclas que no se pueden asignar: salir, moverse entre botones y modificadoras. */
 const RESERVED = ["Escape", "Tab", "Enter", "Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Dead", "Unidentified", "Process"];
@@ -107,26 +67,11 @@ export function keyOf(event: KeyboardEvent): string | null {
   return event.shiftKey ? `Shift+${event.key}` : event.key;
 }
 
-const KEY_NAMES: Record<string, string> = {
-  " ": "Espacio",
-  ArrowRight: "→",
-  ArrowLeft: "←",
-  ArrowUp: "↑",
-  ArrowDown: "↓",
-  PageDown: "Av Pág",
-  PageUp: "Re Pág",
-  Home: "Inicio",
-  End: "Fin",
-  Insert: "Insert",
-  Delete: "Supr",
-  Backspace: "Retroceso",
-};
-
 export function keyName(key: string): string {
   const shifted = key.startsWith("Shift+");
   const base = shifted ? key.slice("Shift+".length) : key;
-  const name = KEY_NAMES[base] ?? (base.length === 1 ? base.toUpperCase() : base);
-  return shifted ? `Mayús + ${name}` : name;
+  const name = t.reader.shortcuts.keys[base] ?? (base.length === 1 ? base.toUpperCase() : base);
+  return shifted ? t.reader.shortcuts.shift(name) : name;
 }
 
 /** Nombre de un botón seguido de la tecla que hace lo mismo, si tiene. */
@@ -157,7 +102,7 @@ export function readShortcuts(text: string | null): Shortcuts {
   );
   // Una acción añadida después no le quita la tecla a la que ya la usaba.
   const taken = new Set([...own.values()].flat());
-  const shortcuts = { ...DEFAULTS };
+  const shortcuts: Shortcuts = { ...DEFAULTS };
   for (const action of ACTION_IDS) {
     shortcuts[action] = own.get(action) ?? DEFAULTS[action].filter((key) => !taken.has(key));
   }

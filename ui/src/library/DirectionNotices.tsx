@@ -1,6 +1,5 @@
 import { MoveLeft } from "lucide-react";
-
-const comics = (count: number, one: string, many: string) => (count === 1 ? `1 cómic ${one}` : `${count} cómics ${many}`);
+import { t } from "../i18n";
 
 interface MaybeProps {
   count: number;
@@ -12,28 +11,27 @@ interface MaybeProps {
 
 /** Hay cómics que parecen manga y se abren al revés. Nada cambia hasta que alguien lo decide. */
 export function MaybeManga({ count, seen, onSee, onDecide }: MaybeProps) {
+  const text = t.library.direction;
   return (
     <div className="notice" role="status">
       <div>
         <p>
-          <strong>{comics(count, "parece manga", "parecen manga")}</strong>, pero{" "}
-          {count === 1 ? "se abre" : "se abren"} de izquierda a derecha.
+          <strong>{text.maybe(count)}</strong>
+          {text.opensWestern(count)}
         </p>
-        <p className="notice-note">
-          Lo dice {count === 1 ? "su carpeta o su nombre" : "su carpeta o sus nombres"}. ¿Los lees de derecha a izquierda?
-        </p>
+        <p className="notice-note">{text.why(count)}</p>
       </div>
       <button className="button primary" onClick={() => onDecide(true)}>
         <MoveLeft />
-        Leer como manga
+        {text.readManga}
       </button>
       {!seen && (
         <button className="button" onClick={onSee}>
-          {count === 1 ? "Ver cuál" : "Ver cuáles"}
+          {text.see(count)}
         </button>
       )}
       <button className="button" onClick={() => onDecide(false)}>
-        Dejar así
+        {text.leave}
       </button>
     </div>
   );
@@ -51,17 +49,14 @@ export function TurnedNotice({ turned, onClose }: { turned: Turned; onClose: () 
   const { count, rightToLeft, undo } = turned;
   return (
     <div className="notice" role="status">
-      <p>
-        {comics(count, "se abrirá", "se abrirán")}{" "}
-        {rightToLeft ? "como manga, de derecha a izquierda." : "de izquierda a derecha."}
-      </p>
+      <p>{t.library.direction.turned(count, rightToLeft)}</p>
       {undo && (
         <button className="button" onClick={undo}>
-          Deshacer
+          {t.common.undo}
         </button>
       )}
       <button className="button" onClick={onClose}>
-        Cerrar
+        {t.common.close}
       </button>
     </div>
   );

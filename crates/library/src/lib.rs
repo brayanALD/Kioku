@@ -16,7 +16,7 @@ mod testing;
 
 use std::path::{Path, PathBuf};
 
-use comic_core::Details;
+use comic_core::{Details, io_reason, messages};
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, params_from_iter};
 
 pub use backup::{Backup, BackupError, RestoreMode, Restored};
@@ -33,33 +33,35 @@ use details::{DETAILS, read_details};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
-    #[error("No se pudo acceder a los datos de la biblioteca: {}.", database_reason(.0))]
+    #[error("{}", messages::DATABASE.with(database_reason(.0)))]
     Database(#[from] rusqlite::Error),
-    #[error("Los datos de la biblioteca son de una versión más reciente de Kioku.")]
+    #[error("{}", messages::DATA_FOLDER.with(io_reason(.0)))]
+    Folder(std::io::Error),
+    #[error("{}", messages::NEWER_LIBRARY)]
     NewerSchema,
-    #[error("La ruta del archivo contiene caracteres no válidos.")]
+    #[error("{}", messages::INVALID_CHARACTERS)]
     InvalidPath,
-    #[error("Ese archivo ya está en tu biblioteca: {0}.")]
+    #[error("{}", messages::REPEATED_PATH.with(.0))]
     RepeatedPath(String),
-    #[error("Escribe un nombre.")]
+    #[error("{}", messages::EMPTY_NAME)]
     EmptyName,
-    #[error("Ese nombre ya está en uso.")]
+    #[error("{}", messages::REPEATED_NAME)]
     RepeatedName,
 }
 
-/// Explica en español por qué falló SQLite.
+/// Explica por qué falló SQLite.
 fn database_reason(error: &rusqlite::Error) -> String {
     use rusqlite::ErrorCode::{
         CannotOpen, DatabaseBusy, DatabaseCorrupt, DatabaseLocked, DiskFull, NotADatabase,
         PermissionDenied, ReadOnly, SystemIoFailure,
     };
     let reason = match error.sqlite_error_code() {
-        Some(DatabaseBusy | DatabaseLocked) => "otro programa los está usando",
-        Some(DatabaseCorrupt | NotADatabase) => "el archivo kioku.db está dañado",
-        Some(DiskFull) => "no queda espacio en el disco",
-        Some(CannotOpen | PermissionDenied) => "Windows no permite abrirlos",
-        Some(ReadOnly) => "son de solo lectura",
-        Some(SystemIoFailure) => "el disco falla",
+        Some(DatabaseBusy | DatabaseLocked) => messages::DATABASE_BUSY,
+        Some(DatabaseCorrupt | NotADatabase) => messages::DATABASE_DAMAGED,
+        Some(DiskFull) => messages::IO_DISK_FULL,
+        Some(CannotOpen | PermissionDenied) => messages::DATABASE_DENIED,
+        Some(ReadOnly) => messages::DATABASE_READ_ONLY,
+        Some(SystemIoFailure) => messages::DATABASE_DISK,
         // Sin nombre propio, el texto original sirve para investigarlo.
         _ => return error.to_string(),
     };
@@ -138,6 +140,12 @@ impl Library {
             library.detect_all_details()?;
         }
         Ok(library)
+    }
+
+    /// Cierra la base de datos. SQLite pasa entonces a `kioku.db` lo que aún estuviera en su
+    /// diario, un archivo aparte donde anota los últimos cambios.
+    pub fn close(self) -> Result<(), LibraryError> {
+        self.connection.close().map_err(|(_, error)| error.into())
     }
 
     /// Añade un cómic o actualiza sus datos si ya se conocía.

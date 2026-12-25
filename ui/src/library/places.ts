@@ -1,5 +1,6 @@
 import type { Collection, Comic } from "../engine";
-import { collator, wasOpened } from "./collection";
+import { collator, t } from "../i18n";
+import { wasOpened } from "./collection";
 
 /** Datos por los que se puede agrupar la biblioteca. */
 export const FIELDS = ["series", "author", "publisher", "genre"] as const;
@@ -11,6 +12,19 @@ export type Place =
   | { kind: "groups"; field: Field }
   | { kind: "group"; field: Field; value: string }
   | { kind: "collection"; id: number };
+
+/** Nombre de un lugar. El de una colección lo sabe quien tiene la lista de colecciones. */
+export function placeName(place: Exclude<Place, { kind: "collection" }>): string {
+  const { common } = t;
+  switch (place.kind) {
+    case "groups":
+      return common.groups[place.field];
+    case "group":
+      return place.value;
+    default:
+      return { all: common.library, favorites: common.favorites, recent: common.recent }[place.kind];
+  }
+}
 
 export interface Group {
   name: string;

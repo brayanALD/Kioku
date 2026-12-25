@@ -3,7 +3,15 @@
 //! No usa el sistema de pruebas habitual porque escribe en la salida estándar,
 //! que aquí lleva las respuestas.
 
-use std::{env, fs, io::Read, path::Path, process, thread, time::Duration};
+use std::{
+    env,
+    fs::{self, File},
+    io::{self, Read},
+    path::Path,
+    process::{self, Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
 
 use comic_formats::{ComicError, PDF_WORKER_ARGUMENT, open_isolating_pdf, serve_pdf};
 use tempfile::TempDir;
@@ -12,6 +20,8 @@ const JPEG: &[u8] = b"\xff\xd8\xff\xe0 datos de un escaneo";
 /// Un PDF con este nombre simula un proceso que muere al poco de abrirse.
 const DYING: &str = "muere.pdf";
 const LIFETIME: Duration = Duration::from_millis(400);
+/// Con este, uno que tarda muchísimo en abrirse.
+const ENDLESS: &str = "eterno.pdf";
 
 fn main() {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
@@ -24,10 +34,11 @@ fn main() {
                 process::exit(1);
             });
         }
-        serve_pdf(Path::new(path), |mut file| {
-            let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).map(|_| bytes)
-        })
+        let endless = Path::new(path).ends_with(ENDLESS);
+        serve_pdf(
+            Path::new(path),
+            if endless { read_forever } else { read_whole },
+        )
         .unwrap();
         return;
     }
@@ -35,7 +46,40 @@ fn main() {
     survives_the_death_of_the_other_process();
     a_page_returns_when_its_drive_is_connected_again();
     a_file_that_another_program_is_writing_is_still_read();
+    ends_with_kioku_even_in_the_middle_of_something();
     println!("lectura aislada de PDF ... ok");
+}
+
+fn read_whole(mut file: &File) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map(|_| bytes)
+}
+
+fn read_forever(file: &File) -> io::Result<Vec<u8>> {
+    thread::sleep(Duration::from_secs(600));
+    read_whole(file)
+}
+
+/// Si Kioku desaparece, el sistema cierra su lado de la entrada.
+fn ends_with_kioku_even_in_the_middle_of_something() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join(ENDLESS);
+    fs::write(&path, pdf()).unwrap();
+    let mut worker = Command::new(env::current_exe().unwrap())
+        .arg(PDF_WORKER_ARGUMENT)
+        .arg(&path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    thread::sleep(LIFETIME);
+    assert!(worker.try_wait().unwrap().is_none(), "sigue ocupado");
+    drop(worker.stdin.take());
+    let begun = Instant::now();
+    while worker.try_wait().unwrap().is_none() {
+        assert!(begun.elapsed() < Duration::from_secs(5), "se quedó solo");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Dos páginas: un escaneo y un rectángulo que hay que dibujar.

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
 import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView, type Progress } from "../engine";
 import type { Rect } from "../flight";
+import { t } from "../i18n";
 import type { Neighbours, Volume } from "../library/series";
 import { useCloth } from "../library/shelf/cloth";
 import { isTyping, useSteps } from "../navigation/inputs";
 import { loadPage, type LoadPage } from "../pageImages";
 import { FITS, turnEffect, useFit, usePageTransition, usePreference, type Fit } from "../preferences";
 import { bookOpens, leavesTurn, motionAllowed, saveSettings, useSettings } from "../settings/store";
+import { useBeforeClosing } from "../window/closing";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
 import { useActivity } from "./activity";
 import { Bars } from "./Bars";
@@ -16,7 +18,6 @@ import { canScroll, type Zone } from "./gestures";
 import { useHint } from "./hint";
 import { Loupe } from "./Loupe";
 import { startMode, type ChosenMode } from "./mode";
-import { FIT_NAMES, STRIP_FIT_NAMES } from "./names";
 import { Notices } from "./Notices";
 import { PageJump } from "./PageJump";
 import { Panel, type PanelTab } from "./Panel";
@@ -36,8 +37,8 @@ import { VolumeCard } from "./VolumeCard";
 import { useZoom, ZOOM_STEP, type Point } from "./zoom";
 
 const SCROLL_STEP_PX = 120;
-/** En vertical, pausa tras la que se guarda por dónde se va. */
-const SAVE_DELAY_MS = 250;
+/** En vertical, cada cuánto se guarda por dónde se va mientras se baja. */
+const SAVE_EVERY_MS = 500;
 
 interface Props {
   comic: OpenedComic;
@@ -121,7 +122,7 @@ export function Reader(props: Props) {
     () =>
       createProgressSaver<Progress>(
         (value) => engine.saveProgress(comic.id, value).then(() => setError(null)),
-        (reason) => setError(`No se está guardando tu progreso. ${reason}`),
+        (reason) => setError(t.reader.errors.progress(reason)),
       ),
     [comic.id],
   );
@@ -139,7 +140,7 @@ export function Reader(props: Props) {
     saver.push({ ...place.current, ended: ending.arrive(reached === lastPage, !leaped.current) });
   }, [saver, ending, reached, lastPage, inStrip]);
 
-  // En vertical se avanza sin parar: se guarda al hacer una pausa y al cerrar.
+  // En vertical se avanza sin parar: se guarda de vez en cuando y al cerrar.
   const unsaved = useRef<{ progress: Progress; timer: number } | null>(null);
   function saveStrip() {
     if (!unsaved.current) return;
@@ -151,13 +152,15 @@ export function Reader(props: Props) {
     place.current = spot;
     const ended = ending.arrive(atEnd, scrolled);
     setPage(spot.page);
-    window.clearTimeout(unsaved.current?.timer);
-    unsaved.current = { progress: { ...spot, ended }, timer: window.setTimeout(saveStrip, SAVE_DELAY_MS) };
+    // Sin empezar otra espera: quien baja sin parar nunca la terminaría.
+    const waiting = unsaved.current?.timer ?? window.setTimeout(saveStrip, SAVE_EVERY_MS);
+    unsaved.current = { progress: { ...spot, ended }, timer: waiting };
   }
   const save = () => {
     saveStrip();
     return saver.flush();
   };
+  useBeforeClosing(save);
 
   function goTo(target: number) {
     enterAtEnd.current = false;
@@ -201,7 +204,7 @@ export function Reader(props: Props) {
     setMode(next);
     engine
       .saveMode(comic.id, next)
-      .catch((reason) => setError(`No se pudo recordar el modo de lectura. ${reason}`));
+      .catch((reason) => setError(t.reader.errors.mode(reason)));
   }
 
   const panels = usePanels({
@@ -230,7 +233,7 @@ export function Reader(props: Props) {
   }
   function togglePanels(at: Point) {
     if (panels.active) panels.stop();
-    else if (view === "book" || inStrip) say("Las viñetas se siguen con una o dos páginas a la vista");
+    else if (view === "book" || inStrip) say(t.reader.hints.panelsNeedPages);
     else void panels.start(at);
   }
 
@@ -244,30 +247,30 @@ export function Reader(props: Props) {
   function changeFit(next: Fit) {
     endZoom();
     setFit(next);
-    say(`Ajuste: ${FIT_NAMES[next]}`);
+    say(t.reader.hints.fit(t.reader.fits[next]));
   }
   function changeStripFit(next: StripFit) {
     resetZoom();
     setStripFit(next);
-    say(`Ancho: ${STRIP_FIT_NAMES[next]}`);
+    say(t.reader.hints.stripFit(t.reader.stripFits[next]));
   }
   const nextOf = <T,>(options: readonly T[], current: T) => options[(options.indexOf(current) + 1) % options.length] ?? current;
 
   function changeTrim(trim: boolean) {
     changeMode({ ...mode, trim });
-    say(trim ? "Sin los márgenes vacíos" : "Con sus márgenes");
+    say(trim ? t.reader.hints.trimmed : t.reader.hints.untrimmed);
   }
 
   function changeDirection(rightToLeft: boolean) {
     changeMode({ ...mode, rightToLeft });
-    say(rightToLeft ? "Manga: se avanza hacia la izquierda" : "Occidental: se avanza hacia la derecha");
+    say(rightToLeft ? t.reader.hints.manga : t.reader.hints.western);
   }
 
   /** Muestra u oculta los controles, estén donde estén. */
   function toggleControls() {
     if (!docked) return activity.toggle();
     setBare(!bare);
-    if (!bare) say("Un clic en el centro devuelve los controles");
+    if (!bare) say(t.reader.hints.controls);
   }
 
   function press(zone: Zone) {
@@ -315,9 +318,9 @@ export function Reader(props: Props) {
       setBookmarks((current) =>
         [...current.filter((marked) => !pages.includes(marked)), ...(adding ? pages : [])].sort((a, b) => a - b),
       );
-      say(adding ? `Página ${pages.map((marked) => marked + 1).join()} marcada` : "Marcador quitado");
+      say(adding ? t.reader.hints.marked(pages.map((marked) => marked + 1).join()) : t.reader.hints.unmarked);
     } catch (reason) {
-      setError(`No se pudo guardar el marcador. ${reason}`);
+      setError(t.reader.errors.bookmark(reason));
     }
   }
 
@@ -328,7 +331,7 @@ export function Reader(props: Props) {
   function toggleFocus() {
     const next = controls === "edges" ? "docked" : "edges";
     saveSettings({ ...settings, reader: { ...settings.reader, controls: next } });
-    say(next === "edges" ? "Sin distracciones: los controles salen junto a los bordes" : "Controles a la vista");
+    say(next === "edges" ? t.reader.hints.focus : t.reader.hints.docked);
   }
 
   const isClosing = useRef(false);
@@ -344,7 +347,7 @@ export function Reader(props: Props) {
   }
 
   function changeLight(light: Light) {
-    if (view !== "book") return say("Las luces son de la vista Libro");
+    if (view !== "book") return say(t.reader.hints.onlyBook);
     saveSettings({ ...settings, book: { ...settings.book, light } });
   }
 
@@ -371,7 +374,7 @@ export function Reader(props: Props) {
     loupe: loupe.toggle,
     panels: () => togglePanels(loupe.pointer.current),
     fit: () => {
-      if (view === "book") say("En el libro la página siempre se ve entera");
+      if (view === "book") say(t.reader.hints.bookFits);
       else if (inStrip) changeStripFit(nextOf(STRIP_FITS, stripFit));
       else changeFit(nextOf(FITS, fit));
     },
@@ -409,7 +412,7 @@ export function Reader(props: Props) {
     if (event.ctrlKey && event.key.toLowerCase() === "f") {
       event.preventDefault();
       if (comic.searchable) setPanel("text");
-      else say("Solo se puede buscar texto en los PDF");
+      else say(t.reader.hints.onlyPdf);
       return;
     }
     if (event.key === "Escape") {
@@ -639,7 +642,7 @@ export function Reader(props: Props) {
       )}
       {panels.place && !hint && (
         <p className="reader-hint surface" role="status">
-          Viñeta {panels.place}
+          {t.reader.hints.panel(panels.place)}
         </p>
       )}
       {hint && (

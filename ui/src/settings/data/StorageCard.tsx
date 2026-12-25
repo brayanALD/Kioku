@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { engine, type Storage } from "../../engine";
+import { t } from "../../i18n";
 import { formatBytes } from "./describe";
 
 /** Cuánto ocupa Kioku, y lo que se puede borrar sin perder nada. */
@@ -17,20 +18,21 @@ export function StorageCard() {
     await work.catch((reason) => setError(String(reason)));
     await measure();
   }
+  const text = t.settings.storage;
   return (
-    <section className="surface settings-card" aria-label="Espacio">
+    <section className="surface settings-card" aria-label={text.title}>
       <div>
-        <h2>Espacio</h2>
+        <h2>{text.title}</h2>
         {storage ? (
           <p>
-            Kioku ocupa {formatBytes(storage.library + storage.copies + storage.covers + storage.browser)}. Tus cómics,{" "}
-            {formatBytes(storage.comics)}
-            {storage.unmeasured > 0 &&
-              `, sin contar ${storage.unmeasured === 1 ? "1 que no está" : `${storage.unmeasured} que no están`} a mano`}
-            .
+            {text.total(
+              formatBytes(storage.library + storage.copies + storage.covers + storage.browser),
+              formatBytes(storage.comics),
+              storage.unmeasured,
+            )}
           </p>
         ) : (
-          !error && <p>Midiendo…</p>
+          !error && <p>{text.measuring}</p>
         )}
       </div>
       {error && (
@@ -40,47 +42,45 @@ export function StorageCard() {
       )}
       {storage && (
         <ul className="data-rows">
-          <Row name="Biblioteca" hint="Progreso, colecciones y datos de tus cómics." size={storage.library} />
-          <Row name="Portadas" hint="Se crean la primera vez que se ven. Si las borras, vuelven a crearse." size={storage.covers}>
+          <Row name={t.common.library} hint={text.libraryHint} size={storage.library} />
+          <Row name={text.covers} hint={text.coversHint} size={storage.covers}>
             {storage.unusedCovers > 0 && (
               <button className="button" onClick={() => void clear(engine.clearCovers(true))}>
                 <Trash2 />
-                Borrar las que sobran ({formatBytes(storage.unusedCovers)})
+                {text.clearUnused(formatBytes(storage.unusedCovers))}
               </button>
             )}
             <button className="button" disabled={storage.covers === 0} onClick={() => void clear(engine.clearCovers(false))}>
               <Trash2 />
-              Borrar todas
+              {text.clearAll}
             </button>
           </Row>
           {storage.copies > 0 && (
             <Row
-              name="Copias automáticas"
+              name={text.copies}
               hint={
-                confirming
-                  ? "Ya no podrás volver a la biblioteca de antes de actualizar o de recuperar una copia."
-                  : "La biblioteca antes de cada actualización y de recuperar una copia."
+                confirming ? text.copiesAsk : text.copiesHint
               }
               size={storage.copies}
             >
               {confirming ? (
                 <>
                   <button className="button danger" onClick={() => void clear(engine.clearCopies())}>
-                    Borrar
+                    {text.clear}
                   </button>
                   <button className="button" onClick={() => setConfirming(false)}>
-                    Cancelar
+                    {t.common.cancel}
                   </button>
                 </>
               ) : (
                 <button className="button" onClick={() => setConfirming(true)}>
                   <Trash2 />
-                  Borrar…
+                  {text.clearMore}
                 </button>
               )}
             </Row>
           )}
-          <Row name="Ventana" hint="Lo que necesita Windows para mostrar Kioku, y tus ajustes." size={storage.browser} />
+          <Row name={text.window} hint={text.windowHint} size={storage.browser} />
         </ul>
       )}
     </section>

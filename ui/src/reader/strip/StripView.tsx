@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { PageSize } from "../../engine";
+import { t } from "../../i18n";
 import type { LoadPage, PageImage } from "../../pageImages";
 import { pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "../gestures";
 import { Marks } from "../Marks";
@@ -188,10 +189,10 @@ function StripPage({ page, load, width, height, top, from, to, urgent, marks, on
   const known = image !== null && image !== "error" ? image : null;
   const slices = known ? slicesOf(known.size, { width, height }, window.devicePixelRatio) : [];
   return (
-    <div className="strip-page" data-page={page} role="img" aria-label={`Página ${page + 1}`} style={{ top, width, height }}>
+    <div className="strip-page" data-page={page} role="img" aria-label={t.reader.page(page + 1)} style={{ top, width, height }}>
       {image === "error" && (
         <p className="page-error" role="alert">
-          No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
+          {t.reader.errors.damaged([page + 1])}
         </p>
       )}
       {known &&

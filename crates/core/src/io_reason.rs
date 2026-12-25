@@ -1,39 +1,41 @@
 use std::io::{self, ErrorKind};
 
-/// Explica en español un error de lectura o escritura.
+use crate::messages::{self, Text};
+
+/// Explica un error de lectura o escritura.
 ///
 /// Rust describe los suyos en inglés, y Windows usa el idioma del equipo, que puede ser
 /// otro. Los casos habituales se nombran aquí; en los demás queda el código, que sirve
 /// para buscarlos.
 pub fn io_reason(error: &io::Error) -> String {
-    let known = match error.kind() {
-        ErrorKind::NotFound => "no se encontró; puede que se haya movido o borrado",
-        ErrorKind::PermissionDenied => "Windows no permite acceder a él",
-        ErrorKind::OutOfMemory => "no hay memoria suficiente",
-        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => "no queda espacio en el disco",
-        ErrorKind::ReadOnlyFilesystem => "el disco no permite escribir",
-        ErrorKind::ResourceBusy | ErrorKind::ExecutableFileBusy => "otro programa lo está usando",
-        ErrorKind::TimedOut => "el disco tarda demasiado en responder",
-        ErrorKind::InvalidFilename | ErrorKind::InvalidInput => "su nombre no es válido",
-        ErrorKind::InvalidData | ErrorKind::UnexpectedEof => "está dañado o incompleto",
-        ErrorKind::BrokenPipe => "se interrumpió la lectura",
-        _ => "",
+    let known: Option<Text> = match error.kind() {
+        ErrorKind::NotFound => Some(messages::IO_NOT_FOUND),
+        ErrorKind::PermissionDenied => Some(messages::IO_DENIED),
+        ErrorKind::OutOfMemory => Some(messages::IO_NO_MEMORY),
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Some(messages::IO_DISK_FULL),
+        ErrorKind::ReadOnlyFilesystem => Some(messages::IO_READ_ONLY),
+        ErrorKind::ResourceBusy | ErrorKind::ExecutableFileBusy => Some(messages::IO_BUSY),
+        ErrorKind::TimedOut => Some(messages::IO_TIMED_OUT),
+        ErrorKind::InvalidFilename | ErrorKind::InvalidInput => Some(messages::IO_INVALID_NAME),
+        ErrorKind::InvalidData | ErrorKind::UnexpectedEof => Some(messages::IO_DAMAGED),
+        ErrorKind::BrokenPipe => Some(messages::IO_INTERRUPTED),
+        _ => None,
     };
-    if !known.is_empty() {
+    if let Some(known) = known {
         return known.into();
     }
     match error.raw_os_error() {
         #[cfg(windows)]
-        Some(32 | 33) => "otro programa lo está usando".into(),
+        Some(32 | 33) => messages::IO_BUSY.into(),
         // La unidad no está lista, se desconectó o se perdió la red.
         #[cfg(windows)]
         Some(21 | 53 | 55 | 59 | 64 | 67 | 433 | 1006 | 1110 | 1112 | 1167 | 1231) => {
-            "su unidad no está conectada".into()
+            messages::IO_DISCONNECTED.into()
         }
         #[cfg(windows)]
-        Some(23 | 483 | 1117) => "el disco falla al leerlo".into(),
-        Some(code) => format!("error {code} del sistema"),
-        None => "error desconocido".into(),
+        Some(23 | 483 | 1117) => messages::IO_FAILING.into(),
+        Some(code) => messages::IO_CODE.with(code),
+        None => messages::IO_UNKNOWN.into(),
     }
 }
 

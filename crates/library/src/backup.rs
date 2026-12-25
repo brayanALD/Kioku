@@ -8,7 +8,7 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
 };
 
-use comic_core::Details;
+use comic_core::{Details, messages};
 use rusqlite::{MAIN_DB, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
@@ -27,11 +27,11 @@ const MAX_TEXT: usize = 2000;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BackupError {
-    #[error("Ese archivo no es una copia de Kioku.")]
+    #[error("{}", messages::NOT_A_BACKUP)]
     NotABackup,
-    #[error("Esa copia es de una versión más reciente de Kioku.")]
+    #[error("{}", messages::NEWER_BACKUP)]
     Newer,
-    #[error("La copia está dañada y no se puede usar.")]
+    #[error("{}", messages::DAMAGED_BACKUP)]
     Damaged,
 }
 

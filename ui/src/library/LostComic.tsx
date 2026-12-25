@@ -1,6 +1,7 @@
 import { FileSearch, FolderSearch, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { engine } from "../engine";
+import { t } from "../i18n";
 
 interface Props {
   id: number;
@@ -22,6 +23,8 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
   const [stage, setStage] = useState<"lost" | "different" | "removing">("lost");
   const [pages, setPages] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const { common } = t;
+  const text = t.library.lost;
 
   async function locate() {
     setError(null);
@@ -41,11 +44,11 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
     return (
       <div className="notice error" role="alert">
         <p>
-          <strong>{title}</strong> está en una unidad que ahora no responde. Conéctala y ábrelo otra vez: no se ha
-          perdido nada.
+          <strong>{title}</strong>
+          {text.offline}
         </p>
         <button className="button" onClick={onClose}>
-          Cerrar
+          {common.close}
         </button>
       </div>
     );
@@ -53,7 +56,7 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
   const locateButton = (
     <button className={stage === "lost" ? "button primary" : "button"} onClick={() => void locate()}>
       <FileSearch />
-      {stage === "lost" ? "Localizar…" : "Elegir otro"}
+      {stage === "lost" ? text.locate : text.another}
     </button>
   );
   return (
@@ -61,19 +64,26 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
       <div>
         {stage === "lost" && (
           <p>
-            No se encontró <strong>{title}</strong>. Si lo has movido, localízalo y conservará su progreso.
-            {others > 0 && ` También ${others === 1 ? "falta otro cómic" : `faltan otros ${others}`}: busca su carpeta y se recuperarán juntos.`}
+            {text.notFound[0]}
+            <strong>{title}</strong>
+            {text.notFound[1]}
+            {others > 0 && text.others(others)}
           </p>
         )}
         {stage === "different" && (
           <p>
-            Ese archivo no es el que Kioku conocía de <strong>{title}</strong>: tiene{" "}
-            {pages === 1 ? "1 página" : `${pages} páginas`}. ¿Usarlo de todos modos?
+            {text.different[0]}
+            <strong>{title}</strong>
+            {text.different[1]}
+            {text.pages(pages)}
+            {text.useAsk}
           </p>
         )}
         {stage === "removing" && (
           <p>
-            ¿Quitar <strong>{title}</strong> de la biblioteca? Se perderán su progreso, sus marcadores y sus datos.
+            {text.removeAsk[0]}
+            <strong>{title}</strong>
+            {text.removeAsk[1]}
           </p>
         )}
         {error && <p>{error}</p>}
@@ -83,29 +93,29 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
           className="button primary"
           onClick={() => engine.useLocatedComic(id).then(onFound, (reason) => setError(String(reason)))}
         >
-          Usarlo
+          {text.use}
         </button>
       )}
       {stage !== "removing" && locateButton}
       {stage === "lost" && others > 0 && (
         <button className="button" onClick={onSearchFolder}>
           <FolderSearch />
-          Buscar en una carpeta…
+          {text.searchFolder}
         </button>
       )}
       {stage === "lost" && (
         <button className="button" onClick={() => setStage("removing")}>
           <Trash2 />
-          Quitar
+          {common.remove}
         </button>
       )}
       {stage === "removing" && (
         <button className="button danger" onClick={onRemove}>
-          Quitar
+          {common.remove}
         </button>
       )}
       <button className="button" onClick={stage === "lost" ? onClose : () => setStage("lost")}>
-        {stage === "lost" ? "Cerrar" : "Cancelar"}
+        {stage === "lost" ? common.close : common.cancel}
       </button>
     </div>
   );
@@ -115,13 +125,10 @@ export function LostComic({ id, title, offline, others, onSearchFolder, onFound,
 export function LostComics({ count, onSearchFolder }: { count: number; onSearchFolder: () => void }) {
   return (
     <div className="notice">
-      <p>
-        {count === 1 ? "Kioku buscó el archivo de este cómic y no está" : `Kioku buscó los archivos de estos ${count} cómics y no están`}
-        . Si has movido la carpeta, dile dónde: conservarán su progreso. Para quitarlos, usa Seleccionar.
-      </p>
+      <p>{t.library.lost.several(count)}</p>
       <button className="button primary" onClick={onSearchFolder}>
         <FolderSearch />
-        Buscar en una carpeta…
+        {t.library.lost.searchFolder}
       </button>
     </div>
   );

@@ -2,6 +2,7 @@ import { FolderInput, FolderMinus, FolderSearch, FolderSync } from "lucide-react
 import { useCallback, useEffect, useState } from "react";
 import { Switch } from "../../controls/Switch";
 import { engine, type Folder } from "../../engine";
+import { t } from "../../i18n";
 import { dayOf } from "../../library/collection";
 import type { Importer } from "../../library/useImporter";
 
@@ -20,18 +21,19 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
   useEffect(() => void (importer.running || load()), [load, importer.running]);
 
   const forget = (id: number) => engine.forgetFolder(id).then(load, (reason) => setError(String(reason)));
+  const text = t.settings.folders;
   return (
-    <section className="surface settings-card" aria-label="Carpetas">
+    <section className="surface settings-card" aria-label={text.title}>
       <div>
-        <h2>Carpetas</h2>
-        <p>Kioku recuerda las carpetas que importas y busca en ellas cómics nuevos cuando se lo pides.</p>
+        <h2>{text.title}</h2>
+        <p>{text.hint}</p>
       </div>
       {error && (
         <p className="notice error" role="alert">
           {error}
         </p>
       )}
-      {folders?.length === 0 && <p>Todavía no hay ninguna. Añade la carpeta en la que guardas tus cómics.</p>}
+      {folders?.length === 0 && <p>{text.none}</p>}
       {folders && folders.length > 0 && (
         <ul className="data-rows">
           {folders.map((folder) => (
@@ -43,13 +45,13 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
               {folder.presence === "gone" && (
                 <button className="button" disabled={importer.running} onClick={() => void importer.run({ replaces: folder.id })}>
                   <FolderSearch />
-                  Localizar…
+                  {text.locate}
                 </button>
               )}
               <button
                 className="button icon-only"
-                aria-label={`Dejar de buscar en ${folder.path}`}
-                title="Dejar de buscar aquí. Sus cómics se quedan en la biblioteca"
+                aria-label={text.forget(folder.path)}
+                title={text.forgetHint}
                 onClick={() => void forget(folder.id)}
               >
                 <FolderMinus />
@@ -65,7 +67,7 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
           onClick={() => void importer.run("review")}
         >
           <FolderSync />
-          Buscar novedades
+          {text.review}
         </button>
         <button
           className={folders?.length === 0 ? "button primary" : "button"}
@@ -73,12 +75,12 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
           onClick={() => void importer.run("folder")}
         >
           <FolderInput />
-          Añadir carpeta…
+          {text.add}
         </button>
       </div>
       <Switch
-        label="Buscar novedades al abrir Kioku"
-        hint="Solo avisa si encuentra algo o si falta algún cómic."
+        label={text.onStart}
+        hint={text.onStartHint}
         checked={checkOnStart}
         onChange={onCheckOnStart}
       />
@@ -87,7 +89,8 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
 }
 
 function describe({ presence, checkedAt }: Folder): string {
-  if (presence === "offline") return "Su unidad no está conectada.";
-  if (presence === "gone") return "Ya no está aquí. Si la has movido, localízala y sus cómics conservarán su progreso.";
-  return checkedAt === null ? "Aún no se ha revisado." : `Revisada ${dayOf(checkedAt)}.`;
+  const text = t.settings.folders;
+  if (presence === "offline") return text.offline;
+  if (presence === "gone") return text.gone;
+  return checkedAt === null ? text.never : text.checked(dayOf(checkedAt));
 }

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { engine, type Layout, type SavedLayout } from "../../engine";
+import { t } from "../../i18n";
 import { store, useStored } from "../../stored";
 import { DEFAULTS } from "./layout";
 
 const STORAGE_KEY = "kioku.layout";
-const FIRST_NAME = "Mi distribución";
 
 /** `null` es la propuesta automática, que no se guarda. */
 export type LayoutId = number | null;
@@ -27,9 +27,10 @@ const clean = ({ name, cell, gap, dense, showRest, tiles }: Layout): Layout => (
 });
 
 function freeName(saved: SavedLayout[]): string {
+  const { firstName } = t.library.bento;
   const taken = new Set(saved.map(({ name }) => name.toLowerCase()));
   for (let count = 1; ; count++) {
-    const name = count === 1 ? FIRST_NAME : `${FIRST_NAME} ${count}`;
+    const name = count === 1 ? firstName : `${firstName} ${count}`;
     if (!taken.has(name.toLowerCase())) return name;
   }
 }

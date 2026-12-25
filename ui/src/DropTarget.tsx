@@ -1,5 +1,6 @@
 import { BookOpen, FileDown, Hourglass } from "lucide-react";
 import type { Drag } from "./engine";
+import { t } from "./i18n";
 
 interface Props {
   drag: Drag;
@@ -15,10 +16,10 @@ export const opensOnDrop = (drag: Drag, reading: boolean) => reading && drag.sin
 /** Dice qué pasará al soltar lo que se arrastra. */
 export function DropTarget({ drag, reading, busy }: Props) {
   const [Icon, title, note] = opensOnDrop(drag, reading)
-    ? ([BookOpen, "Suelta para leerlo", null] as const)
+    ? ([BookOpen, t.library.drop.read, null] as const)
     : busy
-      ? ([Hourglass, "Ya se están añadiendo cómics", "Suéltalo cuando termine."] as const)
-      : ([FileDown, "Suelta para añadirlo a tu biblioteca", "Los archivos se quedan donde están."] as const);
+      ? ([Hourglass, t.library.drop.busy, t.library.drop.busyText] as const)
+      : ([FileDown, t.library.drop.add, t.library.drop.addText] as const);
   return (
     <div className="drop-target" role="status">
       <div className="surface">

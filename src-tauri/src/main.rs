@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backup;
+mod closing;
 mod commands;
 mod covers;
 mod dropping;
@@ -23,8 +24,9 @@ use std::{
 };
 
 use comic_formats::{PDF_WORKER_ARGUMENT, serve_pdf};
-use tauri::{Emitter, Manager, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
+use closing::Closing;
 use state::AppState;
 use window::WindowMemory;
 
@@ -68,6 +70,7 @@ fn run_application(startup_file: Option<PathBuf>) {
             },
         ))
         .plugin(tauri_plugin_dialog::init())
+        .manage(Closing::default())
         .register_asynchronous_uri_scheme_protocol(
             page_protocol::SCHEME,
             |context, request, responder| {
@@ -103,8 +106,14 @@ fn run_application(startup_file: Option<PathBuf>) {
             ) {
                 memory.follow(&window, event);
             }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // La ventana espera a que todo esté guardado.
+                api.prevent_close();
+                closing::request(app);
+            }
         })
         .invoke_handler(tauri::generate_handler![
+            commands::set_language,
             commands::startup_comic,
             commands::library_comics,
             commands::open_comic,
@@ -152,7 +161,15 @@ fn run_application(startup_file: Option<PathBuf>) {
             window::screens,
             window::set_fullscreen,
             commands::close_comic,
+            closing::closing_heard,
+            closing::stay_open,
+            closing::close_app,
         ])
-        .run(tauri::generate_context!())
-        .expect("no se pudo iniciar la aplicación");
+        .build(tauri::generate_context!())
+        .expect("no se pudo iniciar la aplicación")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                closing::finish(app);
+            }
+        });
 }

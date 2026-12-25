@@ -6,6 +6,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use comic_core::messages;
 use serde::Serialize;
 use tauri::{Monitor, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent};
 
@@ -101,14 +102,16 @@ impl WindowMemory {
     pub fn follow(&self, window: &WebviewWindow, event: &WindowEvent) {
         match event {
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => self.note(window),
-            WindowEvent::CloseRequested { .. } => {
-                if let Some(placement) = self.state().last
-                    && let Err(error) = fs::write(&self.file, placement.write())
-                {
-                    eprintln!("No se pudo recordar el sitio de la ventana: {error}");
-                }
-            }
+            WindowEvent::CloseRequested { .. } => self.save(),
             _ => {}
+        }
+    }
+
+    pub fn save(&self) {
+        if let Some(placement) = self.state().last
+            && let Err(error) = fs::write(&self.file, placement.write())
+        {
+            eprintln!("No se pudo recordar el sitio de la ventana: {error}");
         }
     }
 
@@ -196,7 +199,7 @@ pub fn set_fullscreen(
             leave(&window, &memory)
         }
     };
-    change().map_err(|error| format!("No se pudo cambiar a pantalla completa: {error}"))
+    change().map_err(|error| messages::FULLSCREEN.with(error))
 }
 
 fn enter(window: &WebviewWindow, memory: &WindowMemory, screen: Option<&str>) -> tauri::Result<()> {

@@ -50,7 +50,7 @@ h3 {
 }
 
 /* Donde lo elegido ya lleva un contorno, el del teclado es doble: así se distinguen. */
-:is(.theme-dots button, .theme-card, .accent, .mesh-point)[aria-pressed="true"]:focus-visible {
+:is(.theme-card, .accent, .mesh-point)[aria-pressed="true"]:focus-visible {
   outline: 6px double var(--accent);
   outline-offset: 1px;
 }

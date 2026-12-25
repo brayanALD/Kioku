@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { t } from "../i18n";
 import type { LoadPage } from "../pageImages";
 import { panelAt } from "../pagePanels";
 import { WHOLE, type Area } from "../pageShape";
@@ -81,7 +82,7 @@ export function usePanels({ stage, load, pageCount, rightToLeft, zoom, zoomTo, o
     const panels = await read(page);
     if (!panels) return;
     if (panels.length > 0) return setFocus({ page, panels, index: panelAt(panels, at.x, at.y) });
-    say("En esta página no se distinguen las viñetas");
+    say(t.reader.hints.noPanels);
     const side = 1 / POINT_ZOOM;
     const inside = (center: number) => Math.min(Math.max(center - side / 2, 0), 1 - side);
     setFocus({ page, panels: [{ x: inside(at.x), y: inside(at.y), width: side, height: side }], index: 0 });

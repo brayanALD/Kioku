@@ -2,13 +2,14 @@ import { RotateCcw } from "lucide-react";
 import { Choice } from "../controls/Choice";
 import { Fold } from "../controls/Fold";
 import { Switch } from "../controls/Switch";
-import { MOVEMENT_OPTIONS } from "../reader/names";
+import { t } from "../i18n";
+import { movementOptions } from "../reader/names";
 import { isHex } from "../theme/color";
 import { meshBackground } from "../theme/mesh";
 import { themeInUse } from "../theme/apply";
-import { ACCENTS, isGlass, THEME_NAMES, THEMES, toneOf, type Theme } from "../theme/themes";
+import { ACCENTS, isGlass, THEMES, toneOf, type Theme } from "../theme/themes";
 import { MeshEditor } from "./MeshEditor";
-import { defaultSettings, type Settings } from "./settings";
+import { defaultSettings, RELIEFS, SPEEDS, TEXT_SIZES, type Settings } from "./settings";
 
 interface Props {
   settings: Settings;
@@ -19,6 +20,7 @@ export function Appearance({ settings, onChange }: Props) {
   const system = { dark: window.matchMedia("(prefers-color-scheme: dark)").matches };
   const inUse = themeInUse(settings, system);
   const tone = toneOf(inUse);
+  const text = t.settings.appearance;
 
   function choose(theme: Theme) {
     // Un tono distinto al de Windows es una elección propia: deja de seguirlo.
@@ -28,8 +30,8 @@ export function Appearance({ settings, onChange }: Props) {
 
   return (
     <>
-      <h2 className="settings-title">Apariencia</h2>
-      <section className="theme-cards" role="group" aria-label="Tema">
+      <h2 className="settings-title">{t.settings.sections.appearance}</h2>
+      <section className="theme-cards" role="group" aria-label={text.theme}>
         {THEMES.map((theme) => (
           <button
             key={theme}
@@ -44,21 +46,21 @@ export function Appearance({ settings, onChange }: Props) {
               <i />
               <i />
             </span>
-            <strong>{THEME_NAMES[theme]}</strong>
+            <strong>{text.themes[theme]}</strong>
           </button>
         ))}
       </section>
 
-      <section className="surface settings-card settings-columns" aria-label="Detalles">
+      <section className="surface settings-card settings-columns" aria-label={text.details}>
         <div className="settings-field">
-          <h3>Color de acento</h3>
+          <h3>{text.accent}</h3>
           <div className="accents">
-            {ACCENTS.map(({ name, color }) => (
+            {ACCENTS.map(({ id, color }) => (
               <button
                 key={color}
                 className="accent"
-                aria-label={name}
-                title={name}
+                aria-label={text.accents[id]}
+                title={text.accents[id]}
                 aria-pressed={color === settings.accent}
                 style={{ background: color }}
                 onClick={() => onChange({ accent: color })}
@@ -66,12 +68,12 @@ export function Appearance({ settings, onChange }: Props) {
             ))}
             <label
               className="accent custom"
-              title="Otro color"
+              title={text.otherColor}
               data-chosen={!ACCENTS.some(({ color }) => color === settings.accent)}
             >
               <input
                 type="color"
-                aria-label="Otro color de acento"
+                aria-label={text.otherAccent}
                 value={settings.accent}
                 onChange={(event) => isHex(event.target.value) && onChange({ accent: event.target.value })}
               />
@@ -79,57 +81,44 @@ export function Appearance({ settings, onChange }: Props) {
           </div>
         </div>
         <div className="settings-field">
-          <h3>Tamaño de los textos</h3>
+          <h3>{text.textSize}</h3>
           <Choice
-            label="Tamaño de los textos"
+            label={text.textSize}
             value={settings.textSize}
-            options={[
-              ["small", "Pequeño"],
-              ["normal", "Normal"],
-              ["large", "Grande"],
-              ["huge", "Muy grande"],
-            ]}
+            options={TEXT_SIZES.map((size) => [size, text.textSizes[size]] as const)}
             onChange={(textSize) => onChange({ textSize })}
           />
         </div>
         <div className="settings-field">
-          <h3>Relieve de los botones</h3>
+          <h3>{text.relief}</h3>
           <Choice
-            label="Relieve de los botones"
+            label={text.relief}
             value={settings.relief}
-            options={[
-              ["none", "Sin relieve"],
-              ["soft", "Suave"],
-              ["strong", "Marcado"],
-            ]}
+            options={RELIEFS.map((relief) => [relief, text.reliefs[relief]] as const)}
             onChange={(relief) => onChange({ relief })}
           />
         </div>
         <div className="settings-field">
-          <h3>Animaciones</h3>
+          <h3>{text.motion}</h3>
           <Choice
-            label="Animaciones"
+            label={text.motion}
             value={settings.motion}
-            options={MOVEMENT_OPTIONS}
+            options={movementOptions()}
             onChange={(motion) => onChange({ motion })}
           />
         </div>
         <div className="settings-field">
-          <h3>Velocidad de las animaciones</h3>
+          <h3>{text.speed}</h3>
           <Choice
-            label="Velocidad de las animaciones"
+            label={text.speed}
             value={settings.speed}
-            options={[
-              ["fast", "Rápida"],
-              ["normal", "Normal"],
-              ["slow", "Lenta"],
-            ]}
+            options={SPEEDS.map((speed) => [speed, text.speeds[speed]] as const)}
             onChange={(speed) => onChange({ speed })}
           />
         </div>
         <Switch
-          label="Seguir a Windows"
-          hint="Cambia entre claro y oscuro cuando lo hace el sistema."
+          label={text.follow}
+          hint={text.followHint}
           checked={settings.followSystem}
           onChange={(followSystem) => onChange({ followSystem })}
         />
@@ -139,8 +128,8 @@ export function Appearance({ settings, onChange }: Props) {
         // Se abre solo si se está viendo; en los demás temas no cambiaría nada.
         key={String(isGlass(inUse))}
         className="surface settings-card"
-        title="Fondo de los temas de cristal"
-        hint={isGlass(inUse) ? undefined : "Solo se ve en Cristal oscuro y Cristal claro."}
+        title={text.glass}
+        hint={isGlass(inUse) ? undefined : text.glassHint}
         open={isGlass(inUse)}
       >
         <MeshEditor
@@ -159,12 +148,12 @@ export function Appearance({ settings, onChange }: Props) {
           className="button"
           onClick={() => {
             // Lo que no es apariencia se queda como está.
-            const { savedMeshes: _, reader: _reader, book: _book, checkOnStart: _check, ...appearance } = defaultSettings();
+            const { savedMeshes: _, reader: _reader, book: _book, checkOnStart: _check, culture: _culture, ...appearance } = defaultSettings();
             onChange(appearance);
           }}
         >
           <RotateCcw />
-          Restaurar la apariencia
+          {text.restore}
         </button>
       </footer>
     </>

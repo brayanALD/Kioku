@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { t } from "../i18n";
 import { saveSettings, useSettings } from "../settings/store";
 import { store, useStored } from "../stored";
 import { EXTRA_MINUTES, extendTimer, setTimer, type useTimer } from "./timer";
@@ -8,18 +9,13 @@ const STILL_LEAVES_KEY = "kioku.stillLeaves";
 /** Ya se explicó, al abrir el primer cómic, cómo se pasa página. */
 const GESTURES_KEY = "kioku.gestures";
 
-const GESTURES = {
-  pages: "Pulsa a los lados para pasar página, y en el centro para mostrar u ocultar los controles.",
-  strip: "Baja con la rueda o arrastrando. Un clic en el centro muestra u oculta los controles.",
-};
-
 interface Props {
   /** El libro está a la vista y Windows ha pedido que nada se mueva. */
   stillLeaves: boolean;
   /** Este equipo no puede dibujar el libro. */
   noBook: boolean;
   /** Cómo se avanza en la vista actual. */
-  gestures: keyof typeof GESTURES;
+  gestures: "pages" | "strip";
   /** Ya se ha cambiado de página. */
   moved: boolean;
   onShortcuts: () => void;
@@ -41,6 +37,8 @@ export function Notices(props: Props) {
     if (moved) store(GESTURES_KEY, "1");
   }, [moved]);
   const [seen, setSeen] = useState({ book: false, guest: false });
+  const text = t.reader.notices;
+  const { gotIt } = t.common;
 
   if (error) {
     return (
@@ -51,12 +49,12 @@ export function Notices(props: Props) {
   }
   if (timer.finished) {
     return (
-      <Notice text={`Han pasado ${timer.minutes} minutos.`}>
+      <Notice text={text.timeUp(timer.minutes)}>
         <button className="button" onClick={extendTimer}>
-          {EXTRA_MINUTES} minutos más
+          {t.reader.panel.moreMinutes(EXTRA_MINUTES)}
         </button>
         <button className="button" onClick={() => setTimer(0)}>
-          Seguir leyendo
+          {text.keepReading}
         </button>
         <button
           className="button primary"
@@ -65,35 +63,35 @@ export function Notices(props: Props) {
             onFinish();
           }}
         >
-          Terminar
+          {text.finish}
         </button>
       </Notice>
     );
   }
   if (guest && !seen.guest) {
     return (
-      <Notice text={guest.stays ? "Se ha añadido a tu biblioteca." : "Al cerrarlo no quedará en tu biblioteca."}>
+      <Notice text={guest.stays ? text.guestStays : text.guestLeaves}>
         <button className="button" onClick={() => onGuest(!guest.stays)}>
-          {guest.stays ? "No guardarlo" : "Guardarlo"}
+          {guest.stays ? text.dontKeep : text.keep}
         </button>
         <button className="button primary" onClick={() => setSeen({ ...seen, guest: true })}>
-          Entendido
+          {gotIt}
         </button>
       </Notice>
     );
   }
   if (noBook && !seen.book) {
     return (
-      <Notice text="Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.">
+      <Notice text={text.noBook}>
         <button className="button" onClick={() => setSeen({ ...seen, book: true })}>
-          Entendido
+          {gotIt}
         </button>
       </Notice>
     );
   }
   if (!knowsGestures && !moved) {
     return (
-      <Notice text={GESTURES[gestures]}>
+      <Notice text={text.gestures[gestures]}>
         <button
           className="button"
           onClick={() => {
@@ -101,22 +99,22 @@ export function Notices(props: Props) {
             onShortcuts();
           }}
         >
-          Ver los atajos
+          {text.seeShortcuts}
         </button>
         <button className="button primary" onClick={() => store(GESTURES_KEY, "1")}>
-          Entendido
+          {gotIt}
         </button>
       </Notice>
     );
   }
   if (stillLeaves && !explained) {
     return (
-      <Notice text="Windows tiene las animaciones reducidas, así que las hojas no giran solas. Puedes arrastrarlas.">
+      <Notice text={text.stillLeaves}>
         <button
           className="button primary"
           onClick={() => saveSettings({ ...settings, book: { ...settings.book, turning: "on" } })}
         >
-          Girar las hojas
+          {text.turnLeaves}
         </button>
         <button
           className="button"
@@ -124,7 +122,7 @@ export function Notices(props: Props) {
             store(STILL_LEAVES_KEY, "1");
           }}
         >
-          Así está bien
+          {text.fineAsIs}
         </button>
       </Notice>
     );

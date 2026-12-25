@@ -7,6 +7,7 @@ import {
   Keyboard,
   Monitor,
   Palette,
+  Settings2,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -16,14 +17,15 @@ import { Select } from "../controls/Select";
 import { Slider } from "../controls/Slider";
 import { Switch } from "../controls/Switch";
 import { engine, type SavedLayout } from "../engine";
+import { t } from "../i18n";
 import { useLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
 import { ImportStatus } from "../library/ImportStatus";
 import type { Importer } from "../library/useImporter";
-import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
+import { sortOptions, viewOptions as libraryViews, VIEWS } from "../library/views";
 import { isTyping, useSteps } from "../navigation/inputs";
-import { COVER_SIZE, FITS, useCoverSize, useFit, usePageTransition, usePreference } from "../preferences";
-import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/names";
+import { COVER_SIZE, useCoverSize, useFit, usePageTransition, usePreference } from "../preferences";
+import { directionOptions, fitOptions, transitionOptions, viewOptions } from "../reader/names";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
@@ -31,22 +33,24 @@ import { BookSection } from "./BookSection";
 import { BackupCard } from "./data/BackupCard";
 import { FolderCard } from "./data/FolderCard";
 import { StorageCard } from "./data/StorageCard";
-import { FixedKeys, LIBRARY_KEYS, READER_KEYS } from "./FixedKeys";
+import { FixedKeys } from "./FixedKeys";
+import { GeneralSection } from "./GeneralSection";
 import { ScreenSection } from "./ScreenSection";
 import { DIM, type ReaderSettings, type Settings } from "./settings";
 import { saveSettings, useSettings } from "./store";
 import { useUndo } from "./useUndo";
 
-export type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts" | "data";
+export type Section = "general" | "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts" | "data";
 
-const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
-  ["appearance", "Apariencia", Palette],
-  ["library", "Biblioteca", BookCopy],
-  ["reading", "Lectura", FileText],
-  ["book", "Libro", BookOpen],
-  ["screen", "Pantalla", Monitor],
-  ["shortcuts", "Atajos", Keyboard],
-  ["data", "Carpetas y copias", HardDrive],
+const SECTIONS: readonly (readonly [Section, LucideIcon])[] = [
+  ["general", Settings2],
+  ["appearance", Palette],
+  ["library", BookCopy],
+  ["reading", FileText],
+  ["book", BookOpen],
+  ["screen", Monitor],
+  ["shortcuts", Keyboard],
+  ["data", HardDrive],
 ];
 
 interface Props {
@@ -56,11 +60,13 @@ interface Props {
   /** Vuelve a leer la biblioteca. */
   refresh: () => Promise<void>;
   onSeeLost: () => void;
+  /** Enseña el tutorial otra vez. */
+  onTour: () => void;
   onClose: () => void;
 }
 
 /** Configuración de Kioku. Todo se aplica y se guarda al momento, y se puede deshacer. */
-export function SettingsScreen({ start, importer, refresh, onSeeLost, onClose }: Props) {
+export function SettingsScreen({ start, importer, refresh, onSeeLost, onTour, onClose }: Props) {
   const saved = useSettings();
   const [section, setSection] = useState(start);
   /** Cambia al recuperar una copia: las carpetas y el espacio ya no son los de antes. */
@@ -87,16 +93,17 @@ export function SettingsScreen({ start, importer, refresh, onSeeLost, onClose }:
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  const text = t.settings;
   return (
     <div className="settings">
-      <nav className="sidebar surface" aria-label="Configuración">
-        <button className="nav-item" title="Volver a la biblioteca (Esc)" onClick={onClose}>
+      <nav className="sidebar surface" aria-label={text.title}>
+        <button className="nav-item" title={text.backHint} onClick={onClose}>
           <ArrowLeft />
-          <strong>Volver</strong>
+          <strong>{t.common.back}</strong>
         </button>
-        <h1>Configuración</h1>
+        <h1>{text.title}</h1>
         <div ref={sections} className="settings-sections">
-          {SECTIONS.map(([id, name, Icon]) => (
+          {SECTIONS.map(([id, Icon]) => (
             <button
               key={id}
               className="nav-item"
@@ -104,20 +111,21 @@ export function SettingsScreen({ start, importer, refresh, onSeeLost, onClose }:
               onClick={() => setSection(id)}
             >
               <Icon />
-              <strong>{name}</strong>
+              <strong>{text.sections[id]}</strong>
             </button>
           ))}
         </div>
         <div className="sidebar-foot">
-          <p>Los cambios se guardan al momento.</p>
-          <button className="button" disabled={!canUndo} title="Deshacer (Ctrl + Z)" onClick={goBack}>
+          <p>{text.saved}</p>
+          <button className="button" disabled={!canUndo} title={text.undoKey} onClick={goBack}>
             <Undo2 />
-            Deshacer
+            {t.common.undo}
           </button>
         </div>
       </nav>
       <main className="settings-main">
         <ImportStatus importer={importer} onSeeLost={onSeeLost} />
+        {section === "general" && <GeneralSection settings={saved} onChange={change} onTour={onTour} />}
         {section === "appearance" && <Appearance settings={saved} onChange={change} />}
         {section === "library" && <LibrarySection reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "reading" && <Reading reader={saved.reader} onChange={(reader) => change({ reader })} />}
@@ -154,19 +162,20 @@ function LibrarySection({ reader, onChange }: ReadingProps) {
   const [layout, setLayout] = useLayoutId();
   const [size, setSize] = useCoverSize();
   useEffect(() => void engine.layouts().then(setLayouts, () => undefined), []);
+  const text = t.settings.library;
   return (
-    <section className="surface settings-card" aria-label="Biblioteca">
-      <h2>Biblioteca</h2>
+    <section className="surface settings-card" aria-label={t.common.library}>
+      <h2>{t.common.library}</h2>
       <div className="settings-field">
-        <h3>Vista</h3>
-        <Choice label="Vista" value={view} options={VIEW_OPTIONS} onChange={setView} />
+        <h3>{t.common.view}</h3>
+        <Choice label={t.common.view} value={view} options={libraryViews()} onChange={setView} />
       </div>
       <div className="settings-field">
-        <h3>Orden</h3>
-        <Choice label="Orden" value={sort} options={SORT_OPTIONS} onChange={setSort} />
+        <h3>{text.order}</h3>
+        <Choice label={text.order} value={sort} options={sortOptions()} onChange={setSort} />
       </div>
       <Slider
-        label="Tamaño de las portadas en la cuadrícula y la estantería"
+        label={text.coverSize}
         value={size}
         range={[COVER_SIZE.min, COVER_SIZE.max]}
         step={COVER_SIZE.step}
@@ -174,24 +183,24 @@ function LibrarySection({ reader, onChange }: ReadingProps) {
         onChange={setSize}
       />
       <div className="settings-field">
-        <h3>Distribución del Bento</h3>
+        <h3>{text.layout}</h3>
         <Select
-          label="Distribución del Bento"
+          label={text.layout}
           value={layouts.some(({ id }) => id === layout) ? String(layout) : ""}
           onChange={(id) => setLayout(Number(id) || null)}
         >
-          <option value="">Automática</option>
+          <option value="">{text.automatic}</option>
           {layouts.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
         </Select>
-        <p>Las tarjetas, su tamaño y su espacio se cambian desde la biblioteca, con el botón Organizar.</p>
+        <p>{text.layoutHint}</p>
       </div>
       <Switch
-        label="Guardar los archivos abiertos desde Windows"
-        hint="Se añaden a la biblioteca al abrirlos. Si no, solo se leen."
+        label={text.keepOpened}
+        hint={text.keepOpenedHint}
         checked={reader.keepOpened}
         onChange={(keepOpened) => onChange({ ...reader, keepOpened })}
       />
@@ -207,52 +216,50 @@ interface ReadingProps {
 function Reading({ reader, onChange }: ReadingProps) {
   const [fit, setFit] = useFit();
   const [transition, setTransition] = usePageTransition();
+  const text = t.settings.reading;
   return (
-    <section className="surface settings-card" aria-label="Lectura">
-      <h2>Lectura</h2>
+    <section className="surface settings-card" aria-label={t.settings.sections.reading}>
+      <h2>{t.settings.sections.reading}</h2>
       <div className="settings-field">
-        <h3>Vista de los cómics nuevos</h3>
+        <h3>{text.view}</h3>
         <Choice
-          label="Vista de los cómics nuevos"
+          label={text.view}
           value={reader.view}
-          options={VIEW_NAMES}
+          options={viewOptions()}
           onChange={(view) => onChange({ ...reader, view })}
         />
       </div>
       <div className="settings-field">
-        <h3>Sentido de los cómics nuevos</h3>
+        <h3>{text.direction}</h3>
         <Choice
-          label="Sentido de los cómics nuevos"
+          label={text.direction}
           value={reader.rightToLeft ? "rtl" : "ltr"}
-          options={[
-            ["ltr", "Occidental →"],
-            ["rtl", "← Manga"],
-          ]}
+          options={directionOptions()}
           onChange={(value) => onChange({ ...reader, rightToLeft: value === "rtl" })}
         />
-        <p>En el lector puedes elegir otra cosa para cada cómic. Si su archivo dice que es manga, se abre como manga.</p>
+        <p>{text.directionHint}</p>
       </div>
       <div className="settings-field">
-        <h3>Ajuste de página</h3>
+        <h3>{t.reader.bars.fit}</h3>
         <Choice
-          label="Ajuste de página"
+          label={t.reader.bars.fit}
           value={fit}
-          options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
+          options={fitOptions()}
           onChange={setFit}
         />
       </div>
       <div className="settings-field">
-        <h3>Efecto al pasar página</h3>
+        <h3>{t.reader.panel.transition}</h3>
         <Choice
-          label="Efecto al pasar página"
+          label={t.reader.panel.transition}
           value={transition}
-          options={TRANSITION_OPTIONS}
+          options={transitionOptions()}
           onChange={setTransition}
         />
-        <p>Para las vistas de una y dos páginas. El giro de las hojas se elige en Libro.</p>
+        <p>{text.transitionHint}</p>
       </div>
       <Slider
-        label="Atenuar las páginas para leer de noche"
+        label={text.dim}
         value={reader.dim}
         range={DIM}
         step={5}
@@ -265,22 +272,23 @@ function Reading({ reader, onChange }: ReadingProps) {
 
 function ShortcutSection() {
   const { shortcuts, assign, restore } = useShortcuts();
+  const text = t.settings.shortcuts;
   return (
     <>
-      <section className="surface settings-card" aria-label="Atajos del lector">
-        <h2>En el lector</h2>
+      <section className="surface settings-card" aria-label={text.reader}>
+        <h2>{text.inReader}</h2>
         <ShortcutList shortcuts={shortcuts} onAssign={assign} onRestore={restore} />
         <section className="shortcut-group">
-          <h3>Siempre iguales</h3>
-          <FixedKeys keys={READER_KEYS} />
+          <h3>{text.fixed}</h3>
+          <FixedKeys keys={text.readerKeys} />
         </section>
       </section>
-      <section className="surface settings-card" aria-label="Atajos de la biblioteca">
+      <section className="surface settings-card" aria-label={text.library}>
         <div>
-          <h2>En la biblioteca</h2>
-          <p>Estos no se pueden cambiar.</p>
+          <h2>{text.inLibrary}</h2>
+          <p>{text.libraryHint}</p>
         </div>
-        <FixedKeys keys={LIBRARY_KEYS} />
+        <FixedKeys keys={text.libraryKeys} />
       </section>
     </>
   );

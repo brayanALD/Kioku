@@ -6,7 +6,7 @@ import {
   applyFilters,
   facetsOf,
   filtersKey,
-  formatOf,
+  formatName,
   hasFilters,
   membershipOf,
   NO_FILTERS,
@@ -47,7 +47,7 @@ describe("filtros", () => {
   });
 
   test("reconoce el formato, también el de las carpetas con un punto", () => {
-    expect(comics.map(formatOf)).toEqual(["CBZ", "PDF", "CBZ", "Carpeta"]);
+    expect(comics.map(formatName)).toEqual(["CBZ", "PDF", "CBZ", "Carpeta"]);
   });
 
   test("cada valor dice cuántos quedarían con los demás filtros puestos", () => {

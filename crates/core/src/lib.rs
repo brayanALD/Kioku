@@ -4,6 +4,7 @@
 mod details;
 mod format;
 mod io_reason;
+pub mod messages;
 mod naming;
 mod natural;
 

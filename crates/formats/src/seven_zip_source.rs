@@ -10,7 +10,7 @@ use std::{
     thread,
 };
 
-use comic_core::natural_cmp;
+use comic_core::{messages, natural_cmp};
 use sevenz_rust2::{Archive, BlockDecoder, EncoderMethod, Error, Password};
 
 use crate::{
@@ -72,7 +72,7 @@ impl SevenZipSource {
                 return Err(ComicError::Encrypted);
             }
             if !uses_known_methods(&archive, &pages) {
-                return Err(ComicError::NotSupportedYet("CB7 con esa compresión"));
+                return Err(ComicError::NotSupportedYet(messages::CB7_COMPRESSION));
             }
             pages.sort_by(|a, b| natural_cmp(&archive.files[*a].name, &archive.files[*b].name));
             Ok(Self {

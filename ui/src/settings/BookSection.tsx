@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
+import { t } from "../i18n";
 import { BookControls } from "../reader/book/BookControls";
 import { BookView } from "../reader/book/BookView";
 import type { BookLook } from "../reader/book/look";
@@ -25,11 +26,12 @@ export function BookSection({ look, onChange }: Props) {
   const animated = leavesTurn(look);
   const turn = (step: number) => setPosition((current) => Math.min(Math.max(current + step, 0), SPREADS.length - 1));
 
+  const text = t.settings.book;
   return (
-    <section className="surface settings-card" aria-label="Libro">
+    <section className="surface settings-card" aria-label={t.settings.sections.book}>
       <div>
-        <h2>Libro</h2>
-        <p>Así se verá un cómic en la vista Libro. Arrastra una hoja para pasarla.</p>
+        <h2>{t.settings.sections.book}</h2>
+        <p>{text.hint}</p>
       </div>
       <div className="book-section">
         <div className="book-preview">
@@ -52,12 +54,12 @@ export function BookSection({ look, onChange }: Props) {
               onUnavailable={() => setAvailable(false)}
             />
           ) : (
-            <p>Este equipo no puede mostrar el modo libro.</p>
+            <p>{text.unavailable}</p>
           )}
           <button
             className="button icon-only round on-picture"
-            aria-label="Hoja anterior"
-            title="Hoja anterior"
+            aria-label={text.previousLeaf}
+            title={text.previousLeaf}
             disabled={position === 0}
             onClick={() => turn(-1)}
           >
@@ -65,8 +67,8 @@ export function BookSection({ look, onChange }: Props) {
           </button>
           <button
             className="button icon-only round on-picture"
-            aria-label="Hoja siguiente"
-            title="Hoja siguiente"
+            aria-label={text.nextLeaf}
+            title={text.nextLeaf}
             disabled={position === SPREADS.length - 1}
             onClick={() => turn(1)}
           >

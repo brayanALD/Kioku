@@ -1,4 +1,5 @@
 import { Check, Minus } from "lucide-react";
+import { t } from "../i18n";
 import type { Picker } from "./selection";
 
 interface Props {
@@ -17,8 +18,8 @@ export function PickBox({ name, picker, items, index }: Props) {
       className="pick"
       role="checkbox"
       aria-checked={chosen === "some" ? "mixed" : chosen === "all"}
-      aria-label={`Seleccionar ${name}`}
-      title="Seleccionar (Ctrl o Mayús + clic)"
+      aria-label={t.library.pick(name)}
+      title={t.library.pickHint}
       tabIndex={-1}
       onClick={(event) => (event.shiftKey ? picker.extend(items, index) : picker.toggle(item))}
     >

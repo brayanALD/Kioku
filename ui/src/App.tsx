@@ -1,7 +1,9 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { DropTarget, opensOnDrop } from "./DropTarget";
 import { coverUrl, engine, type Comic, type Drag, type OpenedComic, type Presence } from "./engine";
 import { coverAppears, coverInSight, fly, onImpatience, rectOf, type Rect } from "./flight";
+import { t } from "./i18n";
+import { useLanguage } from "./i18n/language";
 import { LOST } from "./library/filters";
 import { Library } from "./library/Library";
 import { neighbours, seriesOf } from "./library/series";
@@ -15,11 +17,19 @@ import { actionFor, keyOf, loadShortcuts } from "./reader/shortcuts";
 import type { Entrance } from "./reader/useCeremony";
 import { SettingsScreen, type Section } from "./settings/SettingsScreen";
 import { bookOpens, useSettings } from "./settings/store";
+import { useWelcome } from "./welcome/newcomer";
+import { useBeforeClosing, useClosingDoubt } from "./window/closing";
+import { ClosingDialog } from "./window/ClosingDialog";
 import { changeScreen, toggled, useScreenMode, whenClosed, whenOpened } from "./window/fullscreen";
+
+/** Se carga aparte: casi siempre no hace falta. */
+const Welcome = lazy(() => import("./welcome/Welcome"));
 
 const toggleApp = () => changeScreen((mode) => toggled(mode, false)).catch(console.error);
 
 export function App() {
+  // Al cambiar de idioma se vuelve a dibujar todo lo que cuelga de aquí.
+  useLanguage();
   /** Apartado de Configuración que se ve, si está abierta. */
   const [configuring, setConfiguring] = useState<Section | null>(null);
   const [opened, setOpened] = useState<OpenedComic | null>(null);
@@ -41,6 +51,10 @@ export function App() {
   const library = useLibrary();
   const importer = useImporter(library.refresh);
   const navigation = useNavigation();
+
+  /** Es la primera vez que se abre Kioku, o se ha pedido otra vez desde Configuración. */
+  const [newcomer, welcomed] = useWelcome();
+  const [touring, setTouring] = useState(false);
 
   const { reader, book, checkOnStart } = useSettings();
   const screenMode = useScreenMode();
@@ -180,6 +194,17 @@ export function App() {
     if (navigation.reading) navigation.move(-1);
   }
 
+  // Quien cierra Kioku sin cerrar antes el cómic tampoco quería guardarlo.
+  useBeforeClosing(() => (guest && !guest.stays ? engine.removeComics([guest.id]) : undefined));
+  useClosingDoubt(() => {
+    const progress = importer.state?.kind === "running" ? importer.state.progress : null;
+    if (!progress) return null;
+    return {
+      text: t.library.closing.importing(progress.done + 1, progress.total),
+      leave: t.library.closing.stopAndClose,
+    };
+  });
+
   function seeLost() {
     setConfiguring(null);
     navigation.goTo({ kind: "all" }, { filters: LOST });
@@ -220,6 +245,7 @@ export function App() {
               importer={importer}
               refresh={refresh}
               onSeeLost={seeLost}
+              onTour={() => setTouring(true)}
               onClose={() => setConfiguring(null)}
             />
           ) : (
@@ -259,9 +285,28 @@ export function App() {
         />
       )}
       {drag && <DropTarget drag={drag} reading={opened !== null} busy={importer.running} />}
+      {(touring || newcomer) && !opened && comics && (
+        <Suspense>
+          <Welcome
+            onClose={() => {
+              setTouring(false);
+              welcomed();
+            }}
+            onImport={
+              comics.length === 0 && !importer.running
+                ? () => {
+                    setConfiguring(null);
+                    void importer.run("folder");
+                  }
+                : null
+            }
+          />
+        </Suspense>
+      )}
+      <ClosingDialog />
       {opening && !opened && (
         <p className="opening" role="status">
-          Abriendo…
+          {t.common.opening}
         </p>
       )}
     </>

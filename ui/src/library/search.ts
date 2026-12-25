@@ -1,6 +1,7 @@
 // Búsqueda en todos los datos de un cómic. No conoce React.
 import type { Collection, Comic } from "../engine";
-import { CRITERION_NAMES, facetsOf, formatOf, NO_FILTERS, type Criterion, type Facet, type Membership } from "./filters";
+import { t } from "../i18n";
+import { facetsOf, formatOf, NO_FILTERS, type Criterion, type Facet, type Membership } from "./filters";
 import { plain } from "./places";
 
 /** Un cómic preparado para buscar en él. */
@@ -149,7 +150,7 @@ export function suggest(comics: readonly Comic[], query: string, membership: Mem
   if (terms.join("").length < 2) return [];
   return suggestible(comics, membership)
     .filter(({ text }) => terms.every((term) => text.includes(term)))
-    .map(({ criterion, facet }) => ({ ...facet, criterion, label: `${CRITERION_NAMES[criterion]}: ${facet.name}` }))
+    .map(({ criterion, facet }) => ({ ...facet, criterion, label: `${t.library.filters.criteria[criterion]}: ${facet.name}` }))
     .sort((a, b) => b.count - a.count)
     .slice(0, MAX_SUGGESTIONS);
 }

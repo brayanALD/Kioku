@@ -43,23 +43,25 @@ function mesh(colors: readonly string[]): Mesh {
   return { ...SHAPE, points: CORNERS.map(([x, y], index) => ({ x, y, color: colors[index] ?? "#808080" })) };
 }
 
+type PresetId = "tide" | "lighthouse" | "forest" | "mist" | "ember" | "night";
+
 /** Combinaciones incluidas. Las oscuras y las claras comparten nombre. */
-export const PRESETS: Record<Tone, readonly { name: string; mesh: Mesh }[]> = {
+export const PRESETS: Record<Tone, readonly { id: PresetId; mesh: Mesh }[]> = {
   dark: [
-    { name: "Marea", mesh: mesh(["#b5331f", "#0f677e", "#875516", "#2c3f9a"]) },
-    { name: "Faro", mesh: mesh(["#1f3f8f", "#80590f", "#0f5d73", "#a33a2a"]) },
-    { name: "Bosque", mesh: mesh(["#26693e", "#745a1c", "#14535a", "#4f6c22"]) },
-    { name: "Neblina", mesh: mesh(["#4a5a72", "#56666f", "#3b4a66", "#6a5b68"]) },
-    { name: "Brasa", mesh: mesh(["#b8371c", "#8a5018", "#6d2230", "#7d4f24"]) },
-    { name: "Noche", mesh: mesh(["#a82d66", "#2c3f9a", "#5b2262", "#16607a"]) },
+    { id: "tide", mesh: mesh(["#b5331f", "#0f677e", "#875516", "#2c3f9a"]) },
+    { id: "lighthouse", mesh: mesh(["#1f3f8f", "#80590f", "#0f5d73", "#a33a2a"]) },
+    { id: "forest", mesh: mesh(["#26693e", "#745a1c", "#14535a", "#4f6c22"]) },
+    { id: "mist", mesh: mesh(["#4a5a72", "#56666f", "#3b4a66", "#6a5b68"]) },
+    { id: "ember", mesh: mesh(["#b8371c", "#8a5018", "#6d2230", "#7d4f24"]) },
+    { id: "night", mesh: mesh(["#a82d66", "#2c3f9a", "#5b2262", "#16607a"]) },
   ],
   light: [
-    { name: "Marea", mesh: mesh(["#ff9d86", "#86d0de", "#ffd78a", "#b3c1ff"]) },
-    { name: "Faro", mesh: mesh(["#a9c4ff", "#ffe08a", "#9fdce6", "#ffb8a6"]) },
-    { name: "Bosque", mesh: mesh(["#a9dcb4", "#f0dc9a", "#a3d6d3", "#d3e59b"]) },
-    { name: "Neblina", mesh: mesh(["#cfd8e6", "#dfe5ea", "#c9d2e4", "#e4dbe2"]) },
-    { name: "Brasa", mesh: mesh(["#ffb199", "#ffd29b", "#f3a9a9", "#ecd2a8"]) },
-    { name: "Noche", mesh: mesh(["#f5a8c8", "#b3c1ff", "#d9b3e6", "#a5dbe8"]) },
+    { id: "tide", mesh: mesh(["#ff9d86", "#86d0de", "#ffd78a", "#b3c1ff"]) },
+    { id: "lighthouse", mesh: mesh(["#a9c4ff", "#ffe08a", "#9fdce6", "#ffb8a6"]) },
+    { id: "forest", mesh: mesh(["#a9dcb4", "#f0dc9a", "#a3d6d3", "#d3e59b"]) },
+    { id: "mist", mesh: mesh(["#cfd8e6", "#dfe5ea", "#c9d2e4", "#e4dbe2"]) },
+    { id: "ember", mesh: mesh(["#ffb199", "#ffd29b", "#f3a9a9", "#ecd2a8"]) },
+    { id: "night", mesh: mesh(["#f5a8c8", "#b3c1ff", "#d9b3e6", "#a5dbe8"]) },
   ],
 };
 

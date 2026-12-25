@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { PageSize } from "../engine";
+import { t } from "../i18n";
 import type { Fit, TurnEffect } from "../preferences";
 import { animationPace } from "../settings/store";
 import { PageCanvas, type Box } from "../PageCanvas";
@@ -129,7 +130,7 @@ export function Stage(props: Props) {
                 style={visible ? box : undefined}
                 role={visible ? "alert" : undefined}
               >
-                No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
+                {t.reader.errors.damaged([page + 1])}
               </p>
             );
           }
@@ -138,7 +139,7 @@ export function Stage(props: Props) {
               <PageCanvas
               page={page}
               load={load}
-              label={`Página ${page + 1}`}
+              label={t.reader.page(page + 1)}
               box={box}
               visible={visible}
               onSize={(size, drawn) => mark(page, { size, drawn })}
@@ -151,7 +152,7 @@ export function Stage(props: Props) {
           );
         })}
       </div>
-      {!ready && <p className="page-loading">Cargando…</p>}
+      {!ready && <p className="page-loading">{t.common.loading}</p>}
     </div>
   );
 }

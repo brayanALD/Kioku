@@ -1,228 +1,177 @@
 # Kioku
 
-Lector de cómics y manga para escritorio: local, rápido y sin anuncios.
-Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
+A fast, private comic and manga reader for the desktop. No ads, no account, no Internet connection.
 
-- **Formatos:** CBZ/ZIP, CBR/RAR, CB7/7Z, CBT, PDF y carpetas de imágenes (JPG, PNG, GIF,
-  WEBP y AVIF).
-- **Biblioteca:** portadas, búsqueda, series, autores, editoriales, géneros, favoritos,
-  colecciones propias y lectura reciente.
-- **Bento:** un tablero con tarjetas de seis tamaños que colocas a tu gusto. También hay
-  cuadrícula, lista y una estantería con los tomos de canto.
-- **Apariencia:** temas Oscuro, Claro, Cristal oscuro y Cristal claro, con color de acento,
-  fondo de color editable y relieve ajustable.
-- **Lector:** una página, dos, un libro que se hojea o una tira vertical para webtoon, con modo
-  manga, zoom, viñeta a viñeta, miniaturas, marcadores y atajos configurables.
-- **Libro:** hojas que se doblan al arrastrarlas, siete luces, cuatro mesas y papel ajustable. Sale
-  de la estantería al abrirlo y vuelve a su sitio al cerrarlo.
-- **Pantalla completa** en cualquier monitor, y lectura sin distracciones.
-- **Seguro:** busca novedades en tus carpetas cuando se lo pides, avisa de los archivos que faltan
-  sin borrar nada, y guarda copias de tu progreso.
-- **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
+*Kioku* means "memory" in Japanese: it remembers where you left every story.
 
-Está hecho con Rust, Tauri 2 y React.
+![The Bento view of the library, with tiles of several sizes](docs/screenshots/bento.jpg)
 
-## Instalación en Windows
+## Features
 
-Necesitas Windows 10 u 11 de 64 bits.
+- **Formats:** CBZ/ZIP, CBR/RAR, CB7/7Z, CBT, PDF and folders of images (JPG, PNG, GIF, WEBP and AVIF).
+- **Library:** covers, search that forgives typos, combinable filters, series, authors, publishers,
+  genres, favorites, your own collections and recently read comics.
+- **Bento:** a board with tiles in six sizes that you arrange as you like. There is also a grid, a list
+  and a shelf with the volumes standing on their spines.
+- **Comics culture:** optional tiles among your comics about creators, works, publishers and movements
+  from around the world. They ship with the app and are written in our own words.
+- **Reader:** one page, two pages, a book you leaf through or a vertical strip for webtoons, with manga
+  mode, zoom, magnifier, panel by panel reading, thumbnails, bookmarks and configurable shortcuts.
+- **Book view:** leaves that bend as you drag them, seven lights, four tables and adjustable paper.
+- **Appearance:** Dark, Light, Dark glass and Light glass themes, with an accent color, an editable
+  color background and adjustable button relief.
+- **Languages:** English and Spanish. Kioku follows your system and you can change it in Settings.
+- **Safe:** it checks your folders for new comics when you ask, tells you about missing files without
+  deleting anything, and saves backups of your progress.
+- **Private:** it never connects to the Internet, and never copies, moves or modifies your comics.
 
-1. Descarga `Kioku_x.y.z_x64-setup.exe` de la sección **Releases** de este repositorio.
-2. Ábrelo. Como no lleva una firma digital de pago, Windows puede mostrar "Windows protegió
-   su PC". Elige **Más información → Ejecutar de todas formas**.
-3. Sigue los pasos. Se instala solo para tu usuario y no pide permisos de administrador.
+| Reader | Shelf |
+|---|---|
+| ![A comic open in the book view](docs/screenshots/book.jpg) | ![The shelf view, with volumes on their spines](docs/screenshots/shelf.jpg) |
 
-Para comprobar que la descarga es la original, compara este resultado con `SHA256SUMS.txt`:
+The comics in these pictures are made up: they were drawn for the screenshots.
+
+## Status
+
+Kioku is under active development and has been tested on Windows 10 and 11 (64-bit). It is designed for
+macOS and Linux too, but it has not been tested there yet. See the [changelog](CHANGELOG.md) (in
+Spanish) for what is new.
+
+## Installing on Windows
+
+1. Download `Kioku_x.y.z_x64-setup.exe` from the **Releases** section of this repository.
+2. Open it. It has no paid digital signature, so Windows may say "Windows protected your PC". Choose
+   **More info → Run anyway**.
+3. Follow the steps. It installs for your user only and does not ask for administrator permission.
+
+To check that the download is genuine, compare this result with `SHA256SUMS.txt`:
 
 ```powershell
 Get-FileHash .\Kioku_*_x64-setup.exe
 ```
 
-Kioku se ofrece para abrir archivos `.cbz`, `.cbr`, `.cb7` y `.cbt` con doble clic. Si ya
-tienes otro programa para ellos, Windows te preguntará la primera vez: elige Kioku y **Siempre**. Los
-`.pdf` y `.zip` siguen abriéndose con tu programa habitual; para ellos usa "Abrir con".
+Kioku offers to open `.cbz`, `.cbr`, `.cb7` and `.cbt` files with a double click. PDF and ZIP files keep
+their usual program; use "Open with" for those.
 
-**Actualizar:** instala la versión nueva encima. Se conservan la biblioteca y el progreso, y
-queda una copia de la biblioteca anterior.
+**Updating:** install the new version over the old one. Your library and progress are kept, and Kioku
+saves a copy of the previous library whenever it needs to change its format.
 
-**Desinstalar:** desde Configuración → Aplicaciones. Tus cómics no se tocan. La biblioteca
-se conserva por si vuelves, salvo que marques la opción de borrar los datos.
+**Uninstalling:** from Settings → Apps. Your comics are not touched. The library is kept in case you come
+back, unless you choose to delete the data.
 
-Kioku está pensado también para macOS y Linux, pero allí aún no se ha probado.
+## Using Kioku
 
-## Cómo funciona la biblioteca
+The first time you open it, Kioku offers a short tutorial. You can see it again in **Settings → General**.
 
-- **Importar:** elige una carpeta, o arrástrala hasta la ventana, y Kioku busca los cómics también en
-  sus subcarpetas. Con archivos sueltos es igual. Los originales se quedan donde están.
-- **Carpetas de imágenes:** una carpeta cuenta como cómic si contiene al menos tres imágenes,
-  son mayoría entre sus archivos y no hay otros cómics en ella.
-- **Novedades:** Kioku recuerda las carpetas que importas. **Importar → Buscar novedades** añade lo
-  que haya de nuevo. También puede hacerlo al abrirse: se activa en Configuración → Carpetas y copias.
-- **Archivos que faltan:** esa revisión marca los cómics que ya no están en su sitio, pero no quita
-  ninguno. Si has movido la carpeta, dile dónde está ahora y conservarán el progreso. Los de un disco
-  desconectado se quedan como estaban.
-- **Datos:** la serie, el volumen y el número salen del nombre del archivo y sus carpetas. El
-  autor, la editorial y el género, de `ComicInfo.xml` si el cómic lo incluye. Puedes
-  corregirlos en Detalles; el archivo no cambia.
-- **Quitar un cómic** solo elimina su ficha: progreso, marcadores, datos corregidos y
-  colecciones. Una revisión no lo trae de vuelta; importarlo otra vez, sí.
+- **Importing:** choose a folder, or drag it onto the window. Kioku looks in its subfolders too. The files
+  stay where they are.
+- **Information:** the series, volume and number come from the file name and its folders; the author,
+  publisher and genre, from `ComicInfo.xml` when the comic includes it. You can correct them in Details:
+  the file does not change.
+- **Reading direction:** each comic keeps its own. If a comic looks like manga, Kioku suggests reading it
+  right to left, but never decides for you.
+- **Backups:** **Settings → Folders and backups** saves your progress, bookmarks, collections, corrections,
+  Bento and settings to a file. The comics are not included. The backup does contain the names and folders of
+  your comics: keep that in mind if you share it.
 
-No se pueden leer archivos protegidos con contraseña ni RAR divididos en varias partes.
+Password-protected files and RAR archives split into several parts cannot be read.
 
-### Copia de seguridad
+### Main shortcuts
 
-En **Configuración → Carpetas y copias** puedes guardar en un archivo tu progreso, los marcadores, las
-colecciones, los datos corregidos, el Bento y los ajustes. Los cómics no van dentro.
-
-Al recuperarla, Kioku enseña antes qué cambiará. Puedes **sumarla** a lo que hay, sin perder nada, o
-**volver** a como estaba todo entonces. En los dos casos se puede deshacer.
-
-Para cambiar de equipo, recupera la copia en el nuevo e importa allí tus cómics, estén donde estén:
-Kioku los reconoce por su contenido.
-
-La copia incluye los nombres y las carpetas de tus cómics. Tenlo en cuenta si la compartes.
-
-## Organizar el Bento
-
-En la Biblioteca, elige la vista **Bento** y pulsa **Organizar**.
-
-- Arrastra una tarjeta para moverla, o elígela y usa las flechas del teclado.
-- Al elegirla puedes cambiar su tamaño, destacarla o quitarla del tablero.
-- Busca un cómic, una serie o una colección para darle su propia tarjeta.
-- Guarda varias distribuciones y cambia de una a otra. El tablero no cambia de
-  verdad hasta pulsar **Listo**.
-
-Si no eliges nada, Kioku propone una distribución: la lectura a medias, lo último que llegó,
-tus series y tus colecciones.
-
-## La estantería
-
-En la vista **Estantería** cada serie tiene su sitio en la balda. Lo que estás leyendo se ve de
-frente, con una cinta que marca por dónde vas; lo demás, de canto, con el color de su portada.
-
-- Señala un lomo para ver su portada.
-- Pulsa el nombre de una serie para verla sola.
-- **De frente** enseña todas las portadas.
-
-## Ordenar una colección a mano
-
-En una colección, elige **Ordenar por → A mano** y arrastra los cómics en la cuadrícula, la lista
-o la estantería. Con el teclado, `Ctrl` y las flechas. Si hay varios elegidos, se mueven juntos.
-Puedes volver a otro orden sin perder el tuyo.
-
-## Controles del lector
-
-| Acción | Tecla o ratón |
+| Action | Key or mouse |
 |---|---|
-| Pasar página | `←` `→`, `Re Pág` `Av Pág`, rueda o clic a cada lado |
-| Mostrar u ocultar los controles | Clic en el centro |
-| Tomo anterior o siguiente | `Mayús + Re Pág`, `Mayús + Av Pág`, o seguir tras la última página |
-| Bajar por la página y avanzar | `Espacio` (`Mayús + Espacio` para volver) |
-| Primera o última página | `Inicio`, `Fin` |
-| Zoom | `+`, `-`, `0`, o `Ctrl` + rueda. Arrastra para moverte |
-| Lupa | Mantén `Z`, o púlsala para dejarla fija. La rueda cambia su aumento |
-| Cambiar el ajuste de página | `A` |
-| Una o dos páginas | `D` |
-| Modo libro | `L`. Arrastra una hoja para pasarla |
-| Luz del libro | `1` a `7`: neutra, día, noche, lámpara, quinqué, vela y chimenea |
-| Vista vertical, para webtoon | `W` |
-| Modo manga | `M` |
-| Leer viñeta a viñeta | `V` o clic derecho sobre una. Las flechas pasan a la siguiente |
-| Quitar los márgenes vacíos | `R`. El archivo no cambia |
-| Ir a una página | `G`, o clic en su número |
-| Buscar texto en un PDF | `Ctrl + F`, si el PDF lo guarda |
-| Poner o quitar marcador | `B` |
-| Panel de páginas | `P` |
-| Leer sin distracciones | `S`. Los controles solo salen al acercarse a los bordes |
-| Pantalla completa | `F` o `F11`. En la biblioteca también funciona |
-| Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
+| Turn the page | `←` `→`, `Page Up` `Page Down`, wheel, or click the sides |
+| Show or hide the controls | Click the middle |
+| First or last page | `Home`, `End` |
+| Zoom | `+`, `-`, `0`, or `Ctrl` + wheel |
+| Magnifier | Hold `Z` |
+| Two pages, book, vertical | `D`, `L`, `W` |
+| Manga mode | `M` |
+| Panel by panel | `V` or right-click |
+| Bookmark | `B` |
+| Full screen | `F` or `F11` |
+| Search the library, or the text of a PDF | `Ctrl + F` |
+| Back and forward | `Alt + ←`, `Alt + →` |
+| Close, or go up a level | `Esc` |
 
-En modo manga, `←` avanza. El sentido y la vista son de cada cómic; en Ajustes puedes
-aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos, y cada botón enseña la
-suya al señalarlo.
+The full list is in **Settings → Shortcuts**, where the reader's keys can be changed.
 
-Un cómic queda **leído** al llegar a su final pasando páginas. Si saltas al final para mirarlo, solo
-cuenta si te quedas unos segundos.
+## Built with
 
-### Manga
+- [Rust](https://www.rust-lang.org) for the engine: archives, PDF, images and library.
+- [Tauri 2](https://tauri.app) for the window.
+- [React 19](https://react.dev) and [TypeScript](https://www.typescriptlang.org) for the interface, bundled
+  with [Vite](https://vite.dev). The book view is drawn with WebGL2.
+- [SQLite](https://sqlite.org) for the library.
 
-Si un cómic parece manga por su carpeta, su nombre o su género, Kioku lo dice en la biblioteca y te
-ofrece leerlo de derecha a izquierda. No cambia nada por su cuenta. Un filtro, **Sentido → Parecen
-manga**, enseña cuáles son.
+## Building from source
 
-### Webtoon
+You need:
 
-Los webtoon se reconocen por la forma de sus páginas y se abren en vertical. Cualquier otro
-cómic se puede ver así con `W`. En **Ajustes** se elige el ancho de la tira y el espacio entre
-páginas. Al volver, sigues en el mismo punto, no solo en la misma página.
+- Windows 10 or 11 (64-bit) with the
+  [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
+- [Rust](https://rustup.rs), stable, version 1.101 or later.
+- [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io).
 
-### Viñeta a viñeta
-
-Kioku busca las viñetas por las calles que las separan, rectas o inclinadas, aunque un globo las
-cruce. Si no las distingue, porque el dibujo ocupa toda la página o las viñetas se tocan, amplía
-el punto que señalas.
-
-## Moverse por Kioku
-
-| Acción | Tecla o ratón |
-|---|---|
-| Atrás | `Alt + ←`, `Retroceso` o el botón lateral del ratón |
-| Adelante | `Alt + →` o el otro botón lateral |
-| Subir un nivel, o cerrar lo que esté abierto | `Esc` |
-| Buscar en lo que se está viendo | `Ctrl + F` |
-| Recorrer los cómics | Flechas, `Inicio`, `Fin`, `Re Pág` y `Av Pág`; una letra salta a su inicial |
-| Elegir varios | `Ctrl + clic`, `Mayús + clic`, `Espacio`, o `Ctrl + A` para todos |
-| Tamaño de las portadas | `Ctrl` + rueda en la cuadrícula y la estantería |
-| Ver los detalles de un cómic | Clic derecho o la tecla de menú |
-| Deshacer cualquier cambio en Configuración | `Ctrl + Z` |
-
-Atrás y Adelante recuerdan la sección, la búsqueda, los filtros y la altura a la que estabas.
-
-## Encontrar y organizar
-
-Encima de los cómics están los filtros: **Sin leer**, **En curso**, **Leídos** y **Favoritos**.
-En **Más filtros** hay formato, sentido, colección, serie, autor, editorial y género. Se
-combinan entre sí y con la búsqueda, y cada uno dice cuántos cómics quedarían.
-
-La búsqueda mira todos los datos, las colecciones y el nombre del archivo, sin distinguir
-acentos. Un número es ese número: "faro 5" no encuentra el 15. Si no hay nada, corrige las
-erratas y te dice qué ha buscado.
-
-Al elegir varios cómics, o series enteras, puedes marcarlos como leídos, añadirlos a una
-colección, corregir la serie, el autor, la editorial o el género, cambiar su sentido de lectura
-o quitarlos de la biblioteca. Los archivos nunca se tocan.
-
-## Modo libro
-
-La luz **neutra** muestra los colores exactos del cómic. Las otras seis los tiñen; puedes elegir
-cuánto en **Ajuste fino → Conservar los colores**, donde están también las sombras, el papel y la
-inclinación. Las páginas apaisadas ocupan las dos caras.
-
-Al entrar, la portada viaja hasta la mesa y el libro se abre por tu página; al salir, se cierra y
-vuelve a su sitio. Cualquier tecla o clic salta la animación.
-
-Si Windows tiene las animaciones reducidas, el libro aparece ya abierto y la hoja no gira sola:
-arrástrala, o elige **Siempre** para las dos cosas en Configuración → Libro.
-
-El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
-dos páginas a la vez.
-
-## Desarrollo
-
-Requisitos: [Rust](https://rustup.rs) estable, [Node.js](https://nodejs.org) 24,
-[pnpm](https://pnpm.io) y, en Windows, Microsoft C++ Build Tools.
+Install the dependencies:
 
 ```powershell
 pnpm install
 ```
 
+Run the app in development mode:
+
 ```powershell
 pnpm app
 ```
 
-La arquitectura y las reglas de trabajo están en [AGENTS.md](AGENTS.md), y los pasos para
-publicar una versión, en [docs/PUBLICAR.md](docs/PUBLICAR.md).
+Build the program and its installer, which ends up in `target/release/bundle/nsis`:
 
-## Licencia
+```powershell
+pnpm app:build
+```
 
-Kioku se distribuye con la [licencia MIT](LICENSE). Las licencias de las bibliotecas que
-incluye están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+### Checks
+
+| Command | What it does |
+|---|---|
+| `pnpm build:ui` | Checks the types and builds the interface |
+| `pnpm test:ui` | Runs the interface tests |
+| `cargo test --workspace` | Runs the Rust tests |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Looks for common mistakes |
+| `cargo fmt --all --check` | Checks the formatting |
+
+## Project structure
+
+| Path | What it holds |
+|---|---|
+| `crates/core` | Models, rules and messages, with no dependency on Tauri |
+| `crates/formats` | One reader per format. PDFs are read in a separate process with limited memory |
+| `crates/imaging` | Turns pages into covers and thumbnails |
+| `crates/library` | Library, progress and backups in SQLite |
+| `src-tauri` | Window, commands, and the protocol that serves pages and covers |
+| `ui/src/library` | Library: grid, list, Bento board, shelf and culture tiles |
+| `ui/src/reader` | Reader: flat views, vertical strip and book |
+| `ui/src/settings`, `ui/src/theme` | Settings and the four themes |
+| `ui/src/i18n` | Interface texts, one folder per language |
+| `scripts` | Maintenance tasks |
+
+The code and its identifiers are in English; comments and internal documents are in Spanish. The
+architecture rules are in [AGENTS.md](AGENTS.md), and the steps to publish a version in
+[docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+### Adding a language
+
+1. Copy `ui/src/i18n/en` and `ui/src/library/culture/en.ts`, translate them, and add the language to
+   `LANGUAGES` in `ui/src/i18n/index.ts`.
+2. Add the language to `crates/core/src/messages.rs`, which holds the engine's messages.
+
+The compiler points out anything left untranslated.
+
+## License
+
+Kioku is released under the [MIT license](LICENSE). The licenses of the libraries it includes are in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+Characters, series and publishers mentioned in the app belong to their respective owners. Kioku is not
+affiliated with any of them.

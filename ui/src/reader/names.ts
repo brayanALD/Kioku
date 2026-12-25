@@ -1,39 +1,18 @@
 // Nombres visibles de las opciones de lectura, comunes al lector y a Configuración.
 import type { PageView } from "../engine";
-import type { Fit } from "../preferences";
+import { t } from "../i18n";
+import { FITS, type PageTransition } from "../preferences";
 import type { Motion } from "../settings/settings";
 import type { StripFit } from "./strip/StripView";
 
-export const FIT_NAMES: Record<Fit, string> = {
-  screen: "Página entera",
-  width: "Ancho",
-  height: "Alto",
-  original: "Tamaño real",
-};
+const options = <T extends string>(values: readonly T[], names: Record<T, string>) =>
+  values.map((value) => [value, names[value]] as const);
 
-export const STRIP_FIT_NAMES: Record<StripFit, string> = {
-  comfort: "Cómodo",
-  window: "Toda la ventana",
-  original: "Tamaño real",
-};
-
-export const VIEW_NAMES = [
-  ["single", "Una página"],
-  ["double", "Dos páginas"],
-  ["book", "Libro"],
-  ["strip", "Vertical"],
-] as const satisfies readonly (readonly [PageView, string])[];
-
+export const viewOptions = () => options<PageView>(["single", "double", "book", "strip"], t.reader.views);
+export const fitOptions = () => options(FITS, t.reader.fits);
+export const stripFitOptions = () => options<StripFit>(["comfort", "window", "original"], t.reader.stripFits);
 /** Lo que se mueve solo: lo que pida Windows, siempre o nunca. */
-export const MOVEMENT_OPTIONS = [
-  ["system", "Según Windows"],
-  ["on", "Siempre"],
-  ["off", "Nunca"],
-] as const satisfies readonly (readonly [Motion, string])[];
-
-export const TRANSITION_OPTIONS = [
-  ["system", "Según Windows"],
-  ["on", "Deslizar"],
-  ["fade", "Fundir"],
-  ["off", "Ninguna"],
-] as const;
+export const movementOptions = () => options<Motion>(["system", "on", "off"], t.reader.movement);
+export const transitionOptions = () => options<PageTransition>(["system", "on", "fade", "off"], t.reader.transitions);
+/** Sentido de lectura, como texto para poder elegirlo. */
+export const directionOptions = () => [["ltr", t.common.westernWay] as const, ["rtl", t.common.mangaWay] as const];

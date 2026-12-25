@@ -1,6 +1,7 @@
 // Filtros combinables de la biblioteca. No conoce React.
 import type { Collection, Comic } from "../engine";
-import { collator, isFinished } from "./collection";
+import { collator, t } from "../i18n";
+import { isFinished } from "./collection";
 import { maybeManga } from "./manga";
 import { FIELDS, plain, valuesOf, type Field } from "./places";
 
@@ -15,37 +16,27 @@ export type Filters = Readonly<Partial<Record<Criterion, readonly string[]>>>;
 
 export const NO_FILTERS: Filters = {};
 
-export const CRITERION_NAMES: Record<Criterion, string> = {
-  state: "Estado",
-  favorite: "Favoritos",
-  file: "Archivo",
-  kind: "Sentido",
-  format: "Formato",
-  collection: "Colección",
-  series: "Serie",
-  author: "Autor",
-  publisher: "Editorial",
-  genre: "Género",
-};
+export const STATES = ["unread", "reading", "read"] as const;
+export type State = (typeof STATES)[number];
 
-export const STATES = [
-  ["unread", "Sin leer"],
-  ["reading", "En curso"],
-  ["read", "Leídos"],
-] as const;
-export type State = (typeof STATES)[number][0];
-
-const NAMES: Partial<Record<Criterion, Record<string, string>>> = {
-  state: Object.fromEntries(STATES),
-  favorite: { yes: "Favoritos" },
-  file: { lost: "No están en su sitio" },
-  kind: { manga: "Manga", western: "Occidental", maybe: "Parecen manga" },
-};
+/** Cómo se lee un valor que no es un dato del cómic. */
+function nameOf(criterion: Criterion, key: string): string {
+  const { common, library } = t;
+  const names: Partial<Record<Criterion, Record<string, string>>> = {
+    state: library.filters.states,
+    favorite: { yes: common.favorites },
+    file: { lost: library.filters.file },
+    kind: { manga: common.manga, western: common.western, maybe: library.filters.maybeManga },
+    format: { [FOLDER]: library.folderFormat },
+  };
+  return names[criterion]?.[key] ?? key;
+}
 
 /** Empezado es haberlo abierto; terminado, haber llegado al final alguna vez. */
 export const stateOf = (comic: Comic): State =>
   isFinished(comic) ? "read" : comic.readOrder === null ? "unread" : "reading";
 
+const FOLDER = "folder";
 const FORMATS: Record<string, string> = {
   cbz: "CBZ",
   zip: "CBZ",
@@ -60,8 +51,11 @@ const FORMATS: Record<string, string> = {
 /** Formato por su extensión. Lo que no la tiene es una carpeta de imágenes. */
 export function formatOf({ path }: Comic): string {
   const name = path.split(/[\\/]/).pop() ?? "";
-  return FORMATS[name.split(".").pop()?.toLowerCase() ?? ""] ?? "Carpeta";
+  return FORMATS[name.split(".").pop()?.toLowerCase() ?? ""] ?? FOLDER;
 }
+
+/** El formato, tal como se lee. */
+export const formatName = (comic: Comic) => nameOf("format", formatOf(comic));
 
 /** Colecciones de cada cómic, por su número. */
 export type Membership = ReadonlyMap<number, readonly Collection[]>;
@@ -93,7 +87,7 @@ function keyOf(name: string): string {
 }
 
 function valuesFor(comic: Comic, criterion: Criterion, membership: Membership): Value[] {
-  const named = (key: string) => [{ key, name: NAMES[criterion]?.[key] ?? key }];
+  const named = (key: string) => [{ key, name: nameOf(criterion, key) }];
   switch (criterion) {
     case "state":
       return named(stateOf(comic));
@@ -194,7 +188,7 @@ export function activeFilters(
     return (filters[criterion] ?? []).map((key) => ({
       criterion,
       key,
-      name: names.get(key) ?? NAMES[criterion]?.[key] ?? key,
+      name: names.get(key) ?? nameOf(criterion, key),
     }));
   });
 }

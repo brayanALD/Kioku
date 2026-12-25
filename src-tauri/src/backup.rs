@@ -8,14 +8,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use comic_core::io_reason;
+use comic_core::{
+    io_reason,
+    messages::{self, IMPORT_RUNNING},
+};
 use comic_library::{Backup, LibraryError, RestoreMode, Restored};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
-    commands::{IMPORT_RUNNING, into_path, with_library},
+    commands::{into_path, with_library},
     state::{AppState, lock},
 };
 
@@ -100,8 +103,8 @@ pub fn export_backup(
     let Some(file) = app
         .dialog()
         .file()
-        .set_title("Guardar una copia de seguridad")
-        .add_filter("Copia de Kioku", &[EXTENSION])
+        .set_title(messages::SAVE_BACKUP)
+        .add_filter(messages::BACKUP_FILTER, &[EXTENSION])
         .set_file_name(format!("Kioku {day}.{EXTENSION}"))
         .blocking_save_file()
     else {
@@ -119,8 +122,8 @@ pub fn choose_backup(
     let Some(file) = app
         .dialog()
         .file()
-        .set_title("Elegir una copia de seguridad")
-        .add_filter("Copia de Kioku", &[EXTENSION])
+        .set_title(messages::CHOOSE_BACKUP)
+        .add_filter(messages::BACKUP_FILTER, &[EXTENSION])
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -148,8 +151,9 @@ fn save(
     let backup = with_library(state, |library| library.backup(preferences))?;
     let bytes = backup.to_bytes();
     let file = with_extension(file)?;
+    let _writing = lock(&state.writing);
     write_whole(&file, &bytes)
-        .map_err(|error| format!("No se pudo guardar la copia: {}.", io_reason(&error)))?;
+        .map_err(|error| messages::BACKUP_NOT_SAVED.with(io_reason(&error)))?;
     Ok(SavedBackup {
         name: name_of(&file),
         comics: backup.comic_count(),
@@ -177,7 +181,7 @@ fn read(state: &AppState, file: &Path) -> Result<BackupPreview, String> {
 fn restore(state: &AppState, mode: Mode) -> Result<RestoredBackup, String> {
     let _permit = state.import.start().ok_or(IMPORT_RUNNING)?;
     let Some(backup) = lock(&state.backup).take() else {
-        return Err("Vuelve a elegir la copia.".into());
+        return Err(messages::CHOOSE_BACKUP_AGAIN.into());
     };
     let mode = match mode {
         Mode::Merge => RestoreMode::Merge,
@@ -198,7 +202,7 @@ fn undo(state: &AppState) -> Result<(), String> {
     let _permit = state.import.start().ok_or(IMPORT_RUNNING)?;
     let file = state.data_dir.join(BEFORE_RESTORE);
     if !file.is_file() {
-        return Err("Ya no está la biblioteca anterior.".into());
+        return Err(messages::NO_PREVIOUS_LIBRARY.into());
     }
     state
         .library()?
@@ -219,7 +223,7 @@ fn with_extension(file: &Path) -> Result<PathBuf, String> {
     let file = PathBuf::from(name);
     // El diálogo preguntó por otro nombre: este no se ha dado permiso para sustituirlo.
     if file.exists() {
-        return Err(format!("Ya hay un archivo llamado {}.", name_of(&file)));
+        return Err(messages::FILE_EXISTS.with(name_of(&file)));
     }
     Ok(file)
 }
@@ -238,9 +242,9 @@ fn read_limited(file: &Path) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     fs::File::open(file)
         .and_then(|file| file.take(MAX_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(|error| format!("No se pudo leer la copia: {}.", io_reason(&error)))?;
+        .map_err(|error| messages::BACKUP_UNREADABLE.with(io_reason(&error)))?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Ese archivo es demasiado grande para ser una copia de Kioku.".into());
+        return Err(messages::BACKUP_TOO_LARGE.into());
     }
     Ok(bytes)
 }

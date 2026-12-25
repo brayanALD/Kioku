@@ -1,9 +1,12 @@
 import { Pin, Play } from "lucide-react";
 import { memo } from "react";
 import { coverUrl, type Comic } from "../../engine";
+import { t } from "../../i18n";
+import { useLanguage } from "../../i18n/language";
 import { SmallImage } from "../../SmallImage";
 import { isUnderway, readingStatus } from "../collection";
 import { Cover } from "../Cover";
+import { CultureTile } from "../culture/CultureTile";
 import { groupStatus, nextIn } from "../ComicList";
 import { contentName, type Content } from "./content";
 import type { Slot } from "./layout";
@@ -27,10 +30,16 @@ interface Props {
 
 /** Interior de una tarjeta. El título nunca se escribe encima de la portada. */
 export const BentoTile = memo(function BentoTile({ content, shape, featured, large }: Props) {
+  // Se recuerda lo dibujado: hay que decirle que el idioma ha cambiado.
+  useLanguage();
+  if (content.kind === "culture") return <CultureTile card={content.card} />;
   const name = contentName(content);
+  const text = t.library.bento;
+  /** Qué es un grupo: una serie, un autor, una colección… */
+  const type = content.kind !== "group" ? "" : content.type === "collection" ? t.common.collection : t.common.fields[content.type];
   const title = (
     <strong className="tile-title">
-      {featured && <Pin aria-label="Destacado" />}
+      {featured && <Pin aria-label={text.featured} />}
       {name}
     </strong>
   );
@@ -43,12 +52,12 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
           <SmallImage src={coverUrl(comic)} />
         </span>
         <span className="tile-text">
-          <span className="tile-note">{current ? "Continuar leyendo" : comic.details.author || comic.details.series}</span>
+          <span className="tile-note">{current ? t.library.sidebar.continueReading : comic.details.author || comic.details.series}</span>
           {title}
           <span className="tile-note">{readingStatus(comic)}</span>
           <span className="button primary">
             <Play />
-            {isUnderway(comic) ? "Seguir leyendo" : "Leer"}
+            {isUnderway(comic) ? text.keepReading : text.read}
           </span>
         </span>
         <Cover key={comic.id} comic={comic} large={large} fitted />
@@ -61,7 +70,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
         <span className="tile-text">
           {title}
           <span className="tile-note">
-            {content.type} · {groupStatus(content.comics)}
+            {type} · {groupStatus(content.comics)}
           </span>
         </span>
         <Fan comics={content.comics} />
@@ -77,7 +86,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
       {content.kind === "group" && shape === "small" && <span className="tile-count">{content.comics.length}</span>}
       <span className="tile-text">
         {title}
-        {shape === "medium" && content.kind === "group" && <span className="tile-note">{content.type}</span>}
+        {shape === "medium" && content.kind === "group" && <span className="tile-note">{type}</span>}
         <span className="tile-note">{status}</span>
       </span>
     </>

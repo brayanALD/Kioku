@@ -1,14 +1,16 @@
 // Decide qué tarjetas se ven: las elegidas, o una propuesta automática, y el resto.
 import type { Collection, Comic, Layout, Tile, TileSize, TileTarget } from "../../engine";
 import { isFinished } from "../collection";
+import type { Card } from "../culture/choose";
 import { comicsIn, groupBy, plain, valuesOf, type Field, type Group, type Place } from "../places";
 import { toContinue } from "../series";
 import { DEFAULTS, MIN_COLUMNS, targetKey } from "./layout";
 
-/** Lo que dibuja una tarjeta: un cómic, o un grupo que lleva a otro lugar. */
+/** Lo que dibuja una tarjeta: un cómic, un grupo que lleva a otro lugar o una ficha de cultura. */
 export type Content =
   | { kind: "comic"; comic: Comic; current: boolean }
-  | { kind: "group"; name: string; type: string; comics: Comic[]; place: Place };
+  | { kind: "group"; name: string; type: Field | "collection"; comics: Comic[]; place: Place }
+  | { kind: "culture"; card: Card };
 
 export interface Item {
   key: string;
@@ -43,12 +45,10 @@ export function readShelf(comics: Comic[], collections: Collection[]): Shelf {
   };
 }
 
-const TYPES: Record<Field, string> = { series: "Serie", author: "Autor", publisher: "Editorial", genre: "Género" };
-
 const groupContent = ({ name, comics }: Group, field: Field): Content => ({
   kind: "group",
   name,
-  type: TYPES[field],
+  type: field,
   comics,
   place: { kind: "group", field, value: name },
 });
@@ -71,12 +71,15 @@ export function contentOf(target: TileTarget, shelf: Shelf): Content | null {
       if (!collection) return null;
       const place: Place = { kind: "collection", id: collection.id };
       const comics = comicsIn(place, [...shelf.comics.values()], shelf.collections);
-      return { kind: "group", name: collection.name, type: "Colección", comics, place };
+      return { kind: "group", name: collection.name, type: "collection", comics, place };
     }
   }
 }
 
-export const contentName = (content: Content) => (content.kind === "comic" ? content.comic.title : content.name);
+export function contentName(content: Content): string {
+  if (content.kind === "culture") return content.card.name;
+  return content.kind === "comic" ? content.comic.title : content.name;
+}
 
 const newest = (comics: Comic[]) => Math.max(...comics.map((comic) => comic.id));
 const lastRead = (comics: Comic[]) => Math.max(...comics.map((comic) => comic.readOrder ?? 0));
@@ -132,7 +135,7 @@ export function flow(contents: Content[], readable = false): Item[] {
     const target: TileTarget | null =
       content.kind === "comic"
         ? { kind: "comic", value: content.comic.id }
-        : content.place.kind === "group" && content.place.field === "series"
+        : content.kind === "group" && content.place.kind === "group" && content.place.field === "series"
           ? { kind: "series", value: content.name }
           : null;
     const small = content.kind === "comic" && !readable;

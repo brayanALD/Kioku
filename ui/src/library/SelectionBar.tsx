@@ -2,6 +2,7 @@ import { Check, FolderMinus, FolderPlus, MoveLeft, MoveRight, Pencil, Plus, Rota
 import { useState, type ReactNode } from "react";
 import { Menu } from "../controls/Menu";
 import type { Collection, Comic, SharedDetails } from "../engine";
+import { t } from "../i18n";
 import { isFinished, isUnderway } from "./collection";
 import { SharedDetailsDialog } from "./SharedDetailsDialog";
 
@@ -34,29 +35,29 @@ interface Doubt {
   onConfirm: () => void;
 }
 
-const many = (count: number) => (count === 1 ? "1 cómic" : `${count} cómics`);
-
 /** Acciones sobre todos los cómics elegidos. Ocupa el sitio de los filtros. */
 export function SelectionBar(props: Props) {
   const { comics, hidden, shown, collections, inside, onAll, onClear, onRead, onFavorite } = props;
   const [doubt, setDoubt] = useState<Doubt | null>(null);
   const [editing, setEditing] = useState(false);
   const count = comics.length;
+  const { common } = t;
+  const texts = t.library.selection;
 
   /** Cambiar el estado de un cómic a medias pierde la página por la que se iba. */
   function mark(read: boolean) {
     const halfway = comics.filter(isUnderway).length;
     if (halfway === 0) return onRead(read);
     setDoubt({
-      text: `${halfway === 1 ? "Uno está" : `${halfway} están`} a medias: se perderá la página por la que ibas.`,
-      action: read ? "Marcar como leídos" : "Marcar como no leídos",
+      text: texts.halfway(halfway),
+      action: read ? texts.markRead : texts.markUnread,
       onConfirm: () => onRead(read),
     });
   }
 
   if (doubt) {
     return (
-      <div className="selection-bar" role="alertdialog" aria-label="Confirmar">
+      <div className="selection-bar" role="alertdialog" aria-label={common.confirm}>
         <strong>{doubt.text}</strong>
         <button
           className="button danger"
@@ -68,75 +69,75 @@ export function SelectionBar(props: Props) {
           {doubt.action}
         </button>
         <button className="button" autoFocus onClick={() => setDoubt(null)}>
-          Cancelar
+          {common.cancel}
         </button>
       </div>
     );
   }
   return (
-    <div className="selection-bar" role="toolbar" aria-label="Cómics seleccionados">
+    <div className="selection-bar" role="toolbar" aria-label={texts.title}>
       <strong role="status">
-        {count === 0 ? "Elige cómics" : count === 1 ? "1 seleccionado" : `${count} seleccionados`}
-        {hidden > 0 && <small> · {hidden === 1 ? "1 no se ve" : `${hidden} no se ven`} ahora</small>}
+        {count === 0 ? texts.choose : texts.chosen(count)}
+        {hidden > 0 && <small> · {texts.hidden(hidden)}</small>}
       </strong>
       {shown > count - hidden && (
-        <button className="chip" title="Elegir todos los que se ven (Ctrl + A)" onClick={onAll}>
-          Todos ({shown})
+        <button className="chip" title={texts.allHint} onClick={onAll}>
+          {texts.all(shown)}
         </button>
       )}
       <div className="selection-actions">
         <Menu
           icon={Check}
-          label="Estado"
+          label={texts.state}
           disabled={count === 0}
           items={[
-            { icon: Check, label: "Marcar como leídos", onSelect: () => mark(true), disabled: comics.every(isFinished) },
-            { icon: RotateCcw, label: "Marcar como no leídos", onSelect: () => mark(false) },
+            { icon: Check, label: texts.markRead, onSelect: () => mark(true), disabled: comics.every(isFinished) },
+            { icon: RotateCcw, label: texts.markUnread, onSelect: () => mark(false) },
           ]}
         />
         <Menu
           icon={FolderPlus}
-          label="Organizar"
+          label={common.organize}
           disabled={count === 0}
           items={[
-            { icon: Star, label: "Añadir a favoritos", onSelect: () => onFavorite(true) },
-            { icon: StarOff, label: "Quitar de favoritos", onSelect: () => onFavorite(false) },
+            { icon: Star, label: texts.addFavorites, onSelect: () => onFavorite(true) },
+            { icon: StarOff, label: texts.removeFavorites, onSelect: () => onFavorite(false) },
             ...collections
               .filter((collection) => collection !== inside)
-              .map(({ id, name }) => ({ icon: FolderPlus, label: `Añadir a ${name}`, onSelect: () => props.onAdd(id) })),
-            { icon: Plus, label: "Nueva colección…", onSelect: props.onNewCollection },
+              .map(({ id, name }) => ({ icon: FolderPlus, label: texts.addTo(name), onSelect: () => props.onAdd(id) })),
+            { icon: Plus, label: common.newCollectionMore, onSelect: props.onNewCollection },
             ...(inside
-              ? [{ icon: FolderMinus, label: `Sacar de ${inside.name}`, onSelect: () => props.onLeave(inside.id) }]
+              ? [{ icon: FolderMinus, label: texts.takeOut(inside.name), onSelect: () => props.onLeave(inside.id) }]
               : []),
           ]}
         />
         <Menu
           icon={Pencil}
-          label="Editar"
+          label={common.edit}
           disabled={count === 0}
           items={[
-            { icon: Pencil, label: "Serie, autor, editorial y género…", onSelect: () => setEditing(true) },
-            { icon: MoveRight, label: "Leer como occidentales", onSelect: () => props.onDirection(false) },
-            { icon: MoveLeft, label: "Leer como manga", onSelect: () => props.onDirection(true) },
+            { icon: Pencil, label: texts.editShared, onSelect: () => setEditing(true) },
+            { icon: MoveRight, label: texts.readWestern, onSelect: () => props.onDirection(false) },
+            { icon: MoveLeft, label: texts.readManga, onSelect: () => props.onDirection(true) },
           ]}
         />
         <button
           className="button"
           disabled={count === 0}
-          title="Quitar de la biblioteca"
+          title={texts.removeHint}
           onClick={() =>
             setDoubt({
-              text: `¿Quitar ${many(count)} de la biblioteca? Se perderán su progreso y sus marcadores. Los archivos no se borran.`,
-              action: `Quitar ${many(count)}`,
+              text: texts.removeAsk(count),
+              action: texts.removeAll(count),
               onConfirm: props.onRemove,
             })
           }
         >
           <Trash2 />
-          <span>Quitar</span>
+          <span>{common.remove}</span>
         </button>
       </div>
-      <button className="button icon-only" aria-label="Dejar de seleccionar" title="Dejar de seleccionar (Esc)" onClick={onClear}>
+      <button className="button icon-only" aria-label={texts.leave} title={texts.leaveKey} onClick={onClear}>
         <X />
       </button>
       {editing && (

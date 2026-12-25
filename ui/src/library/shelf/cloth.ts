@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { coverUrl, type Comic } from "../../engine";
 import type { Color } from "../../reader/book/renderer";
 import { parseHex, toHex } from "../../theme/color";
+import { beforeClosing } from "../../window/closing";
 import { clothColor, PLAIN } from "./tone";
 
 const STORAGE_KEY = "kioku.cloths";
@@ -40,11 +41,17 @@ function keep(key: string, color: Color) {
   known.set(key, color);
   for (const listener of listeners.get(key) ?? []) listener();
   clearTimeout(saving);
-  saving = setTimeout(() => {
-    const colors = [...known].map(([name, [r, g, b]]) => [name, toHex([r * 255, g * 255, b * 255])]);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(colors)));
-  }, SAVE_MS);
+  saving = setTimeout(save, SAVE_MS);
 }
+
+function save() {
+  clearTimeout(saving);
+  if (saving === undefined) return;
+  saving = undefined;
+  const colors = [...known].map(([name, [r, g, b]]) => [name, toHex([r * 255, g * 255, b * 255])]);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(colors)));
+}
+beforeClosing(save);
 
 async function look() {
   // Primero lo último pedido, que es lo que se está viendo.

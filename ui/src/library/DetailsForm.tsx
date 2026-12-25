@@ -1,14 +1,15 @@
 import { useState } from "react";
 import type { Comic, ComicDetails } from "../engine";
+import { t } from "../i18n";
 
-const FIELDS: { name: keyof ComicDetails; label: string; short?: boolean }[] = [
-  { name: "series", label: "Serie" },
-  { name: "volume", label: "Volumen", short: true },
-  { name: "number", label: "Número", short: true },
-  { name: "title", label: "Título" },
-  { name: "author", label: "Autor" },
-  { name: "publisher", label: "Editorial" },
-  { name: "genre", label: "Género" },
+const FIELDS: { name: keyof ComicDetails; short?: boolean }[] = [
+  { name: "series" },
+  { name: "volume", short: true },
+  { name: "number", short: true },
+  { name: "title" },
+  { name: "author" },
+  { name: "publisher" },
+  { name: "genre" },
 ];
 
 interface Props {
@@ -29,9 +30,9 @@ export function DetailsForm({ comic, onSave, onDetect, onCancel }: Props) {
         onSave(details);
       }}
     >
-      {FIELDS.map(({ name, label, short }, index) => (
+      {FIELDS.map(({ name, short }, index) => (
         <label key={name} className={short ? "short" : undefined}>
-          {label}
+          {t.common.fields[name]}
           <input
             className="field"
             value={details[name]}
@@ -41,14 +42,14 @@ export function DetailsForm({ comic, onSave, onDetect, onCancel }: Props) {
           />
         </label>
       ))}
-      <p>Se guarda solo en Kioku. Separa varios autores o géneros con comas.</p>
-      <button className="button primary">Guardar</button>
+      <p>{t.library.details.formHint}</p>
+      <button className="button primary">{t.common.save}</button>
       <button type="button" className="button" onClick={onCancel}>
-        Cancelar
+        {t.common.cancel}
       </button>
       {comic.edited && (
         <button type="button" className="button" onClick={onDetect}>
-          Volver a los datos detectados
+          {t.library.details.detect}
         </button>
       )}
     </form>

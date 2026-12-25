@@ -1,13 +1,60 @@
+# Compilación y dependencias.
 /target/
 node_modules/
 /dist/
 /src-tauri/gen/
-*.log
+*.tsbuildinfo
+coverage/
+
+# Instaladores y programas compilados: se publican en Releases, no aquí.
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# Datos de quien usa Kioku: biblioteca, copias de seguridad y cómics propios.
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.kioku
+*.part
+*.cbz
+*.cbr
+*.cb7
+*.cbt
+*.pdf
+# Los de crates/formats/tests/data son de prueba y sí hacen falta.
+!/crates/**/tests/data/**
+
+# Configuración privada y claves.
 .env
 .env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
 .claude/settings.local.json
+.claude/worktrees/
+
+# Registros y temporales.
+*.log
+*.tmp
+*.bak
+*.orig
+*~
+
+# Editores y sistema operativo.
+.idea/
+.vscode/
+*.swp
+*.code-workspace
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Auditorías: las capturas muestran rutas del equipo.
 /auditoria/

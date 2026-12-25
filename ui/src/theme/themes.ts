@@ -5,13 +5,6 @@ export const THEMES = ["dark", "light", "glass-dark", "glass-light"] as const;
 export type Theme = (typeof THEMES)[number];
 export type Tone = "dark" | "light";
 
-export const THEME_NAMES: Record<Theme, string> = {
-  dark: "Oscuro",
-  light: "Claro",
-  "glass-dark": "Cristal oscuro",
-  "glass-light": "Cristal claro",
-};
-
 export const toneOf = (theme: Theme): Tone => (theme === "dark" || theme === "glass-dark" ? "dark" : "light");
 export const isGlass = (theme: Theme) => theme === "glass-dark" || theme === "glass-light";
 
@@ -65,9 +58,9 @@ export function accentShades(accent: string, theme: Theme) {
 }
 
 export const ACCENTS = [
-  { name: "Bermellón", color: "#d4371f" },
-  { name: "Océano", color: "#0f6f8c" },
-  { name: "Bosque", color: "#2f7a43" },
-  { name: "Ciruela", color: "#93336f" },
-  { name: "Grafito", color: "#55525c" },
+  { id: "vermilion", color: "#d4371f" },
+  { id: "ocean", color: "#0f6f8c" },
+  { id: "forest", color: "#2f7a43" },
+  { id: "plum", color: "#93336f" },
+  { id: "graphite", color: "#55525c" },
 ] as const;

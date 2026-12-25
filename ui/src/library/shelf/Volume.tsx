@@ -1,6 +1,7 @@
 import { Check, FileX } from "lucide-react";
 import { memo, useState, type CSSProperties } from "react";
 import { coverUrl, type Comic } from "../../engine";
+import { t } from "../../i18n";
 import { SmallImage } from "../../SmallImage";
 import { isUnderway, readingStatus } from "../collection";
 import { useCoverRatio } from "../Cover";
@@ -79,7 +80,7 @@ export const Volume = memo(function Volume(props: Props) {
         )}
       </button>
       {(comic.lost || comic.finished) && as === "spine" && (
-        <span className="spine-read" title={comic.lost ? "Falta su archivo" : "Leído"}>
+        <span className="spine-read" title={comic.lost ? t.library.status.lost : t.library.status.read}>
           {comic.lost ? <FileX /> : <Check />}
         </span>
       )}
@@ -114,13 +115,13 @@ function Front({ comic, box }: { comic: Comic; box: Box }) {
         <SmallImage src={coverUrl(comic)} onSize={onSize} onError={() => setFailedPath(comic.path)} />
       )}
       {comic.lost && (
-        <span className="cover-lost" title="Falta su archivo">
+        <span className="cover-lost" title={t.library.status.lost}>
           <FileX />
         </span>
       )}
       {part > 0 && <span className="ribbon" style={{ height: `${18 + part * 70}%` }} />}
       {comic.finished && part === 0 && (
-        <span className="front-read" title="Leído">
+        <span className="front-read" title={t.library.status.read}>
           <Check />
         </span>
       )}

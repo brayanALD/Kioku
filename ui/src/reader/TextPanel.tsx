@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { t } from "../i18n";
 import type { TextSearch } from "./useTextSearch";
 
 /** Espera desde la última tecla: buscar en cientos de páginas no es instantáneo. */
@@ -20,6 +21,7 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
     const timer = window.setTimeout(() => void search(typed), TYPING_MS);
     return () => window.clearTimeout(timer);
   }, [typed]);
+  const texts = t.reader.text;
   const finished = done === pageCount || hits.length > 0;
 
   return (
@@ -28,8 +30,8 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
         <Search />
         <input
           type="search"
-          placeholder="Buscar en el texto"
-          aria-label="Buscar en el texto"
+          placeholder={texts.search}
+          aria-label={texts.search}
           autoFocus
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
@@ -44,27 +46,27 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
         <div className="text-found" role="status">
           <span>
             {hits.length > 0
-              ? `${current + 1} de ${hits.length}`
+              ? texts.found(current + 1, hits.length)
               : !finished
-                ? `Buscando… página ${done} de ${pageCount}`
+                ? texts.searching(done, pageCount)
                 : blank
-                  ? "Este PDF son imágenes: no guarda texto en el que buscar."
-                  : "No aparece en el texto."}
+                  ? texts.onlyImages
+                  : texts.nothing}
           </span>
           {hits.length > 1 && (
             <>
               <button
                 className="button icon-only"
-                aria-label="Resultado anterior"
-                title="Resultado anterior (Mayús + Intro)"
+                aria-label={texts.previous}
+                title={texts.previousKey}
                 onClick={() => onHit((current - 1 + hits.length) % hits.length)}
               >
                 <ChevronUp />
               </button>
               <button
                 className="button icon-only"
-                aria-label="Resultado siguiente"
-                title="Resultado siguiente (Intro)"
+                aria-label={texts.next}
+                title={texts.nextKey}
                 onClick={() => onHit((current + 1) % hits.length)}
               >
                 <ChevronDown />
@@ -77,7 +79,7 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
         {hits.map(({ page, snippet: [before, match, after] }, index) => (
           <li key={index}>
             <button aria-current={index === current || undefined} onClick={() => onHit(index)}>
-              <small>Página {page + 1}</small>
+              <small>{t.reader.page(page + 1)}</small>
               <span>
                 {before} <mark>{match}</mark> {after}
               </span>

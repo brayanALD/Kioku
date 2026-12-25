@@ -1,6 +1,7 @@
 import { Check, FileX, Star } from "lucide-react";
 import { useState } from "react";
 import { coverUrl, type Comic } from "../engine";
+import { t } from "../i18n";
 import { LARGE_WIDTH, SmallImage } from "../SmallImage";
 import { isFinished, partRead } from "./collection";
 
@@ -59,17 +60,17 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
         />
       )}
       {comic.lost && (
-        <span className="cover-lost" title="Falta su archivo">
+        <span className="cover-lost" title={t.library.status.lost}>
           <FileX />
         </span>
       )}
       {!plain && comic.favorite && (
-        <span className="cover-favorite" role="img" aria-label="Favorito">
+        <span className="cover-favorite" role="img" aria-label={t.library.status.favorite}>
           <Star fill="currentColor" />
         </span>
       )}
       {!plain && isFinished(comic) && (
-        <span className="cover-read" title="Leído">
+        <span className="cover-read" title={t.library.status.read}>
           <Check />
         </span>
       )}

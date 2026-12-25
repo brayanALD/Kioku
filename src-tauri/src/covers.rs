@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use comic_core::messages;
 use comic_formats::{ComicSource, PageImage};
 use comic_imaging::{COVER, Front, LARGE_COVER, NEARBY, dimensions, front_of, is_strip};
 
@@ -43,7 +44,7 @@ pub fn cover(state: &AppState, comic_id: i64, large: bool) -> Result<PageImage, 
     let mut source = open_source(&comic.path).map_err(|error| error.to_string())?;
     let (index, page) = (0..source.page_count().min(ATTEMPTS))
         .find_map(|index| Some((index, source.read_page(index).ok()?)))
-        .ok_or("Ninguna de las primeras páginas se puede leer.")?;
+        .ok_or(messages::NO_READABLE_PAGE)?;
     let (front, kind) = find_front(&mut *source, index, &page, manga);
     // AVIF y otras variantes que no sabemos reducir: las mostrará la propia ventana.
     let Ok(bytes) = comic_imaging::cover(&page.bytes, size, front) else {

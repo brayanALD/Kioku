@@ -2,6 +2,7 @@ import { Minus, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Slider } from "../controls/Slider";
 import { Switch } from "../controls/Switch";
+import { locale, t } from "../i18n";
 import { isHex, MIN_CONTRAST } from "../theme/color";
 import {
   defaultMesh,
@@ -24,7 +25,6 @@ const MOVES: Record<string, readonly [number, number]> = {
   ArrowUp: [0, -KEY_STEP],
   ArrowDown: [0, KEY_STEP],
 };
-const NUMBER = new Intl.NumberFormat("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 interface Props {
   tone: Tone;
@@ -67,8 +67,12 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
     setPoint(index, { x: clamp(point.x + move[0]), y: clamp(point.y + move[1]) });
   }
 
+  const { common } = t;
+  const text = t.settings.mesh;
   const contrast = meshContrast(mesh, tone);
+  const ratio = (Math.floor(contrast * 10) / 10).toLocaleString(locale(), { minimumFractionDigits: 1 });
   const own = saved.filter((item) => item.tone === tone);
+  const presets = PRESETS[tone].map(({ id, mesh: preset }) => ({ name: text.presets[id], mesh: preset }));
   const same = (other: Mesh) => JSON.stringify(other) === JSON.stringify(mesh);
   const preview = {
     "--mesh": meshBackground(mesh),
@@ -80,19 +84,19 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
   return (
     <div className="mesh-editor">
       <div className="mesh-canvas">
-        <p>Arrastra los puntos, o muévelos con las flechas.</p>
+        <p>{text.hint}</p>
         <div ref={area} className="mesh-area" data-theme={`glass-${tone}`} style={preview}>
           <div className="mesh-fill" aria-hidden="true" />
           <div className="mesh-sample surface">
-            <strong>Vista previa</strong>
-            <span>Así se leerá el texto sobre el cristal</span>
+            <strong>{text.preview}</strong>
+            <span>{text.previewText}</span>
           </div>
           {mesh.points.map((point, index) => (
             <button
               key={index}
               className="mesh-point"
-              aria-label={`Color ${index + 1}`}
-              title={`Color ${index + 1}`}
+              aria-label={text.color(index + 1)}
+              title={text.color(index + 1)}
               aria-pressed={index === selected}
               style={{ left: `${point.x}%`, top: `${point.y}%`, background: point.color }}
               onPointerDown={(event) => {
@@ -109,18 +113,18 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
           ))}
         </div>
         <p role="status" className={contrast < MIN_CONTRAST ? "mesh-contrast low" : "mesh-contrast"}>
-          <strong>Contraste {NUMBER.format(Math.floor(contrast * 10) / 10)} a 1</strong>
+          <strong>{text.contrast(ratio)}</strong>
           {contrast < MIN_CONTRAST
-            ? "Poco legible. Sube la opacidad del cristal o cambia el color."
-            : "Se lee bien en todo el fondo."}
+            ? text.unreadable
+            : text.readable}
         </p>
       </div>
 
       <div className="mesh-controls">
         <div className="settings-field">
-          <h3>Combinaciones</h3>
+          <h3>{text.combinations}</h3>
           <div className="mesh-presets">
-            {[...PRESETS[tone], ...own].map((preset, index) => (
+            {[...presets, ...own].map((preset, index) => (
               <button
                 key={`${index}-${preset.name}`}
                 className="mesh-preset"
@@ -142,7 +146,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
         </div>
 
         <div className="settings-field">
-          <h3>Colores</h3>
+          <h3>{text.colors}</h3>
           <div className="mesh-colors">
             {mesh.points.map((point, index) => (
               <label
@@ -153,7 +157,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
               >
                 <input
                   type="color"
-                  aria-label={`Cambiar el color ${index + 1}`}
+                  aria-label={text.changeColor(index + 1)}
                   value={point.color}
                   onFocus={() => setSelected(index)}
                   onChange={(event) => isHex(event.target.value) && setPoint(index, { color: event.target.value })}
@@ -162,8 +166,8 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
             ))}
             <button
               className="button icon-only"
-              aria-label="Añadir un color"
-              title="Añadir un color"
+              aria-label={text.addColor}
+              title={text.addColor}
               disabled={mesh.points.length >= MAX_POINTS}
               onClick={() => {
                 const color = mesh.points[selected]?.color ?? "#808080";
@@ -175,8 +179,8 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
             </button>
             <button
               className="button icon-only"
-              aria-label="Quitar el color elegido"
-              title="Quitar el color elegido"
+              aria-label={text.removeColor}
+              title={text.removeColor}
               disabled={mesh.points.length <= MIN_POINTS}
               onClick={() => {
                 set({ points: mesh.points.filter((_, index) => index !== selected) });
@@ -189,36 +193,36 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
         </div>
 
         <Slider
-          label="Intensidad del color"
+          label={text.intensity}
           value={mesh.intensity}
           range={LIMITS.intensity}
           unit="%"
           onChange={(intensity) => set({ intensity })}
         />
         <Slider
-          label="Opacidad del fondo"
+          label={text.opacity}
           value={mesh.opacity}
           range={LIMITS.opacity}
           unit="%"
           onChange={(opacity) => set({ opacity })}
         />
         <Slider
-          label="Desenfoque del cristal"
+          label={text.blur}
           value={mesh.blur}
           range={LIMITS.blur}
           unit="px"
           onChange={(blur) => set({ blur })}
         />
         <Slider
-          label="Opacidad del cristal"
+          label={text.glass}
           value={mesh.glass}
           range={LIMITS.glass}
           unit="%"
           onChange={(glass) => set({ glass })}
         />
         <Switch
-          label="Fondo en movimiento"
-          hint="Los colores se desplazan despacio. Gasta algo más de batería."
+          label={text.motion}
+          hint={text.motionHint}
           checked={draft.meshMotion}
           onChange={(meshMotion) => onDraft({ ...draft, meshMotion })}
         />
@@ -227,11 +231,11 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
           <div className="mesh-actions">
             <button className="button" onClick={() => setName("")}>
               <Save />
-              Guardar combinación
+              {text.save}
             </button>
             <button className="button" disabled={same(defaultMesh(tone))} onClick={() => onMesh(defaultMesh(tone))}>
               <RotateCcw />
-              Restaurar
+              {text.restore}
             </button>
             {own.some((item) => same(item.mesh)) && (
               <button
@@ -244,7 +248,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
                 }
               >
                 <Trash2 />
-                Eliminar esta
+                {text.deleteThis}
               </button>
             )}
           </div>
@@ -264,18 +268,18 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
           >
             <input
               className="field"
-              aria-label="Nombre de la combinación"
-              placeholder="Nombre de la combinación"
+              aria-label={text.name}
+              placeholder={text.name}
               autoFocus
               maxLength={MAX_NAME_LENGTH}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
             <button type="button" className="button" onClick={() => setName(null)}>
-              Cancelar
+              {common.cancel}
             </button>
             <button className="button primary" disabled={name.trim() === ""}>
-              Guardar
+              {common.save}
             </button>
           </form>
         )}

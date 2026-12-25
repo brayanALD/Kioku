@@ -1,0 +1,422 @@
+.welcome {
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  overflow: hidden auto;
+  border: 1px solid var(--control-line);
+  border-radius: 28px;
+  background: var(--control-bottom);
+  color: var(--ink);
+}
+
+.welcome[open] {
+  animation: enter-up calc(200ms * var(--pace)) ease-out;
+}
+
+.welcome::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.welcome-scene {
+  display: grid;
+  place-items: center;
+  height: 15rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--control-line);
+  background:
+    radial-gradient(circle, color-mix(in oklab, var(--accent-solid) 26%, transparent) 1.5px, transparent 1.6px) 0 0 / 14px 14px,
+    var(--sunken);
+}
+
+/* Cada dibujo entra desde el lado del que viene. */
+.welcome-scene > * {
+  animation: enter-side calc(220ms * var(--pace)) ease-out;
+}
+
+.welcome-text {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  /* El alto no cambia de un paso a otro: los botones no se mueven bajo el ratón. */
+  min-height: 11.5rem;
+  align-content: start;
+  padding: 1.5rem 1.75rem 0.5rem;
+}
+
+.welcome h2 {
+  font-size: 1.5rem;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.welcome footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.75rem 1.5rem;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-inline-start: auto;
+}
+
+.welcome-dots {
+  display: flex;
+}
+
+/* El punto es pequeño, pero el sitio donde pulsar no. */
+.welcome-dots button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  cursor: pointer;
+}
+
+.welcome-dots button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--edge);
+  transition: width calc(160ms * var(--pace)), background calc(160ms * var(--pace));
+}
+
+.welcome-dots button:hover::before {
+  background: var(--ink);
+}
+
+.welcome-dots [aria-current]::before {
+  width: 18px;
+  background: var(--accent);
+}
+
+/* --- Dibujos --- */
+
+.scene-cover {
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, transparent 58%, rgb(0 0 0 / 32%) 58%),
+    radial-gradient(circle at 68% 30%, rgb(255 255 255 / 70%) 9%, transparent 10%),
+    oklch(from var(--accent-solid) 0.62 0.12 calc(h + var(--hue)));
+  box-shadow: 0 8px 18px rgb(0 0 0 / 26%);
+}
+
+.scene-covers {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.scene-covers .scene-cover {
+  width: 4.25rem;
+}
+
+.scene-import {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.scene-folder {
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 5.5rem;
+  border: 2px dashed var(--edge);
+  border-radius: 20px;
+}
+
+.scene-folder svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--accent);
+}
+
+.scene-bar {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid var(--control-line);
+  border-radius: 18px;
+  background: var(--control-bottom);
+}
+
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding-inline: 0.625rem;
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.scene-row[data-active] {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.scene-row[data-active] svg:first-child {
+  color: var(--accent);
+}
+
+/* Un renglón de texto que no hace falta leer. */
+.scene-row i {
+  width: 4.5rem;
+  height: 0.5rem;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.scene-row em {
+  width: 1.75rem;
+  height: 0.25rem;
+  margin-inline-start: auto;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent-solid) 60%, var(--sunken) 60%);
+}
+
+.scene-row b {
+  flex: 1;
+}
+
+.scene-library {
+  display: flex;
+  gap: 1rem;
+}
+
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 3.5rem);
+  gap: 0.5rem;
+}
+
+.scene-collections {
+  width: 16rem;
+}
+
+.scene-branch {
+  margin-inline-start: 1.125rem;
+  padding-inline-start: 0.375rem;
+  border-inline-start: 1px solid var(--edge);
+}
+
+.scene-branch .scene-row i {
+  width: 6.5rem;
+}
+
+.scene-branch .scene-row:nth-child(2) i {
+  width: 5rem;
+}
+
+.scene-bento {
+  display: grid;
+  grid-template: repeat(3, 3.375rem) / repeat(5, 3.75rem);
+  gap: 0.5rem;
+}
+
+.scene-bento .scene-cover {
+  aspect-ratio: auto;
+  border-radius: 12px;
+}
+
+.scene-bento .scene-cover:nth-child(1) {
+  grid-area: 1 / 1 / 4 / 3;
+}
+
+.scene-bento .scene-cover:nth-child(2) {
+  grid-area: 1 / 3 / 2 / 5;
+}
+
+.scene-bento .scene-cover:nth-child(3) {
+  grid-area: 1 / 5 / 3 / 6;
+}
+
+.scene-bento .scene-cover:nth-child(4) {
+  grid-area: 2 / 3 / 4 / 4;
+}
+
+.scene-search {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+
+.scene-box,
+.scene-chips b {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--control-line);
+  border-radius: 99px;
+  background: var(--control-bottom);
+}
+
+.scene-box {
+  width: 16rem;
+  height: 2.5rem;
+  padding-inline: 1rem;
+}
+
+.scene-chips {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.scene-chips b {
+  padding: 0.25rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.scene-chips b[data-active] {
+  border-color: var(--accent);
+  background: var(--sunken);
+  color: var(--accent);
+}
+
+.scene-search .scene-cover {
+  width: 3.5rem;
+}
+
+.scene-search .faded {
+  opacity: 0.25;
+}
+
+.scene-reader {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.scene-reader > svg {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--accent);
+}
+
+.scene-page {
+  position: relative;
+  display: grid;
+  grid-template: 1.3fr 1fr 1fr / 1fr 1fr;
+  gap: 0.375rem;
+  width: 8.5rem;
+  height: 12rem;
+  padding: 0.5rem;
+  border-radius: 6px;
+  background: var(--paper-edge);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 34%);
+}
+
+.scene-page i {
+  border-radius: 2px;
+  background: oklch(from var(--accent-solid) 0.62 0.12 calc(h + 200));
+}
+
+.scene-page i:is(:nth-child(1), :nth-child(4)) {
+  grid-column: 1 / -1;
+}
+
+.scene-page i:nth-child(2) {
+  background: oklch(from var(--accent-solid) 0.7 0.1 calc(h + 40));
+}
+
+.scene-page svg {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.25rem;
+  border-radius: 99px;
+  background: var(--control-bottom);
+  color: var(--ink);
+  translate: -50% -50%;
+}
+
+.scene-direction {
+  display: flex;
+  gap: 3rem;
+}
+
+.scene-direction > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+}
+
+.scene-direction .scene-cover {
+  width: 5.75rem;
+}
+
+.scene-direction svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--accent);
+}
+
+.scene-settings {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+}
+
+.scene-themes {
+  display: grid;
+  grid-template-columns: repeat(4, 5rem);
+  gap: 0.75rem;
+}
+
+.scene-themes i {
+  height: 4.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--control-top) 50%, var(--sunken) 50%), var(--paper);
+}
+
+.scene-icons {
+  display: flex;
+  gap: 1rem;
+}
+
+.scene-icons svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.625rem;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--control-bottom);
+  color: var(--accent);
+}
+
+/* En una ventana baja manda el texto. */
+@media (max-height: 36rem) {
+  .welcome-scene {
+    height: 9rem;
+  }
+
+  .welcome-scene > * {
+    zoom: 0.65;
+  }
+
+  .welcome-text {
+    min-height: 9rem;
+    padding-top: 1rem;
+  }
+}

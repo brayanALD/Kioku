@@ -1,40 +1,43 @@
 use std::io;
 
-use comic_core::io_reason;
+use comic_core::{
+    io_reason,
+    messages::{self, Text},
+};
 
 /// Fallos al abrir o leer un cómic, con mensajes listos para mostrar.
 #[derive(Debug, thiserror::Error)]
 pub enum ComicError {
-    #[error("No se encontró el archivo. Puede que se haya movido o borrado.")]
+    #[error("{}", messages::NOT_FOUND)]
     NotFound,
-    #[error("No se pudo leer el archivo: {}.", io_reason(.0))]
+    #[error("{}", messages::FILE_UNREADABLE.with(io_reason(.0)))]
     Io(io::Error),
     /// Error de lectura ya explicado por el proceso que lee los PDF.
-    #[error("No se pudo leer el archivo: {0}.")]
+    #[error("{}", messages::FILE_UNREADABLE.with(.0))]
     Unreadable(String),
-    #[error("El archivo no es un cómic reconocible o está dañado.")]
+    #[error("{}", messages::UNRECOGNIZED)]
     Unrecognized,
-    #[error("Kioku todavía no puede abrir archivos {0}.")]
-    NotSupportedYet(&'static str),
-    #[error("El archivo está dañado o incompleto.")]
+    #[error("{}", messages::NOT_SUPPORTED_YET.with(.0))]
+    NotSupportedYet(Text),
+    #[error("{}", messages::DAMAGED)]
     Damaged,
-    #[error("El cómic está protegido con contraseña.")]
+    #[error("{}", messages::ENCRYPTED)]
     Encrypted,
-    #[error("El cómic está dividido en varias partes. Únelas en un solo archivo para leerlo.")]
+    #[error("{}", messages::MULTI_VOLUME)]
     MultiVolume,
-    #[error("El archivo no contiene imágenes compatibles.")]
+    #[error("{}", messages::NO_PAGES)]
     NoPages,
-    #[error("El archivo contiene demasiados elementos.")]
+    #[error("{}", messages::TOO_MANY_ENTRIES)]
     TooManyEntries,
-    #[error("El archivo supera el tamaño máximo permitido (16 GB).")]
+    #[error("{}", messages::FILE_TOO_LARGE)]
     FileTooLarge,
-    #[error("La página supera el tamaño máximo permitido.")]
+    #[error("{}", messages::PAGE_TOO_LARGE)]
     PageTooLarge,
-    #[error("Este contenido necesita demasiada memoria o demasiado tiempo.")]
+    #[error("{}", messages::TOO_DEMANDING)]
     TooDemanding,
-    #[error("La página solicitada no existe.")]
+    #[error("{}", messages::PAGE_OUT_OF_RANGE)]
     PageOutOfRange,
-    #[error("La página no es una imagen válida.")]
+    #[error("{}", messages::INVALID_IMAGE)]
     InvalidImage,
 }
 

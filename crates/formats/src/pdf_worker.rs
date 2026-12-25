@@ -8,15 +8,19 @@
 
 use std::{
     collections::HashSet,
+    env,
     io::{self, BufReader, Read, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::mpsc::{Receiver, sync_channel},
+    process::{self, Child, ChildStdin, Command, Stdio},
+    sync::mpsc::{Receiver, channel, sync_channel},
     thread,
     time::Duration,
 };
 
-use comic_core::io_reason;
+use comic_core::{
+    io_reason,
+    messages::{LANGUAGE_VARIABLE, Language, language, set_language},
+};
 
 use crate::{
     ComicError, ComicSource, PageImage, PageWord,
@@ -37,7 +41,8 @@ const TEXT: u64 = u64::MAX - 1;
 
 type Reply = Result<PageImage, ComicError>;
 
-/// Atiende peticiones hasta que Kioku cierra la entrada.
+/// Atiende peticiones hasta que Kioku cierra la entrada. Entonces termina el proceso, aunque esté
+/// a mitad de una página: si Kioku se cerrara de golpe, este no debe quedarse solo.
 ///
 /// El archivo se proyecta con `map`. Si se desconecta su unidad, Windows cierra este
 /// proceso, y solo este.
@@ -45,14 +50,31 @@ pub fn serve_pdf<T>(path: &Path, map: MapFile<T>) -> io::Result<()>
 where
     T: AsRef<[u8]> + Send + Sync + 'static,
 {
-    let (mut input, mut output) = (io::stdin().lock(), io::stdout().lock());
+    // Algunos errores los explica este proceso: que lo haga en el idioma de Kioku.
+    if let Some(language) = env::var(LANGUAGE_VARIABLE)
+        .ok()
+        .and_then(|code| Language::from_code(&code))
+    {
+        set_language(language);
+    }
+    let (sender, requests) = channel();
+    thread::spawn(move || {
+        let mut input = io::stdin().lock();
+        while let Ok(Some(request)) = read_request(&mut input) {
+            if sender.send(request).is_err() {
+                return;
+            }
+        }
+        process::exit(0);
+    });
+    let mut output = io::stdout().lock();
     let mut source = match PdfSource::open_mapped(path, map) {
         Ok(source) => source,
         Err(error) => return write_error(&mut output, &error),
     };
     write_ok(&mut output, 0, &(source.page_count() as u64).to_le_bytes())?;
 
-    while let Some((index, limit)) = read_request(&mut input)? {
+    for (index, limit) in requests {
         let plain = |bytes| PageImage {
             mime: MIMES[0],
             bytes,
@@ -153,6 +175,7 @@ impl Worker {
         command
             .arg(PDF_WORKER_ARGUMENT)
             .arg(path)
+            .env(LANGUAGE_VARIABLE, language().code())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         #[cfg(windows)]

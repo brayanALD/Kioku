@@ -118,6 +118,137 @@
   font-weight: 700;
 }
 
+/* Lo que se pliega lleva una flecha que gira. */
+.nav-fold,
+.nav-toggle {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav-fold {
+  flex: 1;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  margin-inline-start: -0.4375rem;
+  padding-inline: 0.4375rem;
+}
+
+.nav-toggle {
+  justify-content: center;
+  width: 2rem;
+  height: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+}
+
+:is(.nav-fold, .nav-toggle):disabled {
+  cursor: default;
+}
+
+.nav-toggle:disabled {
+  visibility: hidden;
+}
+
+:is(.nav-fold, .nav-toggle):not(:disabled):hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+:is(.nav-fold, .nav-toggle):active:not(:disabled) {
+  background: var(--sunken);
+}
+
+:is(.nav-fold, .nav-toggle) .lucide {
+  width: 1rem;
+  height: 1rem;
+  transition: rotate calc(120ms * var(--pace));
+}
+
+:is(.nav-fold, .nav-toggle)[aria-expanded="true"] .lucide {
+  rotate: 90deg;
+}
+
+.nav-branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.nav-branch .nav-item {
+  padding-inline-end: 0.375rem;
+}
+
+/* Cuelgan de su colección: una línea fina lo deja claro. */
+.nav-contents {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0.125rem 0 0.375rem 1.3125rem;
+  padding-inline-start: 0.5rem;
+  border-inline-start: 1px solid var(--edge);
+  animation: enter-up calc(140ms * var(--pace)) ease-out;
+}
+
+.nav-contents button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nav-contents button > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-contents button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.nav-contents button:active {
+  background: var(--sunken);
+}
+
+.nav-contents .lucide {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.nav-contents .cover-progress {
+  position: static;
+  flex: none;
+  width: 2rem;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--sunken);
+}
+
+.nav-contents .nav-all {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .continue {
   display: flex;
   gap: 0.75rem;
@@ -172,29 +303,6 @@
   width: auto;
 }
 
-.theme-dots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding-inline: 4px;
-}
-
-.theme-dots button {
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.theme-dots button:hover {
-  border-color: var(--ink);
-}
-
-.theme-dots button:active {
-  scale: 0.95;
-}
-
 /* En una ventana baja, lo que se necesita es ver las secciones. */
 @media (max-height: 40rem) {
   .sidebar {
@@ -202,34 +310,9 @@
     padding-top: 12px;
   }
 
-  .theme-dots button {
-    height: 28px;
-  }
-
   .sidebar-foot {
     gap: 0.5rem;
   }
-}
-
-.theme-dots [aria-pressed="true"] {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.theme-dots .to-dark {
-  background: #1c1c1f;
-}
-
-.theme-dots .to-light {
-  background: #f2f1f4;
-}
-
-.theme-dots .to-glass-dark {
-  background: linear-gradient(135deg, #b5331f, #0f677e 55%, #2c3f9a);
-}
-
-.theme-dots .to-glass-light {
-  background: linear-gradient(135deg, #ff9d86, #ffd78a 45%, #86d0de);
 }
 
 .library-main {

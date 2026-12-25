@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use comic_core::{ComicFormat, Details};
+use comic_core::{
+    ComicFormat, Details,
+    messages::{self, IMPORT_RUNNING, Language},
+};
 use comic_library::{
     Collection, Comic, DetailsChange, Library, LibraryError, PageView, Places, Presence, Progress,
     ReadingMode,
@@ -23,7 +26,6 @@ use crate::{
     state::{AppState, Located, PageSize},
 };
 
-pub const IMPORT_RUNNING: &str = "Kioku está añadiendo cómics. Espera a que termine.";
 const COMIC_EXTENSIONS: &[&str] = &["cbz", "zip", "cbr", "rar", "cbt", "cb7", "7z", "pdf"];
 
 #[derive(Serialize)]
@@ -209,6 +211,15 @@ impl From<Comic> for ComicSummary {
     }
 }
 
+/// Idioma de los errores y de los diálogos. No es asíncrona a propósito: vale ya para lo que se
+/// pida después.
+#[tauri::command]
+pub fn set_language(language: &str) {
+    if let Some(language) = Language::from_code(language) {
+        messages::set_language(language);
+    }
+}
+
 #[tauri::command(async)]
 pub fn startup_comic(state: State<'_, AppState>) -> Result<Option<OpenedComic>, String> {
     state
@@ -244,10 +255,10 @@ pub fn locate_comic(
     id: i64,
 ) -> Result<Option<Located>, String> {
     let lost = state.comic(id)?.path;
-    let dialog = app.dialog().file().set_title("Localizar el cómic");
+    let dialog = app.dialog().file().set_title(messages::LOCATE_COMIC);
     let chosen = if ComicFormat::from_path(&lost).is_some() {
         dialog
-            .add_filter("Cómics", COMIC_EXTENSIONS)
+            .add_filter(messages::COMICS_FILTER, COMIC_EXTENSIONS)
             .blocking_pick_file()
     } else {
         dialog.blocking_pick_folder()
@@ -414,12 +425,12 @@ pub fn import_files(
     state: State<'_, AppState>,
     on_progress: Channel<ImportProgress>,
 ) -> Result<Option<ImportSummary>, String> {
-    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    let permit = state.import.start_choosing().ok_or(IMPORT_RUNNING)?;
     let Some(files) = app
         .dialog()
         .file()
-        .set_title("Importar cómics")
-        .add_filter("Cómics", COMIC_EXTENSIONS)
+        .set_title(messages::IMPORT_COMICS)
+        .add_filter(messages::COMICS_FILTER, COMIC_EXTENSIONS)
         .blocking_pick_files()
     else {
         return Ok(None);
@@ -428,6 +439,9 @@ pub fn import_files(
         .into_iter()
         .map(into_path)
         .collect::<Result<Vec<_>, _>>()?;
+    if !permit.begin() {
+        return Ok(None);
+    }
     import::import_files(&state, &permit, &files, report_to(on_progress)).map(Some)
 }
 
@@ -440,16 +454,19 @@ pub fn import_folder(
     on_progress: Channel<ImportProgress>,
     replaces: Option<i64>,
 ) -> Result<Option<ImportSummary>, String> {
-    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    let permit = state.import.start_choosing().ok_or(IMPORT_RUNNING)?;
     let Some(folder) = app
         .dialog()
         .file()
-        .set_title("Importar una carpeta")
+        .set_title(messages::IMPORT_FOLDER)
         .blocking_pick_folder()
     else {
         return Ok(None);
     };
     let folder = into_path(folder)?;
+    if !permit.begin() {
+        return Ok(None);
+    }
     let progress = report_to(on_progress);
     match replaces {
         Some(old) => import::relocate_folder(&state, &permit, old, &folder, progress),
@@ -646,7 +663,7 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
 
 pub fn into_path(file: FilePath) -> Result<PathBuf, String> {
     file.into_path()
-        .map_err(|error| format!("La ruta no es válida: {error}"))
+        .map_err(|error| messages::INVALID_PATH.with(error))
 }
 
 /// Avisa del avance como mucho 10 veces por segundo: cada aviso cuesta mucho

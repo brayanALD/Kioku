@@ -1,10 +1,11 @@
 import { BookCopy, Pencil, Trash2 } from "lucide-react";
 import { Choice } from "../controls/Choice";
 import { Select } from "../controls/Select";
+import { t } from "../i18n";
 import { COVER_SIZE } from "../preferences";
 import type { Order } from "./collection";
 import type { Suggestion } from "./search";
-import { SORT_OPTIONS, STANDING_OPTIONS, type Standing } from "./views";
+import { sortOptions, standingOptions, type Standing } from "./views";
 
 interface Props {
   /** Cuánto se ve. En el tablero, que mezcla cómics y series, es `null`. */
@@ -35,13 +36,14 @@ interface Props {
 export function ViewOptions(props: Props) {
   const { results, suggestions, onSuggestion, everywhere, onEverywhere, collection } = props;
   const { order, onOrder, byHand, standing, onStanding, size, onSize, movable } = props;
+  const text = t.library.options;
   return (
     <div className="view-options">
       {results && (results.text !== "" || results.corrected) && (
         <p className="results" role="status">
           {results.corrected && (
             <span>
-              Nada con «{results.query}». Se muestra <strong>«{results.corrected}»</strong>:{" "}
+              {t.library.results.nothingWith(results.query)} <strong>{t.library.results.quoted(results.corrected)}</strong>:{" "}
             </span>
           )}
           {results.text}
@@ -49,37 +51,37 @@ export function ViewOptions(props: Props) {
       )}
       {collection && (
         <>
-          <button className="chip" aria-label="Renombrar la colección" title="Renombrar la colección" onClick={collection.onRename}>
+          <button className="chip" aria-label={text.renameCollection} title={text.renameCollection} onClick={collection.onRename}>
             <Pencil />
-            <span className="chip-name">Renombrar</span>
+            <span className="chip-name">{text.rename}</span>
           </button>
           <button
             className="chip"
-            aria-label="Eliminar la colección"
-            title="Eliminar la colección. Sus cómics se quedan"
+            aria-label={text.deleteCollection}
+            title={text.deleteCollectionHint}
             onClick={collection.onDelete}
           >
             <Trash2 />
-            <span className="chip-name">Eliminar</span>
+            <span className="chip-name">{t.common.delete}</span>
           </button>
         </>
       )}
       {(order || size !== null) && (
         <div className="view-order">
-          {standing && <Choice label="Libros" value={standing} options={STANDING_OPTIONS} onChange={onStanding} />}
+          {standing && <Choice label={text.books} value={standing} options={standingOptions()} onChange={onStanding} />}
           {order && (
             <label>
-              <span className="order-label">Ordenar por</span>
+              <span className="order-label">{text.sortBy}</span>
               <Select
-                label="Ordenar por"
-                title={movable ? "Arrastra un cómic a su sitio, o muévelo con Ctrl y las flechas" : undefined}
+                label={text.sortBy}
+                title={movable ? text.byHandHint : undefined}
                 value={order}
                 onChange={onOrder}
               >
-                {byHand && <option value="manual">{movable ? "A mano: arrástralos" : "A mano"}</option>}
-                {SORT_OPTIONS.map(([name, text]) => (
-                  <option key={name} value={name}>
-                    {text}
+                {byHand && <option value="manual">{movable ? text.byHandDrag : text.byHand}</option>}
+                {sortOptions().map(([sort, name]) => (
+                  <option key={sort} value={sort}>
+                    {name}
                   </option>
                 ))}
               </Select>
@@ -88,8 +90,8 @@ export function ViewOptions(props: Props) {
           {size !== null && (
             <input
               type="range"
-              aria-label="Tamaño de las portadas"
-              title="Tamaño de las portadas (Ctrl + rueda)"
+              aria-label={text.coverSize}
+              title={text.coverSizeKey}
               min={COVER_SIZE.min}
               max={COVER_SIZE.max}
               step={COVER_SIZE.step}
@@ -100,18 +102,18 @@ export function ViewOptions(props: Props) {
         </div>
       )}
       {(everywhere > 0 || suggestions.length > 0) && (
-        <div className="suggestions" role="group" aria-label="Sugerencias de la búsqueda">
+        <div className="suggestions" role="group" aria-label={text.suggestions}>
           {everywhere > 0 && (
             <button className="chip" onClick={onEverywhere}>
               <BookCopy />
-              Ver los {everywhere} de toda la biblioteca
+              {text.everywhere(everywhere)}
             </button>
           )}
           {suggestions.map((suggestion) => (
             <button
               key={`${suggestion.criterion}-${suggestion.key}`}
               className="chip"
-              title={`Filtrar por ${suggestion.label}`}
+              title={text.filterBy(suggestion.label)}
               onClick={() => onSuggestion(suggestion)}
             >
               <span className="chip-name">{suggestion.label}</span> <small>{suggestion.count}</small>

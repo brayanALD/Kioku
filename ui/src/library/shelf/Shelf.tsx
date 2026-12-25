@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type CSSProperties, type RefObject } from "react";
+import { t } from "../../i18n";
 import { COVER_SIZE } from "../../preferences";
 import { isUnderway } from "../collection";
 import { lettersOf, useTyping } from "../letters";
@@ -174,7 +175,7 @@ export function Shelf(props: Props) {
                   const style = { left: x + INSET, maxWidth: room };
                   // Con el teclado se llega igual desde la barra lateral.
                   return place ? (
-                    <button key={name} className="shelf-label" tabIndex={-1} title={`Ver solo ${name}`} style={style} onClick={() => onPlace(place)}>
+                    <button key={name} className="shelf-label" tabIndex={-1} title={t.library.shelf.only(name)} style={style} onClick={() => onPlace(place)}>
                       {text}
                     </button>
                   ) : (
@@ -205,7 +206,7 @@ export function Shelf(props: Props) {
         </ul>
       </div>
       {letters.length > 0 && (
-        <nav className="letters" aria-label="Ir a una letra">
+        <nav className="letters" aria-label={t.common.toLetter}>
           {letters.map(({ letter, index }) => (
             <button
               key={letter}

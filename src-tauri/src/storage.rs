@@ -6,16 +6,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use comic_core::io_reason;
+use comic_core::{
+    io_reason,
+    messages::{self, IMPORT_RUNNING},
+};
 use comic_library::{Comic, Library, Places, Presence};
 use serde::Serialize;
 use tauri::State;
 
-use crate::{
-    backup::BEFORE_RESTORE,
-    commands::{IMPORT_RUNNING, with_library},
-    state::AppState,
-};
+use crate::{backup::BEFORE_RESTORE, commands::with_library, state::AppState};
 
 /// Carpeta donde la ventana guarda sus cosas, incluidos los ajustes.
 const BROWSER_DIR: &str = "EBWebView";
@@ -172,7 +171,7 @@ fn folder_size(folder: &Path) -> u64 {
 fn remove(file: &Path) -> Result<(), String> {
     match fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
-            Err(format!("No se pudo borrar: {}.", io_reason(&error)))
+            Err(messages::NOT_DELETED.with(io_reason(&error)))
         }
         _ => Ok(()),
     }

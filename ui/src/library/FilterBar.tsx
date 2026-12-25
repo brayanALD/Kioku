@@ -2,9 +2,9 @@ import { ListChecks, SlidersHorizontal, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { moveFocus, useInsideWindow } from "../controls/popup";
 import type { Comic } from "../engine";
+import { t } from "../i18n";
 import {
   activeFilters,
-  CRITERION_NAMES,
   facetsOf,
   hasFilters,
   STATES,
@@ -38,31 +38,33 @@ export function FilterBar({ comics, filters, membership, onChange, hideFavorite,
       inPanel: activeFilters(comics, others, membership),
     };
   }, [comics, filters, membership]);
+  const { common } = t;
+  const texts = t.library.filters;
   return (
-    <div className="filter-bar" role="group" aria-label="Filtros">
+    <div className="filter-bar" role="group" aria-label={texts.title}>
       <button className="chip" aria-pressed={!filters.state} onClick={() => onChange(withFilter(filters, "state", []))}>
-        Todos
+        {texts.all}
       </button>
-      {STATES.map(([key, name]) => (
+      {STATES.map((key) => (
         <button
           key={key}
           className="chip"
           aria-pressed={filters.state?.includes(key) ?? false}
           onClick={() => onChange(toggleFilter(filters, "state", key))}
         >
-          {name} <small>{states.get(key) ?? 0}</small>
+          {texts.states[key]} <small>{states.get(key) ?? 0}</small>
         </button>
       ))}
       {!hideFavorite && (
         <button
           className="chip"
-          title="Favoritos"
-          aria-label={`Favoritos, ${favorites}`}
+          title={common.favorites}
+          aria-label={texts.favoritesCount(favorites)}
           aria-pressed={!!filters.favorite}
           onClick={() => onChange(toggleFilter(filters, "favorite", "yes"))}
         >
           <Star fill={filters.favorite ? "currentColor" : "none"} />
-          <span className="chip-name">Favoritos</span> <small>{favorites}</small>
+          <span className="chip-name">{common.favorites}</span> <small>{favorites}</small>
         </button>
       )}
       <FilterPanel comics={comics} filters={filters} membership={membership} onChange={onChange} count={inPanel.length} />
@@ -70,7 +72,7 @@ export function FilterBar({ comics, filters, membership, onChange, hideFavorite,
         <button
           key={`${criterion}-${key}`}
           className="chip chosen"
-          title={`Quitar ${CRITERION_NAMES[criterion]}: ${name}`}
+          title={texts.removeOne(texts.criteria[criterion], name)}
           onClick={() => onChange(toggleFilter(filters, criterion, key))}
         >
           <span className="chip-name">{name}</span>
@@ -79,17 +81,17 @@ export function FilterBar({ comics, filters, membership, onChange, hideFavorite,
       ))}
       {hasFilters(filters) && (
         <button className="link" onClick={() => onChange({})}>
-          Quitar filtros
+          {texts.clear}
         </button>
       )}
       <button
         className="chip last"
-        aria-label="Seleccionar"
-        title="Seleccionar varios (Ctrl o Mayús + clic)"
+        aria-label={texts.select}
+        title={texts.selectHint}
         onClick={onSelect}
       >
         <ListChecks />
-        <span className="chip-name">Seleccionar</span>
+        <span className="chip-name">{texts.select}</span>
       </button>
     </div>
   );
@@ -136,25 +138,26 @@ function FilterPanel({ comics, filters, membership, onChange, count }: PanelProp
   );
   const available = IN_PANEL.filter((name) => (facets?.get(name)?.length ?? 0) > 0);
   const current = available.includes(criterion) ? criterion : available[0];
+  const texts = t.library.filters;
   return (
     <div ref={root} className="menu">
       <button
         className="chip"
         aria-expanded={open}
-        aria-label={count > 0 ? `Más filtros, ${count} puestos` : "Más filtros"}
-        title="Más filtros"
+        aria-label={count > 0 ? texts.moreCount(count) : texts.more}
+        title={texts.more}
         onClick={() => setOpen(!open)}
       >
         <SlidersHorizontal />
-        <span className="chip-name">Más filtros</span>
+        <span className="chip-name">{texts.more}</span>
         {count > 0 && <small className="chip-count">{count}</small>}
       </button>
       {open && (
-        <div ref={panel} className="filter-panel" role="dialog" aria-label="Más filtros">
-          <div className="filter-criteria" role="group" aria-label="Criterio" onKeyDown={moveFocus}>
+        <div ref={panel} className="filter-panel" role="dialog" aria-label={texts.more}>
+          <div className="filter-criteria" role="group" aria-label={texts.criterion} onKeyDown={moveFocus}>
             {available.map((name) => (
               <button key={name} aria-pressed={name === current} onClick={() => setCriterion(name)}>
-                {CRITERION_NAMES[name]}
+                {texts.criteria[name]}
                 {(filters[name]?.length ?? 0) > 0 && <small className="chip-count">{filters[name]?.length}</small>}
               </button>
             ))}
@@ -166,7 +169,7 @@ function FilterPanel({ comics, filters, membership, onChange, count }: PanelProp
               onToggle={(key) => onChange(toggleFilter(filters, current, key))}
             />
           ) : (
-            <p>No hay más datos por los que filtrar.</p>
+            <p>{texts.nothingElse}</p>
           )}
         </div>
       )}
@@ -184,8 +187,8 @@ function FacetList({ facets, onToggle }: { facets: Facet[]; onToggle: (key: stri
         <input
           className="field"
           type="search"
-          placeholder="Buscar en la lista"
-          aria-label="Buscar en la lista"
+          placeholder={t.library.filters.searchList}
+          aria-label={t.library.filters.searchList}
           autoFocus
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -199,7 +202,7 @@ function FacetList({ facets, onToggle }: { facets: Facet[]; onToggle: (key: stri
             <small>{count}</small>
           </label>
         ))}
-        {visible.length === 0 && <p>Nada con ese nombre.</p>}
+        {visible.length === 0 && <p>{t.library.filters.noName}</p>}
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import { Layers, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { PageView } from "../engine";
-import { FITS, type Fit, type PageTransition } from "../preferences";
+import { t } from "../i18n";
+import type { Fit, PageTransition } from "../preferences";
 import { BookControls } from "./book/BookControls";
 import type { BookLook } from "./book/look";
 import { Choice } from "../controls/Choice";
@@ -10,11 +11,11 @@ import { Slider } from "../controls/Slider";
 import { DIM, STRIP_GAP } from "../settings/settings";
 import { Switch } from "../controls/Switch";
 import type { ChosenMode } from "./mode";
-import { FIT_NAMES, STRIP_FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "./names";
+import { directionOptions, fitOptions, stripFitOptions, transitionOptions, viewOptions } from "./names";
 import { PageIndex } from "./PageIndex";
 import { ShortcutList } from "./ShortcutList";
 import type { Action, Shortcuts } from "./shortcuts";
-import { STRIP_FITS, type StripFit } from "./strip/StripView";
+import type { StripFit } from "./strip/StripView";
 import { TextPanel } from "./TextPanel";
 import { EXTRA_MINUTES, extendTimer, setTimer, TIMER_MINUTES, type useTimer } from "./timer";
 import type { useTextSearch } from "./useTextSearch";
@@ -62,22 +63,23 @@ interface Props {
 
 export function Panel(props: Props) {
   const { tab, onTab, onClose } = props;
+  const text = t.reader.panel;
   useReturnFocus();
   return (
-    <aside className="panel surface" aria-label="Opciones del lector">
+    <aside className="panel surface" aria-label={text.title}>
       <div className="panel-head">
         <Choice
-          label="Sección"
+          label={text.section}
           value={tab}
           options={[
-            ["pages", "Páginas"],
-            ...(props.text ? ([["text", "Texto"]] as const) : []),
-            ["settings", "Ajustes"],
-            ["shortcuts", "Atajos"],
+            ["pages", text.pages],
+            ...(props.text ? ([["text", text.text]] as const) : []),
+            ["settings", text.settings],
+            ["shortcuts", text.shortcuts],
           ]}
           onChange={onTab}
         />
-        <button className="button icon-only" aria-label="Cerrar" title="Cerrar (Esc)" onClick={onClose}>
+        <button className="button icon-only" aria-label={t.common.close} title={t.common.closeKey} onClick={onClose}>
           <X />
         </button>
       </div>
@@ -91,23 +93,21 @@ export function Panel(props: Props) {
 
 function Settings(props: Props) {
   const { mode, onMode, view, onView, look, onLook, fit, onFit, transition, onTransition, dim, onDim, timer } = props;
+  const text = t.reader.panel;
   return (
     <div className="panel-body">
       {view !== "strip" && (
-        <Field title="Sentido de lectura" hint="Solo cambia en este cómic.">
+        <Field title={text.direction} hint={text.directionHint}>
           <Choice
-          label="Sentido de lectura"
-          value={mode.rightToLeft ? "rtl" : "ltr"}
-          options={[
-            ["ltr", "Occidental →"],
-            ["rtl", "← Manga"],
-          ]}
-          onChange={(value) => onMode({ ...mode, rightToLeft: value === "rtl" })}
+            label={text.direction}
+            value={mode.rightToLeft ? "rtl" : "ltr"}
+            options={directionOptions()}
+            onChange={(value) => onMode({ ...mode, rightToLeft: value === "rtl" })}
           />
         </Field>
       )}
-      <Field title="Vista">
-        <Choice label="Vista" value={view} options={VIEW_NAMES} onChange={onView} />
+      <Field title={t.common.view}>
+        <Choice label={t.common.view} value={view} options={viewOptions()} onChange={onView} />
         {(view === "double" || view === "book") && (
           <label className="check">
             <input
@@ -115,12 +115,12 @@ function Settings(props: Props) {
               checked={mode.firstAlone}
               onChange={(event) => onMode({ ...mode, firstAlone: event.target.checked })}
             />
-            Mostrar la portada sola. Cámbialo si las parejas no coinciden.
+            {text.firstAlone}
           </label>
         )}
         <Switch
-          label="Sin márgenes vacíos"
-          hint="El dibujo se ve más grande. El archivo no cambia."
+          label={text.trim}
+          hint={text.trimHint}
           checked={mode.trim}
           onChange={props.onTrim}
         />
@@ -129,15 +129,15 @@ function Settings(props: Props) {
         <SeriesMode key={JSON.stringify(mode)} count={props.seriesSize} onApply={props.onSeriesMode} />
       )}
       {view === "strip" && (
-        <Field title="Ancho de la tira" hint="Se aplica a todos los cómics en vertical.">
+        <Field title={t.reader.bars.stripWidth} hint={text.stripHint}>
           <Choice
-            label="Ancho de la tira"
+            label={t.reader.bars.stripWidth}
             value={props.stripFit}
-            options={STRIP_FITS.map((option) => [option, STRIP_FIT_NAMES[option]] as const)}
+            options={stripFitOptions()}
             onChange={props.onStripFit}
           />
           <Slider
-            label="Espacio entre páginas"
+            label={text.stripGap}
             value={props.stripGap}
             range={STRIP_GAP}
             step={4}
@@ -147,39 +147,39 @@ function Settings(props: Props) {
         </Field>
       )}
       {(view === "single" || view === "double") && (
-        <Field title="Ajuste de página" hint="Se aplica a todos los cómics.">
+        <Field title={t.reader.bars.fit} hint={text.fitHint}>
           <Choice
-            label="Ajuste de página"
+            label={t.reader.bars.fit}
             value={fit}
-            options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
+            options={fitOptions()}
             onChange={onFit}
           />
         </Field>
       )}
       {(view === "single" || view === "double") && (
-        <Field title="Efecto al pasar página">
+        <Field title={text.transition}>
           <Choice
-            label="Efecto al pasar página"
+            label={text.transition}
             value={transition}
-            options={TRANSITION_OPTIONS}
+            options={transitionOptions()}
             onChange={onTransition}
           />
         </Field>
       )}
-      <Field title="Leer de noche">
-        <Slider label="Atenuar las páginas" value={dim} range={DIM} step={5} unit="%" onChange={onDim} />
+      <Field title={text.night}>
+        <Slider label={text.dim} value={dim} range={DIM} step={5} unit="%" onChange={onDim} />
       </Field>
-      <Field title="Temporizador" hint={timer.left > 0 ? `Quedan ${timer.left} min.` : undefined}>
+      <Field title={text.timer} hint={timer.left > 0 ? text.timeLeft(timer.left) : undefined}>
         <Choice
-          label="Temporizador"
+          label={text.timer}
           value={String(timer.chosen)}
-          options={TIMER_MINUTES.map((minutes) => [String(minutes), minutes === 0 ? "No" : `${minutes} min`] as const)}
+          options={TIMER_MINUTES.map((minutes) => [String(minutes), minutes === 0 ? text.noTimer : text.minutes(minutes)] as const)}
           onChange={(value) => setTimer(TIMER_MINUTES.find((minutes) => String(minutes) === value) ?? 0)}
         />
         {timer.chosen !== 0 && (
           <button className="button" onClick={extendTimer}>
             <Plus />
-            {EXTRA_MINUTES} minutos más
+            {text.moreMinutes(EXTRA_MINUTES)}
           </button>
         )}
       </Field>
@@ -191,16 +191,17 @@ function Settings(props: Props) {
 /** Aplicar a la serie es siempre una decisión expresa: nada se hereda por su cuenta. */
 function SeriesMode({ count, onApply }: { count: number; onApply: () => Promise<void> }) {
   const [result, setResult] = useState<string | null>(null);
+  const text = t.reader.panel;
   const apply = () =>
     onApply().then(
-      () => setResult(`Los ${count} cómics de la serie se abrirán así.`),
-      (reason) => setResult(`No se pudo aplicar. ${reason}`),
+      () => setResult(text.seriesDone(count)),
+      (reason) => setResult(text.seriesFailed(String(reason))),
     );
   return (
     <section className="panel-field">
       <button className="button" disabled={result !== null} onClick={() => void apply()}>
         <Layers />
-        Usar así toda la serie
+        {text.wholeSeries}
       </button>
       {result && <p role="status">{result}</p>}
     </section>

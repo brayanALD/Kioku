@@ -18,7 +18,7 @@
         "minWidth": 720,
         "minHeight": 480,
         "visible": false,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force-gpu-mem-discardable-limit-mb=96"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force-gpu-mem-discardable-limit-mb=48"
       }
     ],
     "security": {
@@ -34,8 +34,8 @@
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "category": "Entertainment",
-    "shortDescription": "Lector de cómics y manga",
-    "longDescription": "Lector de cómics y manga de escritorio, local y rápido.",
+    "shortDescription": "Comic and manga reader",
+    "longDescription": "A fast, local comic and manga reader for the desktop.",
     "resources": {
       "../LICENSE": "LICENSE.txt",
       "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
@@ -44,14 +44,14 @@
       {
         "ext": ["cbz", "cbr", "cb7", "cbt"],
         "name": "Kioku.Comic",
-        "description": "Cómic",
+        "description": "Comic",
         "role": "Viewer"
       }
     ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["Spanish"],
+        "languages": ["English", "Spanish"],
         "installerIcon": "icons/icon.ico",
         "installerHooks": "./installer-hooks.nsh"
       }

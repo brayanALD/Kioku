@@ -1,12 +1,13 @@
 import { FilePlus, FolderInput } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { engine, type Collection, type Comic, type Layout, type Presence, type Tile } from "../engine";
+import { t } from "../i18n";
 import { parentOf } from "../navigation/history";
 import { isTyping, useSteps } from "../navigation/inputs";
 import type { Navigation } from "../navigation/useNavigation";
 import { useCoverSize, usePreference } from "../preferences";
 import type { Section } from "../settings/SettingsScreen";
-import { useSettings } from "../settings/store";
+import { saveSettings, useSettings } from "../settings/store";
 import { BentoGrid } from "./bento/BentoGrid";
 import { automaticTiles, board, comicContents, contentOf, flow, groupContents, readShelf, type Item } from "./bento/content";
 import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
@@ -14,6 +15,9 @@ import { OrganizerPanel, tileOf, TileToolbar } from "./bento/Organizer";
 import { useLayouts } from "./bento/useLayouts";
 import { arrange, SORTS, type Order } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
+import { withCulture, type Card } from "./culture/choose";
+import { CulturePanel } from "./culture/CulturePanel";
+import { useCards } from "./culture/useCards";
 import { Details } from "./Details";
 import { MaybeManga, TurnedNotice, type Turned } from "./DirectionNotices";
 import { Empty, EmptyPlace } from "./Empty";
@@ -24,15 +28,17 @@ import { LostComic, LostComics } from "./LostComic";
 import { maybeManga } from "./manga";
 import { NameDialog } from "./NameDialog";
 import { moveBefore } from "./order";
-import { comicsIn, FIELDS, groupBy, placeKey, type Field, type Place } from "./places";
+import { comicsIn, FIELDS, groupBy, placeKey, placeName, type Place } from "./places";
+import { search } from "./search";
 import { useSelection } from "./selection";
 import { SelectionBar } from "./SelectionBar";
 import { shelfGroups } from "./shelf/groups";
 import { Shelf } from "./shelf/Shelf";
-import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
+import { Sidebar, type NavEntry } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import type { Importer } from "./useImporter";
 import type { LibraryData } from "./useLibrary";
+import { useClosingDoubt } from "../window/closing";
 import { useShown } from "./useShown";
 import { ViewOptions } from "./ViewOptions";
 import type { Reorder } from "./useReorder";
@@ -67,6 +73,8 @@ export function Library(props: Props) {
   const [deleting, setDeleting] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const [tile, setTile] = useState<Item | null>(null);
+  /** Ficha de cultura abierta, en el sitio de los detalles. */
+  const [culture, setCulture] = useState<Card | null>(null);
   const columns = useRef(0);
   const [sort, setSort] = usePreference("sort", SORTS);
   const [view, setView] = usePreference("view", VIEWS);
@@ -75,7 +83,8 @@ export function Library(props: Props) {
   const selection = useSelection();
   const [turned, setTurned] = useState<Turned | null>(null);
   // Quien ya abre todo de derecha a izquierda no necesita que se le proponga.
-  const { rightToLeft: mangaByDefault } = useSettings().reader;
+  const settings = useSettings();
+  const { rightToLeft: mangaByDefault } = settings.reader;
   const searchBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -96,7 +105,14 @@ export function Library(props: Props) {
   /** Va a otro lugar. Los filtros siguen puestos, que se ven y se quitan con un clic. */
   function goTo(next: Place, text = "", kept = filters) {
     setDeleting(false);
+    setCulture(null);
     navigation.goTo(next, { query: text, filters: kept });
+  }
+
+  /** El panel de la derecha es uno: los detalles de un cómic o una ficha de cultura. */
+  function showDetails(id: number | null) {
+    setCulture(null);
+    setSelectedId(id);
   }
 
   // Una colección borrada ya no es un lugar al que volver.
@@ -130,15 +146,29 @@ export function Library(props: Props) {
   );
   const layouts = useLayouts(shelf, () => automaticTiles(shelf, columns.current));
   const { layout } = layouts;
+  useClosingDoubt(() =>
+    layouts.changed
+      ? {
+          text: t.library.bento.unsaved,
+          leave: t.library.closing.closeAnyway,
+          keep: { name: t.library.closing.saveAndClose, run: layouts.apply },
+        }
+      : null,
+  );
   /** El tablero de la biblioteca, el único que se puede organizar. */
   const onBoard = view === "bento" && place.kind === "all" && !narrowed;
+  const cards = useCards(settings.culture && onBoard);
   const build = useCallback(
     (count: number) => {
-      if (onBoard) return board(layout, shelf, shown, count);
+      if (onBoard) {
+        const items = board(layout, shelf, shown, count);
+        // Al organizar solo está lo que se puede mover.
+        return organizing ? items : withCulture(items, cards);
+      }
       if (groups && place.kind === "groups") return flow(groupContents(groups, place.field));
       return flow(comicContents(shown), narrowed);
     },
-    [onBoard, layout, shelf, shown, groups, key, narrowed],
+    [onBoard, layout, shelf, shown, groups, key, narrowed, organizing, cards],
   );
   const entries = useMemo(() => sections(comics ?? []), [comics]);
   const maybe = useMemo(() => (mangaByDefault ? [] : ids(everything.filter(maybeManga))), [everything, mangaByDefault]);
@@ -147,6 +177,7 @@ export function Library(props: Props) {
     onStep(step) {
       if (organizing) return leaveOrganizer();
       if (step < 0 && selection.picker.active) return unselect();
+      if (step < 0 && culture) return setCulture(null);
       if (step < 0 && selectedId !== null) return setSelectedId(null);
       onStep(step);
     },
@@ -155,6 +186,7 @@ export function Library(props: Props) {
         if (tile) setTile(null);
         else leaveOrganizer();
       } else if (selection.picker.active) unselect();
+      else if (culture) setCulture(null);
       else if (selectedId !== null) setSelectedId(null);
       else if (searching) navigation.refine({ query: "" });
       else navigation.up();
@@ -188,13 +220,14 @@ export function Library(props: Props) {
 
   const selected = comics.find((comic) => comic.id === selectedId);
   const { running } = importer;
+  const { common, library: texts } = t;
   const message = openError ?? error;
   const lostComic = comics.find(({ id }) => id === lost?.id);
   const lostCount = comics.filter((comic) => comic.lost).length;
   /** Los que se habían movido se reconocen al importar la carpeta en la que están ahora. */
   const searchFolder = () => void importer.run("folder");
   const showGroups = groups !== null;
-  const title = placeName(place, collection);
+  const title = nameOfPlace(place, collection);
   const parent = parentOf(place);
   const count = showGroups ? groups.length : shown.length;
 
@@ -203,7 +236,7 @@ export function Library(props: Props) {
 
   function organize(open: boolean) {
     setTile(null);
-    setSelectedId(null);
+    showDetails(null);
     unselect();
     setOrganizing(open);
   }
@@ -232,7 +265,11 @@ export function Library(props: Props) {
       restartKey={restartKey}
       selectedId={selectedId}
       onOpen={onOpen}
-      onDetails={setSelectedId}
+      onDetails={showDetails}
+      onCulture={(card) => {
+        setSelectedId(null);
+        setCulture(card);
+      }}
       onPlace={goTo}
       picker={selection.picker}
       organizing={
@@ -306,11 +343,11 @@ export function Library(props: Props) {
     <>
       <button className="button primary" disabled={running} onClick={() => void importer.run("folder")}>
         <FolderInput />
-        Importar carpeta
+        {common.importFolder}
       </button>
       <button className="button" disabled={running} onClick={() => void importer.run("files")}>
         <FilePlus />
-        Importar archivos
+        {common.importFiles}
       </button>
     </>
   );
@@ -335,7 +372,7 @@ export function Library(props: Props) {
             <div className="notice error" role="alert">
               <p>{error}</p>
               <button className="button" onClick={() => setError(null)}>
-                Cerrar
+                {common.close}
               </button>
             </div>
           )}
@@ -351,12 +388,15 @@ export function Library(props: Props) {
         place={place}
         entries={entries}
         collections={collections}
+        comics={comics}
+        sort={sort}
         // La búsqueda y los filtros siguen al cambiar de sección; repetir la actual los quita.
         onPlace={(next) => (placeKey(next) === key ? goTo(next, "", NO_FILTERS) : goTo(next, query))}
         onNewCollection={() => setNaming({ kind: "create", comics: [] })}
         // En el Bento ya tiene su propia tarjeta.
         current={boardShowsCurrent ? undefined : shelf.current}
         onOpen={onOpen}
+        onDetails={showDetails}
         onSettings={() => onSettings()}
         onFullscreen={onFullscreen}
       />
@@ -364,7 +404,7 @@ export function Library(props: Props) {
         <Toolbar
           title={title}
           parent={
-            parent?.kind === "groups" ? { name: FIELD_NAMES[parent.field], onOpen: () => navigation.up() } : undefined
+            parent?.kind === "groups" ? { name: common.groups[parent.field], onOpen: () => navigation.up() } : undefined
           }
           canStep={(step) => navigation.beside(step) !== undefined}
           onStep={onStep}
@@ -416,7 +456,7 @@ export function Library(props: Props) {
                 onDismissError();
               }}
             >
-              Cerrar
+              {common.close}
             </button>
           </div>
         )}
@@ -438,7 +478,7 @@ export function Library(props: Props) {
         )}
         {deleting && collection && (
           <div className="notice error" role="alert">
-            <p>¿Eliminar la colección «{collection.name}»? Sus cómics seguirán en la biblioteca.</p>
+            <p>{texts.collection.deleteAsk(collection.name)}</p>
             <button
               className="button danger"
               onClick={() => {
@@ -446,23 +486,20 @@ export function Library(props: Props) {
                 void change(engine.deleteCollection(collection.id));
               }}
             >
-              Eliminar
+              {common.delete}
             </button>
             <button className="button" autoFocus onClick={() => setDeleting(false)}>
-              Cancelar
+              {common.cancel}
             </button>
           </div>
         )}
 
         {comics.length === 0 ? (
-          <Empty title="Tu biblioteca está vacía" logo>
-            <p>
-              Importa cómics CBZ, CBR, CB7, CBT o PDF, y carpetas de imágenes. Los archivos se quedan donde están y nunca se
-              modifican.
-            </p>
+          <Empty title={texts.empty.title} logo>
+            <p>{texts.empty.text}</p>
             <div className="empty-actions">{importButtons}</div>
             <button className="link" onClick={() => onSettings("data")}>
-              Recuperar una copia de seguridad
+              {texts.empty.restore}
             </button>
           </Empty>
         ) : (
@@ -551,7 +588,7 @@ export function Library(props: Props) {
                 restartKey={restartKey}
                 selectedId={selectedId}
                 onOpen={onOpen}
-                onDetails={setSelectedId}
+                onDetails={showDetails}
                 onPlace={(next) => goTo(next)}
               />
             ) : groups && place.kind === "groups" ? (
@@ -572,7 +609,7 @@ export function Library(props: Props) {
                 showDay={place.kind === "recent"}
                 selectedId={selectedId}
                 onOpen={onOpen}
-                onDetails={setSelectedId}
+                onDetails={showDetails}
               />
             )}
           </>
@@ -602,11 +639,24 @@ export function Library(props: Props) {
           onClose={() => setSelectedId(null)}
         />
       )}
+      {culture && !selected && (
+        <CulturePanel
+          card={culture}
+          owned={culture.find ? search(comics, culture.find.name, membership).comics.length : 0}
+          onSeeOwned={() => goTo({ kind: "all" }, culture.find?.name, NO_FILTERS)}
+          onAnother={() => setCulture(cards[(cards.findIndex(({ id }) => id === culture.id) + 1) % cards.length] ?? null)}
+          onHide={() => {
+            setCulture(null);
+            saveSettings({ ...settings, culture: false });
+          }}
+          onClose={() => setCulture(null)}
+        />
+      )}
       {naming && (
         <NameDialog
-          title={naming.kind === "create" ? "Nueva colección" : "Renombrar colección"}
+          title={naming.kind === "create" ? common.newCollection : texts.collection.rename}
           initial={naming.kind === "create" ? "" : naming.collection.name}
-          action={naming.kind === "create" ? "Crear" : "Guardar"}
+          action={naming.kind === "create" ? texts.collection.create : common.save}
           onSubmit={async (name) => {
             if (naming.kind === "create") {
               await engine.createCollection(name, naming.comics);
@@ -628,42 +678,24 @@ const ids = (comics: Comic[]) => comics.map((comic) => comic.id);
 
 function describeResults(count: number, place: Place): string {
   if (count === 0) return "";
-  const [one, many] = place.kind === "groups" ? FIELD_COUNTS[place.field] : ["cómic", "cómics"];
-  return `${count} ${count === 1 ? one : many}`;
+  const { comics, groups } = t.library.results;
+  return place.kind === "groups" ? groups[place.field](count) : comics(count);
 }
-
-const FIELD_COUNTS: Record<Field, readonly [one: string, many: string]> = {
-  series: ["serie", "series"],
-  author: ["autor", "autores"],
-  publisher: ["editorial", "editoriales"],
-  genre: ["género", "géneros"],
-};
 
 /** Secciones de la barra lateral. Autores y similares solo salen si hay alguno. */
 function sections(comics: Comic[]): NavEntry[] {
   const count = (place: Place) => comicsIn(place, comics, []).length;
   const grouped = FIELDS.map((field) => ({
     place: { kind: "groups", field } as const,
-    name: FIELD_NAMES[field],
     count: groupBy(comics, field).length,
   })).filter((entry) => entry.count > 0);
   return [
-    { place: { kind: "all" }, name: "Biblioteca", count: comics.length },
+    { place: { kind: "all" }, count: comics.length },
     ...grouped,
-    { place: { kind: "favorites" }, name: "Favoritos", count: count({ kind: "favorites" }) },
-    { place: { kind: "recent" }, name: "Lectura reciente", count: count({ kind: "recent" }) },
+    { place: { kind: "favorites" }, count: count({ kind: "favorites" }) },
+    { place: { kind: "recent" }, count: count({ kind: "recent" }) },
   ];
 }
 
-function placeName(place: Place, collection: Collection | undefined): string {
-  switch (place.kind) {
-    case "groups":
-      return FIELD_NAMES[place.field];
-    case "group":
-      return place.value;
-    case "collection":
-      return collection?.name ?? "";
-    default:
-      return { all: "Biblioteca", favorites: "Favoritos", recent: "Lectura reciente" }[place.kind];
-  }
-}
+const nameOfPlace = (place: Place, collection: Collection | undefined): string =>
+  place.kind === "collection" ? (collection?.name ?? "") : placeName(place);

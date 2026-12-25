@@ -39,7 +39,7 @@ describe("acentos", () => {
 
 describe("malla", () => {
   for (const tone of ["dark", "light"] as const) {
-    it.each(PRESETS[tone])(`la combinación $name (${tone}) se lee bien`, ({ mesh }) => {
+    it.each(PRESETS[tone])(`la combinación $id (${tone}) se lee bien`, ({ mesh }) => {
       expect(meshContrast(mesh, tone)).toBeGreaterThanOrEqual(MIN_CONTRAST);
     });
   }

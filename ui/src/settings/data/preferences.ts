@@ -3,6 +3,7 @@ import type { Preferences } from "../../engine";
 
 /** El lugar en el que se estaba, los colores de los lomos y similares solo valen aquí. */
 const PORTABLE = [
+  "language",
   "settings",
   "shortcuts",
   "view",

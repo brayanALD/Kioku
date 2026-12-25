@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { thumbnailUrl } from "../engine";
+import { t } from "../i18n";
 import { SmallImage } from "../SmallImage";
 
 /** Pausa antes de pedir una miniatura: al pasar deprisa no hacen falta todas. */
@@ -41,8 +42,8 @@ export function Scrubber({ openedId, shown, page, pageCount, rightToLeft, onPage
       <input
         type="range"
         dir={rightToLeft ? "rtl" : "ltr"}
-        aria-label="Página"
-        aria-valuetext={`Página ${shown} de ${pageCount}`}
+        aria-label={t.reader.bars.page}
+        aria-valuetext={t.reader.pageOf(shown, pageCount)}
         min={0}
         max={last}
         disabled={last === 0}

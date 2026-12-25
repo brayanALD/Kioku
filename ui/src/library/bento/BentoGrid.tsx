@@ -7,7 +7,9 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
+import { t } from "../../i18n";
 import { motionAllowed } from "../../settings/store";
+import type { Card } from "../culture/choose";
 import type { Place } from "../places";
 import { PickBox } from "../PickBox";
 import { moveInBoard, useRoving } from "../roving";
@@ -50,12 +52,15 @@ interface Props {
   onOpen: (id: number) => void;
   onDetails: (id: number) => void;
   onPlace: (place: Place) => void;
+  onCulture: (card: Card) => void;
   organizing: Organizing | null;
   picker: Picker;
 }
 
-const comicsOf = ({ content }: Item) =>
-  content.kind === "comic" ? [content.comic.id] : content.comics.map(({ id }) => id);
+function comicsOf({ content }: Item): number[] {
+  if (content.kind === "culture") return [];
+  return content.kind === "comic" ? [content.comic.id] : content.comics.map(({ id }) => id);
+}
 
 /** Arrastre en curso. Las posiciones son del puntero en la ventana. */
 interface Drag {
@@ -234,7 +239,7 @@ export function BentoGrid(props: Props) {
             <li
               key={item.key}
               data-index={index}
-              className={`tile tile-${shape}`}
+              className={content.kind === "culture" ? `tile tile-${shape} tile-culture` : `tile tile-${shape}`}
               data-size={item.size}
               data-featured={item.featured || undefined}
               data-selected={selected || undefined}
@@ -259,11 +264,14 @@ export function BentoGrid(props: Props) {
                 aria-pressed={organizing ? selected : undefined}
                 onClick={(event) => {
                   if (organizing) return organizing.onSelect(item);
+                  // No es un cómic: tampoco se puede elegir.
+                  if (content.kind === "culture") return props.onCulture(content.card);
                   press(event, picker, comics, index, () =>
                     content.kind === "comic" ? props.onOpen(content.comic.id) : props.onPlace(content.place),
                   );
                 }}
                 onKeyDown={(event) => {
+                  if (content.kind === "culture") return;
                   if (!organizing) return spacePicks(event, picker, comics[index] ?? []);
                   const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key] as -1 | 1 | undefined;
                   if (!step) return;
@@ -278,16 +286,16 @@ export function BentoGrid(props: Props) {
                   large={shape !== "small" && shape !== "medium" && box.width * devicePixelRatio > COVER_WIDTH}
                 />
               </button>
-              {!organizing && <PickBox name={contentName(content)} picker={picker} items={comics} index={index} />}
+              {!organizing && content.kind !== "culture" && <PickBox name={contentName(content)} picker={picker} items={comics} index={index} />}
               {!organizing && content.kind === "comic" && (
                 <button
                   className="comic-details button on-picture"
-                  aria-label={`Detalles de ${content.comic.title}`}
-                  title="Detalles (clic derecho o tecla de menú)"
+                  aria-label={t.library.detailsOf(content.comic.title)}
+                  title={t.library.detailsHint}
                   tabIndex={-1}
                   onClick={() => props.onDetails(content.comic.id)}
                 >
-                  Detalles
+                  {t.common.details}
                 </button>
               )}
             </li>

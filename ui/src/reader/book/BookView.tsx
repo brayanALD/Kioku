@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { PageSize } from "../../engine";
 import type { Rect } from "../../flight";
+import { t } from "../../i18n";
 import { DRAG_START_PX, pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "../gestures";
 import type { BookLook } from "./look";
 import { closedCover, openings, usualHeight } from "./pages";
@@ -188,10 +189,10 @@ export function BookView(props: Props) {
 
   const shown = spreads[position] ?? [];
   const damaged = shown.filter((page) => failed.has(page));
-  const names = shown.map((page) => page + 1).join(" y ");
+  const names = shown.map((page) => page + 1).join(t.common.and);
   return (
     <div className="book">
-      <div ref={host} className="book-canvas" role="img" aria-label={`Libro abierto por la página ${names}`} />
+      <div ref={host} className="book-canvas" role="img" aria-label={t.reader.openAt(names)} />
       <div
         ref={ref}
         className={zoomed ? "stage" : "stage book-hold"}
@@ -204,11 +205,10 @@ export function BookView(props: Props) {
       >
         <div className="spread book-space" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} />
       </div>
-      {!ready && <p className="page-loading">Cargando…</p>}
+      {!ready && <p className="page-loading">{t.common.loading}</p>}
       {damaged.length > 0 && (
         <p className="notice error book-error" role="alert">
-          No se pudo mostrar la página {damaged.map((page) => page + 1).join(" ni la ")}. Puede estar dañada; las demás
-          siguen disponibles.
+          {t.reader.errors.damaged(damaged.map((page) => page + 1))}
         </p>
       )}
     </div>

@@ -2,17 +2,11 @@ import { BookOpen, Check, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucid
 import { useState } from "react";
 import { useReturnFocus } from "../controls/popup";
 import type { Collection, Comic, ComicDetails } from "../engine";
+import { t } from "../i18n";
 import { isFinished, isUnderway, readingDay, readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import { DetailsForm } from "./DetailsForm";
 import { FIELDS, valuesOf, type Field } from "./places";
-
-const FACT_NAMES: Record<Field, string> = {
-  series: "Serie",
-  author: "Autor",
-  publisher: "Editorial",
-  genre: "Género",
-};
 
 interface Props {
   comic: Comic;
@@ -34,6 +28,8 @@ export function Details(props: Props) {
   const { comic, collections, onOpen, onFavorite, onRead, onExplore, onCollection, onNewCollection } = props;
   const { onEdit, onDetect, onRemove, onClose } = props;
   useReturnFocus();
+  const { common, library } = t;
+  const text = library.details;
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const finished = isFinished(comic);
@@ -42,7 +38,7 @@ export function Details(props: Props) {
   return (
     <aside
       className="details surface"
-      aria-label="Detalles del cómic"
+      aria-label={text.title}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -51,8 +47,8 @@ export function Details(props: Props) {
       }}
     >
       <div className="details-head">
-        <span>Detalles</span>
-        <button className="button icon-only" aria-label="Cerrar los detalles" title="Cerrar (Esc)" onClick={onClose}>
+        <span>{common.details}</span>
+        <button className="button icon-only" aria-label={text.close} title={common.closeKey} onClick={onClose}>
           <X />
         </button>
       </div>
@@ -61,22 +57,22 @@ export function Details(props: Props) {
         <h2>{comic.title}</h2>
         <p>
           {readingStatus(comic)}
-          {day && ` · última lectura: ${day}`}
+          {day && text.lastRead(day)}
         </p>
         <button className="button primary" autoFocus onClick={onOpen}>
           <BookOpen />
-          {isUnderway(comic) ? "Continuar leyendo" : finished ? "Leer otra vez" : "Leer"}
+          {isUnderway(comic) ? text.continue : finished ? text.readAgain : text.read}
         </button>
         <button className="button" aria-pressed={comic.favorite} onClick={() => onFavorite(!comic.favorite)}>
           <Star fill={comic.favorite ? "currentColor" : "none"} />
-          {comic.favorite ? "En favoritos" : "Añadir a favoritos"}
+          {comic.favorite ? text.inFavorites : text.addFavorites}
         </button>
         <button className="button" onClick={() => onRead(!finished)}>
           {finished ? <RotateCcw /> : <Check />}
-          {finished ? "Marcar como no leído" : "Marcar como leído"}
+          {finished ? text.markUnread : text.markRead}
         </button>
 
-        <h3>Datos</h3>
+        <h3>{text.data}</h3>
         {editing ? (
           <DetailsForm
             comic={comic}
@@ -97,7 +93,7 @@ export function Details(props: Props) {
                 .filter(([, values]) => values.length > 0)
                 .map(([field, values]) => (
                   <div key={field}>
-                    <dt>{FACT_NAMES[field]}</dt>
+                    <dt>{common.fields[field]}</dt>
                     {values.map((value) => (
                       <dd key={value}>
                         <button className="link" onClick={() => onExplore(field, value)}>
@@ -110,12 +106,12 @@ export function Details(props: Props) {
             </dl>
             <button className="button" onClick={() => setEditing(true)}>
               <Pencil />
-              Editar datos
+              {text.editData}
             </button>
           </>
         )}
 
-        <h3>Colecciones</h3>
+        <h3>{common.collections}</h3>
         {collections.map(({ id, name, comics }) => (
           <label key={id} className="check">
             <input
@@ -128,25 +124,25 @@ export function Details(props: Props) {
         ))}
         <button className="button" onClick={onNewCollection}>
           <Plus />
-          Nueva colección…
+          {common.newCollectionMore}
         </button>
 
-        <h3>Archivo</h3>
+        <h3>{text.file}</h3>
         <p className="details-path">{comic.path}</p>
         {confirming ? (
-          <div className="details-confirm" role="group" aria-label="Confirmar">
-            <p>Se perderán el progreso, los marcadores y los datos corregidos. El archivo no se borrará.</p>
+          <div className="details-confirm" role="group" aria-label={common.confirm}>
+            <p>{text.removeAsk}</p>
             <button className="button danger" onClick={onRemove}>
-              Quitar
+              {common.remove}
             </button>
             <button className="button" autoFocus onClick={() => setConfirming(false)}>
-              Cancelar
+              {common.cancel}
             </button>
           </div>
         ) : (
           <button className="button" onClick={() => setConfirming(true)}>
             <Trash2 />
-            Quitar de la biblioteca
+            {text.remove}
           </button>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, BookCopy, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { t } from "../i18n";
 import { readingStatus } from "../library/collection";
 import { Cover } from "../library/Cover";
 import type { Volume } from "../library/series";
@@ -23,49 +24,50 @@ export function VolumeCard({ side, title, volume, inSeries, onOpen, onLibrary, o
   const main = useRef<HTMLButtonElement>(null);
   useEffect(() => main.current?.focus(), []);
   const ended = side > 0;
+  const text = t.reader.volume;
   return (
     <div className="volume-end" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="volume-card surface" role="dialog" aria-label={ended ? "Fin del tomo" : "Principio del tomo"}>
+      <section className="volume-card surface" role="dialog" aria-label={ended ? text.end : text.start}>
         {volume && <Cover comic={volume.comic} plain large />}
         <div className="volume-text">
-          <p>{ended ? `Has terminado ${title}` : `Aquí empieza ${title}`}</p>
+          <p>{ended ? text.finished(title) : text.startsHere(title)}</p>
           {volume ? (
             <>
               <h2>
-                <span>{ended ? "Siguiente" : "Anterior"}</span>
+                <span>{ended ? text.next : text.previous}</span>
                 {volume.comic.title}
               </h2>
               <p>
                 {readingStatus(volume.comic)}
-                {volume.gap && " · Entre los dos falta algún tomo en tu biblioteca"}
+                {volume.gap && text.gap}
               </p>
             </>
           ) : (
             <>
-              <h2>Fin</h2>
-              {inSeries && <p>No tienes un tomo siguiente de esta serie en tu biblioteca.</p>}
+              <h2>{text.theEnd}</h2>
+              {inSeries && <p>{text.noNext}</p>}
             </>
           )}
           <div className="dialog-actions">
             {volume && (
               <button ref={main} className="button primary" onClick={onOpen}>
                 {ended ? <ArrowRight /> : <ArrowLeft />}
-                {ended ? "Leer el siguiente" : "Abrir el anterior"}
+                {ended ? text.readNext : text.openPrevious}
               </button>
             )}
             <button ref={volume ? undefined : main} className={volume ? "button" : "button primary"} onClick={onLibrary}>
               <BookCopy />
-              Volver a la biblioteca
+              {text.toLibrary}
             </button>
             {ended && !volume && (
               <button className="button" onClick={onRestart}>
                 <RotateCcw />
-                Leer desde el principio
+                {text.restart}
               </button>
             )}
           </div>
         </div>
-        <button className="button icon-only round" aria-label="Seguir aquí" title="Seguir aquí (Esc)" onClick={onClose}>
+        <button className="button icon-only round" aria-label={t.common.stayHere} title={text.stayKey} onClick={onClose}>
           <X />
         </button>
       </section>

@@ -1,5 +1,6 @@
 // Qué cómics van juntos en la estantería.
 import type { Comic } from "../../engine";
+import { t } from "../../i18n";
 import { arrange, isUnderway, type Order } from "../collection";
 import { plain, type Group as NamedGroup, type Place } from "../places";
 import type { Group } from "./boards";
@@ -29,7 +30,7 @@ export function shelfGroups({ place, groups, shown, order, narrowed }: Options):
   const bySeries = order === "title" && !inSeries && place.kind !== "recent" ? series(shown) : [{ name: "", items: shown }];
   if (place.kind !== "all" || narrowed) return bySeries;
   const underway = arrange(shown.filter(isUnderway), "read");
-  return underway.length > 0 ? [{ name: "Leyendo ahora", items: underway, highlight: true }, ...bySeries] : bySeries;
+  return underway.length > 0 ? [{ name: t.library.shelf.readingNow, items: underway, highlight: true }, ...bySeries] : bySeries;
 }
 
 /** Cada serie con más de un tomo en su sitio, y lo demás junto al final. */
@@ -48,5 +49,5 @@ function series(comics: readonly Comic[]): ShelfGroup[] {
   });
   const loose = comics.filter(({ details }) => !isSeries(plain(details.series)));
   if (loose.length === 0) return groups;
-  return [...groups, { name: groups.length > 0 ? "Sueltos" : "", items: loose }];
+  return [...groups, { name: groups.length > 0 ? t.library.shelf.loose : "", items: loose }];
 }

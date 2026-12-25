@@ -2,33 +2,24 @@ import {
   BookCopy,
   Building2,
   Clock,
-  Folder,
   Layers,
   PenTool,
   Maximize,
   Minimize,
-  Plus,
   Settings,
   Star,
   Tag,
   type LucideIcon,
 } from "lucide-react";
 import type { Collection, Comic } from "../engine";
+import { t } from "../i18n";
 import { Logo } from "../Logo";
-import { saveSettings, useSettings } from "../settings/store";
-import { themeInUse } from "../theme/apply";
 import { useScreenMode } from "../window/fullscreen";
-import { THEME_NAMES, THEMES, type Theme } from "../theme/themes";
-import { readingStatus } from "./collection";
+import { readingStatus, type Sort } from "./collection";
+import { CollectionList } from "./CollectionList";
 import { Cover } from "./Cover";
-import { placeKey, type Field, type Place } from "./places";
+import { placeKey, placeName, type Field, type Place } from "./places";
 
-export const FIELD_NAMES: Record<Field, string> = {
-  series: "Series",
-  author: "Autores",
-  publisher: "Editoriales",
-  genre: "Géneros",
-};
 const FIELD_ICONS: Record<Field, LucideIcon> = {
   series: Layers,
   author: PenTool,
@@ -36,9 +27,11 @@ const FIELD_ICONS: Record<Field, LucideIcon> = {
   genre: Tag,
 };
 
+/** Lugares que no son colecciones. */
+type Section = Exclude<Place, { kind: "collection" }>;
+
 export interface NavEntry {
-  place: Place;
-  name: string;
+  place: Section;
   count: number;
 }
 
@@ -46,25 +39,31 @@ interface Props {
   place: Place;
   entries: NavEntry[];
   collections: Collection[];
+  comics: Comic[];
+  sort: Sort;
   onPlace: (place: Place) => void;
   onNewCollection: () => void;
   current: Comic | undefined;
   onOpen: (id: number) => void;
+  onDetails: (id: number) => void;
   onSettings: () => void;
   onFullscreen: () => void;
 }
 
-function iconOf(place: Place): LucideIcon {
+function iconOf(place: Section): LucideIcon {
   if (place.kind === "groups" || place.kind === "group") return FIELD_ICONS[place.field];
-  return { all: BookCopy, favorites: Star, recent: Clock, collection: Folder }[place.kind];
+  return { all: BookCopy, favorites: Star, recent: Clock }[place.kind];
 }
 
 export function Sidebar(props: Props) {
-  const { place, entries, collections, onPlace, onNewCollection, current, onOpen, onSettings, onFullscreen } = props;
+  const { place, entries, collections, comics, sort, onPlace, onNewCollection } = props;
+  const { current, onOpen, onDetails, onSettings, onFullscreen } = props;
   const fullscreen = useScreenMode() !== "window";
-  const screenLabel = fullscreen ? "Salir de pantalla completa" : "Pantalla completa";
+  const { common } = t;
+  const text = t.library.sidebar;
+  const screenLabel = fullscreen ? common.leaveFullscreen : common.fullscreen;
 
-  function item({ place: target, name, count }: NavEntry) {
+  function item({ place: target, count }: NavEntry) {
     const inside =
       place.kind === "group" && target.kind === "groups" && place.field === target.field;
     const Icon = iconOf(target);
@@ -77,7 +76,7 @@ export function Sidebar(props: Props) {
         onClick={() => onPlace(target)}
       >
         <Icon />
-        <strong>{name}</strong>
+        <strong>{placeName(target)}</strong>
         <span>{count}</span>
       </button>
     );
@@ -94,66 +93,35 @@ export function Sidebar(props: Props) {
           <button className="continue" onClick={() => onOpen(current.id)}>
             <Cover key={current.id} comic={current} />
             <span className="continue-text">
-              <strong>Continuar leyendo</strong>
+              <strong>{text.continueReading}</strong>
               <span className="comic-title">{current.title}</span>
               <span className="comic-status">{readingStatus(current)}</span>
             </span>
           </button>
         )}
-        <nav aria-label="Secciones">{entries.map(item)}</nav>
-        <nav aria-label="Colecciones">
-          <div className="nav-title">
-            <h2>Colecciones</h2>
-            <button className="button icon-only" aria-label="Nueva colección" title="Nueva colección" onClick={onNewCollection}>
-              <Plus />
-            </button>
-          </div>
-          {collections.map(({ id, name, comics }) =>
-            item({ place: { kind: "collection", id }, name, count: comics.length }),
-          )}
-        </nav>
+        <nav aria-label={text.sections}>{entries.map(item)}</nav>
+        <CollectionList
+          collections={collections}
+          comics={comics}
+          sort={sort}
+          place={place}
+          onPlace={onPlace}
+          onNew={onNewCollection}
+          onOpen={onOpen}
+          onDetails={onDetails}
+        />
       </div>
       <div className="sidebar-foot">
-        <ThemeDots />
         <div className="sidebar-actions">
           <button className="nav-item" onClick={onSettings}>
             <Settings />
-            <strong>Configuración</strong>
+            <strong>{text.settings}</strong>
           </button>
           <button className="button icon-only" aria-label={screenLabel} title={screenLabel} onClick={onFullscreen}>
             {fullscreen ? <Minimize /> : <Maximize />}
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Cambio rápido entre los cuatro temas. */
-function ThemeDots() {
-  const settings = useSettings();
-  const system = { dark: window.matchMedia("(prefers-color-scheme: dark)").matches };
-  const inUse = themeInUse(settings, system);
-
-  function choose(theme: Theme) {
-    const next = { ...settings, theme };
-    // Un tono distinto al de Windows es una elección propia: deja de seguirlo.
-    if (themeInUse(next, system) !== theme) next.followSystem = false;
-    saveSettings(next);
-  }
-
-  return (
-    <div className="theme-dots" role="group" aria-label="Tema">
-      {THEMES.map((theme) => (
-        <button
-          key={theme}
-          className={`to-${theme}`}
-          aria-label={THEME_NAMES[theme]}
-          title={THEME_NAMES[theme]}
-          aria-pressed={theme === inUse}
-          onClick={() => choose(theme)}
-        />
-      ))}
     </div>
   );
 }

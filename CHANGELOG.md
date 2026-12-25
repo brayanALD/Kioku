@@ -2,6 +2,21 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
+## Próxima versión
+
+- Kioku está en español y en inglés. Sigue el idioma de Windows, y se puede cambiar en Configuración → General.
+  El instalador también está en los dos.
+- Tutorial de bienvenida para quien lo abre por primera vez. Se puede omitir, y repetir desde Configuración.
+- Tarjetas de cultura del cómic en el Bento: autores, obras, editoriales y movimientos de catorce países, con
+  textos propios y sin usar Internet. Cambian cada día y se pueden apagar.
+- Las colecciones de la barra lateral se despliegan para ver sus cómics, cada una por su cuenta.
+- El tema se elige solo en Configuración → Apariencia: la barra lateral ya no tiene esos botones.
+- Al cerrar no se pierde nada: se guarda por dónde ibas aunque cierres mientras bajas por una tira vertical, y
+  la biblioteca queda cerrada del todo.
+- Si al cerrar hay algo a medias, como una importación o un Bento sin guardar, Kioku pregunta antes.
+- Si Kioku termina de golpe, el proceso que lee los PDF termina con él.
+- El fondo de cristal en movimiento gasta seis veces menos tarjeta gráfica, y se ve igual.
+
 ## 0.11.0
 
 La primera vez que se abre actualiza la biblioteca y deja al lado una copia de la anterior. La 0.10.0

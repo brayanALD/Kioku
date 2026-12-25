@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { t } from "../i18n";
 import { COVER_SIZE } from "../preferences";
 import { useTextScale } from "../settings/store";
 import { lettersOf, useTyping } from "./letters";
@@ -222,7 +223,7 @@ export function VirtualGrid<T>(props: Props<T>) {
         </ul>
       </div>
       {letters.length > 0 && (
-        <nav className="letters" aria-label="Ir a una letra">
+        <nav className="letters" aria-label={t.common.toLetter}>
           {letters.map(({ letter, index }) => (
             <button key={letter} tabIndex={-1} onClick={() => jump(index)}>
               {letter}

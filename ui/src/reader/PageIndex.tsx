@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState } from "react";
 import { thumbnailUrl } from "../engine";
+import { t } from "../i18n";
 import { moveInGrid, useRoving } from "../library/roving";
 import { SmallImage } from "../SmallImage";
 import { Choice } from "../controls/Choice";
@@ -49,15 +50,15 @@ export function PageIndex({ openedId, pageCount, visiblePages, bookmarks, onPage
   return (
     <>
       <Choice
-        label="Páginas mostradas"
+        label={t.reader.index.title}
         value={onlyMarked ? "marked" : "all"}
         options={[
-          ["all", `Todas (${pageCount})`],
-          ["marked", `Marcadas (${bookmarks.length})`],
+          ["all", t.reader.index.all(pageCount)],
+          ["marked", t.reader.index.marked(bookmarks.length)],
         ]}
         onChange={(value) => setOnlyMarked(value === "marked")}
       />
-      {count === 0 && <p className="panel-empty">Marca una página con el botón «Marcar» para encontrarla aquí.</p>}
+      {count === 0 && <p className="panel-empty">{t.reader.index.empty}</p>}
       <div ref={scroller} className="panel-body">
         <ul ref={list} className="thumbnails" style={{ height: rows.getTotalSize() }} {...roving.handlers}>
           {visible.flatMap((row) =>
@@ -79,7 +80,7 @@ export function PageIndex({ openedId, pageCount, visiblePages, bookmarks, onPage
                   <button
                     className="thumbnail"
                     tabIndex={roving.tabIndex(position)}
-                    aria-label={`Ir a la página ${page + 1}${marked ? ", marcada" : ""}`}
+                    aria-label={t.reader.index.goTo(page + 1, marked)}
                     aria-current={visiblePages.includes(page) || undefined}
                     onClick={() => onPage(page)}
                   >

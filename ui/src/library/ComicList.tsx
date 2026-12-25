@@ -1,9 +1,10 @@
 import { Check } from "lucide-react";
 import type { RefObject } from "react";
 import type { Comic } from "../engine";
+import { t } from "../i18n";
 import { isFinished, isUnderway, partRead, readingDay, readingStatus, stateOf } from "./collection";
 import { Cover, ProgressBar } from "./Cover";
-import { formatOf } from "./filters";
+import { formatName } from "./filters";
 import type { Group } from "./places";
 import type { Picker } from "./selection";
 import type { Reorder } from "./useReorder";
@@ -32,13 +33,12 @@ interface ComicListProps extends ListProps {
 const comicId = (comic: Comic) => comic.id;
 const comicIds = (comic: Comic) => [comic.id];
 const comicTitle = (comic: Comic) => comic.title;
-const COMIC_COLUMNS = ["Título", "Estado", "Páginas", "Formato", "Última lectura"];
 
 export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...list }: ComicListProps) {
   return (
     <VirtualGrid
       {...list}
-      headings={COMIC_COLUMNS}
+      headings={t.library.columns.comics}
       items={comics}
       itemKey={comicId}
       itemName={comicTitle}
@@ -71,12 +71,12 @@ export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...l
             {pick}
             <button
               className="comic-details button"
-              aria-label={`Detalles de ${comic.title}`}
-              title="Detalles (clic derecho o tecla de menú)"
+              aria-label={t.library.detailsOf(comic.title)}
+              title={t.library.detailsHint}
               tabIndex={-1}
               onClick={() => onDetails(comic.id)}
             >
-              Detalles
+              {t.common.details}
             </button>
           </>
         );
@@ -96,9 +96,9 @@ function ComicFacts({ comic }: { comic: Comic }) {
         {part !== null && <ProgressBar part={part} />}
       </span>
       <span className="comic-fact number">
-        {comic.pageCount} <span className="spoken">páginas</span>
+        {comic.pageCount} <span className="spoken">{t.common.pagesNoun}</span>
       </span>
-      <span className="comic-fact">{formatOf(comic)}</span>
+      <span className="comic-fact">{formatName(comic)}</span>
       <span className="comic-fact">{readingDay(comic)}</span>
     </>
   );
@@ -109,9 +109,9 @@ export const nextIn = (comics: Comic[]) => comics.find((comic) => !isFinished(co
 
 export function groupStatus(comics: Comic[]): string {
   const read = comics.filter(isFinished).length;
-  const count = comics.length === 1 ? "1 cómic" : `${comics.length} cómics`;
+  const count = t.common.comics(comics.length);
   if (read === 0) return count;
-  return `${count} · ${read === comics.length ? "todo leído" : read === 1 ? "1 leído" : `${read} leídos`}`;
+  return `${count} · ${read === comics.length ? t.library.status.allRead : t.library.status.someRead(read)}`;
 }
 
 interface GroupListProps extends ListProps {
@@ -120,7 +120,6 @@ interface GroupListProps extends ListProps {
 }
 
 const groupName = (group: Group) => group.name;
-const GROUP_COLUMNS = ["Nombre", "Leídos", "Cómics"];
 const groupIds = (group: Group) => group.comics.map((comic) => comic.id);
 
 /** Series, autores, editoriales o géneros, con la portada de lo próximo por leer. */
@@ -128,7 +127,7 @@ export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
   return (
     <VirtualGrid
       {...list}
-      headings={GROUP_COLUMNS}
+      headings={t.library.columns.groups}
       items={groups}
       itemKey={groupName}
       itemName={groupName}
@@ -156,12 +155,16 @@ export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
                 <>
                   <span className="comic-fact state">
                     {read === comics.length && <Check />}
-                    {read === 0 ? "Ninguno" : read === comics.length ? "Todos" : `${read} de ${comics.length}`}{" "}
-                    <span className="spoken">leídos</span>
+                    {read === 0
+                      ? t.library.status.none
+                      : read === comics.length
+                        ? t.library.status.all
+                        : t.library.status.someOf(read, comics.length)}{" "}
+                    <span className="spoken">{t.common.readNoun}</span>
                     {read > 0 && read < comics.length && <ProgressBar part={read / comics.length} />}
                   </span>
                   <span className="comic-fact number">
-                    {comics.length} <span className="spoken">cómics</span>
+                    {comics.length} <span className="spoken">{t.common.comicsNoun}</span>
                   </span>
                 </>
               )}

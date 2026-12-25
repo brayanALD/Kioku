@@ -10,7 +10,7 @@ de forma sencilla y en español.
 
 | Ruta | Responsabilidad |
 |---|---|
-| `crates/core` | Modelos y reglas puras. No depende de Tauri ni de la interfaz |
+| `crates/core` | Modelos y reglas puras. No depende de Tauri ni de la interfaz. En `messages.rs`, todo lo que dice el motor |
 | `crates/formats` | Lee cada formato mediante el trait `ComicSource` |
 | `crates/imaging` | Reduce páginas a portadas |
 | `crates/library` | Biblioteca y progreso en SQLite, su copia de seguridad, y archivos en carpetas |
@@ -19,9 +19,11 @@ de forma sencilla y en español.
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 | `ui/src/navigation` | Historial de Atrás y Adelante, y las teclas y botones que lo recorren |
-| `ui/src/library` | Biblioteca: cuadrícula, lista, el tablero (`bento/`) y la estantería (`shelf/`) |
+| `ui/src/i18n` | Textos de la interfaz, una carpeta por idioma |
+| `ui/src/welcome` | Tutorial de la primera vez |
+| `ui/src/library` | Biblioteca: cuadrícula, lista, el tablero (`bento/`), la estantería (`shelf/`) y las tarjetas de cultura (`culture/`) |
 | `ui/src/reader` | Lector: vista plana y, en `book/`, el libro en WebGL2 |
-| `ui/src/window` | Pantalla completa: ventana, aplicación o lector |
+| `ui/src/window` | Pantalla completa y cierre ordenado |
 | `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas. En `data/`, carpetas, copias y espacio |
 | `ui/src/controls`, `ui/src/styles` | Controles compartidos y estilos por zonas |
 
@@ -42,6 +44,12 @@ de forma sencilla y en español.
 - Nunca cargues todas las páginas en memoria. Las cachés tienen un límite.
 - El trabajo pesado no se ejecuta en el hilo de la ventana, y `Turns` limita cuánto hay a
   la vez.
+- Cerrar la ventana espera (`closing.rs`): la interfaz guarda lo pendiente (`useBeforeClosing`) y pregunta si
+  algo se perdería (`useClosingDoubt`); luego `AppState::shut_down` detiene lo que haya y cierra la base de
+  datos. Todo tiene un límite de tiempo, y repetirlo no hace nada. Si Windows se apaga, solo se ejecuta esto último.
+- Lo que se importe o escriba y no deba quedar a medias lleva un `ImportPermit` o el candado `writing`: así el
+  cierre lo espera. Mientras un diálogo está abierto no hay nada a medias (`start_choosing` y `begin`).
+- El proceso que lee los PDF termina en cuanto se cierra su entrada, aunque esté dibujando: nunca queda suelto.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
   lo recibido al arrancar, lo soltado en la ventana (`dropping.rs`) o lo ya guardado.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
@@ -116,6 +124,14 @@ de forma sencilla y en español.
 - Los controles del lector no tapan la página en ventana: ocupan su propia barra.
 - Configuración guarda al momento y se deshace con `useUndo.ts`, que compara todo lo guardado antes y
   después. No añadas botones de "Aplicar".
+- Ningún texto que se vea va escrito en un componente: sale de `t` (`ui/src/i18n`) y, en el motor, de
+  `messages.rs`. Una prueba busca los sueltos y los que falten por traducir.
+- `t` se lee al dibujar. En una constante de módulo o dentro de un `useMemo` se quedaría en el idioma anterior:
+  guarda la clave y tradúcela al mostrarla.
+- Se sigue el idioma de Windows (español, o inglés para los demás) hasta que alguien elige uno.
+- Las tarjetas de cultura (`culture/`) van detrás de las que colocó la persona y nunca al buscar, filtrar u
+  organizar. No se guardan. Una ficha nueva necesita sus datos en `figures.ts`, contrastados con una fuente, y un
+  texto propio en cada idioma. Sin imágenes ajenas ni citas largas.
 - Lo que se guarda en este equipo pasa por `ui/src/stored.ts`: así se entera quien lo muestra y se
   puede deshacer. Una preferencia nueva va también en `PORTABLE` (`settings/data/preferences.ts`).
 - La vista, el sentido y el recorte de márgenes se guardan por cómic; el resto de ajustes, por
@@ -125,6 +141,7 @@ de forma sencilla y en español.
 - Los tamaños de letra y los anchos con texto van en `rem`: la persona puede agrandar los textos.
 - Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.
   Todo texto debe alcanzar un contraste de 4,5 en los cuatro temas.
+- Lo que se mueve detrás del cristal obliga a repetirlo entero: el fondo avanza a pasos, no a cada refresco.
 - El cristal (`backdrop-filter`) se usa en paneles, nunca en cada tarjeta. El relieve, solo en
   controles y siempre con borde.
 - Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables. Su botón
@@ -137,7 +154,7 @@ de forma sencilla y en español.
 
 - Los cómics originales se abren en solo lectura. Nunca se modifican.
 - Un archivo dañado produce un error claro, no un cierre: sin `unwrap()` sobre datos externos.
-- Los errores del sistema se muestran con `io_reason` (`crates/core`): Rust los da en inglés.
+- Los errores del sistema se muestran con `io_reason` (`crates/core`): Rust los da en inglés y sin explicar.
 - El único código `unsafe` está en `src-tauri/src/memory.rs`. No añadas más sin justificarlo.
 - Valida las rutas internas y limita tamaño y número de entradas al descomprimir.
 - La lectura es local. No envíes archivos ni metadatos a Internet.
@@ -145,7 +162,8 @@ de forma sencilla y en español.
 
 ## Convenciones
 
-- Código e identificadores en inglés; interfaz y documentación en español.
+- Código e identificadores en inglés; comentarios y documentación en español. El `README.md`, en inglés.
+- La interfaz está en español e inglés. Cada texto nuevo va en los dos.
 - Versiones estables y dependencias justificadas, con licencia compatible con MIT (nada de
   GPL ni AGPL). Conserva los archivos `lock`.
 - Los iconos son de Lucide y acompañan a un texto; si solo se ve el icono, el botón lleva

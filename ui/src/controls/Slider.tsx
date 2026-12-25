@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 interface Props {
   label: string;
   value: number;
@@ -9,7 +10,7 @@ interface Props {
 
 /** Deslizador con su nombre y su valor a la vista. */
 export function Slider({ label, value, range: [min, max], step = 1, unit, onChange }: Props) {
-  const text = `${value.toLocaleString("es")} ${unit}`;
+  const text = `${value.toLocaleString(locale())} ${unit}`;
   return (
     <label className="slider">
       <span>

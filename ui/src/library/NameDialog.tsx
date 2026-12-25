@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 
 interface Props {
   title: string;
@@ -29,13 +30,13 @@ export function NameDialog({ title, initial, action, onSubmit, onClose }: Props)
       >
         <h2>{title}</h2>
         <label>
-          Nombre
+          {t.library.collection.name}
           <input className="field" value={name} maxLength={80} autoFocus onChange={(event) => setName(event.target.value)} />
         </label>
         {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button" onClick={() => dialog.current?.close()}>
-            Cancelar
+            {t.common.cancel}
           </button>
           <button className="button primary" disabled={!name.trim()}>
             {action}

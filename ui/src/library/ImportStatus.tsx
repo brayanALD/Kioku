@@ -1,4 +1,5 @@
 import { engine, type ImportSummary, type Review } from "../engine";
+import { t } from "../i18n";
 import type { Importer } from "./useImporter";
 
 interface Props {
@@ -11,12 +12,14 @@ interface Props {
 export function ImportStatus({ importer, onSeeLost }: Props) {
   const { state, dismiss } = importer;
   if (!state) return null;
+  const { common } = t;
+  const text = t.library.importing;
   if (state.kind === "failed") {
     return (
       <div className="notice error" role="alert">
         <p>{state.reason}</p>
         <button className="button" onClick={dismiss}>
-          Cerrar
+          {common.close}
         </button>
       </div>
     );
@@ -28,11 +31,11 @@ export function ImportStatus({ importer, onSeeLost }: Props) {
     return (
       <div className="notice">
         <label className="notice-progress">
-          {total > 0 ? `Importando ${done + 1} de ${total}` : "Buscando novedades…"}
+          {total > 0 ? text.progress(done + 1, total) : text.searching}
           {total > 0 ? <progress value={done} max={total} /> : <progress />}
         </label>
         <button className="button" onClick={() => void engine.cancelImport()}>
-          Detener
+          {text.stop}
         </button>
       </div>
     );
@@ -48,9 +51,7 @@ export function ImportStatus({ importer, onSeeLost }: Props) {
         ))}
         {failed.length > 0 && (
           <details>
-            <summary>
-              {failed.length === 1 ? "1 elemento con problemas" : `${failed.length} elementos con problemas`}
-            </summary>
+            <summary>{text.problems(failed.length)}</summary>
             <ul>
               {failed.map((item, index) => (
                 <li key={index}>
@@ -69,36 +70,34 @@ export function ImportStatus({ importer, onSeeLost }: Props) {
             onSeeLost();
           }}
         >
-          Ver los que faltan
+          {text.seeLost}
         </button>
       )}
       <button className="button" onClick={dismiss}>
-        Cerrar
+        {common.close}
       </button>
     </div>
   );
 }
 
-const count = (total: number, one: string, many: string) => (total === 1 ? `1 ${one}` : `${total} ${many}`);
-
 export function describe({ added, known, moved, cancelled, failed, review }: ImportSummary): string {
+  const text = t.library.importing;
   const parts: string[] = [];
-  if (added > 0) parts.push(count(added, "cómic añadido", "cómics añadidos"));
-  if (moved > 0) parts.push(count(moved, "cómic encontrado en otro sitio", "cómics encontrados en otro sitio"));
-  if (known > 0) parts.push(count(known, "ya estaba", "ya estaban"));
-  if (cancelled) return [review ? "Revisión detenida" : "Importación detenida", ...parts].join(" · ");
+  if (added > 0) parts.push(text.added(added));
+  if (moved > 0) parts.push(text.moved(moved));
+  if (known > 0) parts.push(text.known(known));
+  if (cancelled) return [review ? text.reviewStopped : text.importStopped, ...parts].join(" · ");
   if (parts.length > 0) return parts.join(" · ");
-  if (review) return "No hay cómics nuevos.";
-  return failed.length > 0 ? "No se añadió ningún cómic." : "No se encontraron cómics en esa carpeta.";
+  if (review) return text.nothingNew;
+  return failed.length > 0 ? text.nothingAdded : text.nothingFound;
 }
 
 /** Lo que se ha visto al revisar, además de los cómics nuevos. */
 export function notesOf({ lost, offline, goneFolders }: Review): string[] {
+  const text = t.library.importing;
   const notes: string[] = [];
-  if (lost > 0) notes.push(`${count(lost, "cómic no está", "cómics no están")} en su sitio. No se ha quitado nada.`);
-  for (const { place, comics } of offline) {
-    notes.push(`${place} no está conectada: ${count(comics, "cómic se queda", "cómics se quedan")} como estaba${comics === 1 ? "" : "n"}.`);
-  }
-  for (const folder of goneFolders) notes.push(`Ya no existe la carpeta ${folder}.`);
+  if (lost > 0) notes.push(text.lost(lost));
+  for (const { place, comics } of offline) notes.push(text.offline(place, comics));
+  for (const folder of goneFolders) notes.push(text.goneFolder(folder));
   return notes;
 }

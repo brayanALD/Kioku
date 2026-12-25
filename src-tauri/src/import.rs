@@ -12,7 +12,7 @@ use std::{
     thread,
 };
 
-use comic_core::io_reason;
+use comic_core::{io_reason, messages};
 use comic_formats::ComicError;
 use comic_library::{
     AddOutcome, Library, LibraryError, Places, Presence, ScanResult, path_key, place_of,
@@ -258,7 +258,7 @@ fn look_for_lost(state: &AppState, places: &mut Places, review: &mut Review) -> 
 fn unreadable_folder((path, error): (PathBuf, io::Error)) -> ImportFailure {
     ImportFailure {
         name: display_name(&path),
-        reason: format!("No se pudo leer la carpeta: {}.", io_reason(&error)),
+        reason: messages::FOLDER_UNREADABLE.with(io_reason(&error)),
     }
 }
 

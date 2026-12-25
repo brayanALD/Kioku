@@ -1,15 +1,17 @@
 use std::{
     collections::HashMap,
     fs,
+    ops::{Deref, DerefMut},
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError,
         atomic::{AtomicBool, Ordering},
     },
-    time::{SystemTime, UNIX_EPOCH},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use comic_core::{Details, io_reason};
+use comic_core::{Details, io_reason, messages};
 use comic_formats::{ComicError, ComicSource, PageImage, PageWord};
 use comic_imaging::{NEARBY, THUMBNAIL};
 use comic_library::{
@@ -130,7 +132,8 @@ pub fn size_of_page(source: &mut dyn ComicSource, index: usize) -> Option<(u32, 
 pub struct AppState {
     book: Mutex<Option<Arc<OpenBook>>>,
     /// Si los datos no se pueden abrir se conserva el motivo: leer sigue siendo posible.
-    library: Result<Mutex<Library>, String>,
+    /// Vacía cuando Kioku se está cerrando.
+    library: Result<Mutex<Option<Library>>, LibraryError>,
     /// Archivo que Windows pide abrir, al arrancar o con Kioku ya abierto.
     startup_file: Mutex<Option<PathBuf>>,
     /// Lo último que se ha soltado en la ventana, a la espera de que la interfaz lo pida.
@@ -145,7 +148,28 @@ pub struct AppState {
     located: Mutex<Option<(i64, NewComic)>>,
     /// Copia de seguridad elegida, a la espera de confirmación.
     pub backup: Mutex<Option<Backup>>,
+    /// Lo tiene quien escribe un archivo que no debe quedar a medias.
+    pub writing: Mutex<()>,
 }
+
+/// La biblioteca, reservada para quien la pide.
+pub struct OpenLibrary<'a>(MutexGuard<'a, Option<Library>>);
+
+impl Deref for OpenLibrary<'_> {
+    type Target = Library;
+
+    fn deref(&self) -> &Library {
+        self.0.as_ref().expect(OPEN)
+    }
+}
+
+impl DerefMut for OpenLibrary<'_> {
+    fn deref_mut(&mut self) -> &mut Library {
+        self.0.as_mut().expect(OPEN)
+    }
+}
+
+const OPEN: &str = "solo se crea si está abierta";
 
 /// Resultado de buscar el archivo de un cómic perdido.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -159,12 +183,23 @@ pub enum Located {
 #[derive(Default)]
 pub struct ImportControl {
     running: AtomicBool,
+    /// Hay algo a medias. Falso mientras solo se está eligiendo qué importar.
+    working: AtomicBool,
     cancelled: AtomicBool,
+    /// Kioku se cierra: no empieza ninguna más.
+    closed: AtomicBool,
 }
 
 impl ImportControl {
     /// Devuelve `None` si ya hay una importación. Al soltar el permiso, termina.
     pub fn start(&self) -> Option<ImportPermit<'_>> {
+        let permit = self.start_choosing()?;
+        permit.begin().then_some(permit)
+    }
+
+    /// Reserva el sitio mientras alguien elige en un diálogo. Después hay que llamar a
+    /// [`ImportPermit::begin`].
+    pub fn start_choosing(&self) -> Option<ImportPermit<'_>> {
         if self.running.swap(true, Ordering::AcqRel) {
             return None;
         }
@@ -175,11 +210,27 @@ impl ImportControl {
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }
+
+    /// Detiene la que esté en marcha y espera a que termine con el cómic que tiene entre manos.
+    fn close(&self, deadline: Instant) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.cancel();
+        while self.working.load(Ordering::SeqCst) && Instant::now() < deadline {
+            thread::sleep(PAUSE);
+        }
+    }
 }
 
 pub struct ImportPermit<'a>(&'a ImportControl);
 
 impl ImportPermit<'_> {
+    /// Empieza el trabajo. Devuelve si se puede: Kioku quizá se esté cerrando.
+    pub fn begin(&self) -> bool {
+        self.0.working.store(true, Ordering::SeqCst);
+        // Después de anotarlo: así quien cierra lo espera, o aquí se sabe que ya se cierra.
+        !self.0.closed.load(Ordering::SeqCst)
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.0.cancelled.load(Ordering::Acquire)
     }
@@ -187,6 +238,7 @@ impl ImportPermit<'_> {
 
 impl Drop for ImportPermit<'_> {
     fn drop(&mut self) {
+        self.0.working.store(false, Ordering::SeqCst);
         self.0.running.store(false, Ordering::Release);
     }
 }
@@ -194,16 +246,9 @@ impl Drop for ImportPermit<'_> {
 impl AppState {
     pub fn new(data_dir: &Path, cache_dir: &Path, startup_file: Option<PathBuf>) -> Self {
         let library = fs::create_dir_all(data_dir)
-            .map_err(|error| {
-                format!(
-                    "No se pudo crear la carpeta de datos: {}.",
-                    io_reason(&error)
-                )
-            })
-            .and_then(|()| {
-                Library::open(&data_dir.join("kioku.db")).map_err(|error| error.to_string())
-            })
-            .map(Mutex::new);
+            .map_err(LibraryError::Folder)
+            .and_then(|()| Library::open(&data_dir.join("kioku.db")))
+            .map(|library| Mutex::new(Some(library)));
         Self {
             book: Mutex::new(None),
             library,
@@ -216,18 +261,43 @@ impl AppState {
             import: ImportControl::default(),
             located: Mutex::default(),
             backup: Mutex::default(),
+            writing: Mutex::default(),
         }
     }
 
-    pub fn library(&self) -> Result<MutexGuard<'_, Library>, String> {
-        self.library.as_ref().map(lock).map_err(Clone::clone)
+    pub fn library(&self) -> Result<OpenLibrary<'_>, String> {
+        let library = lock(self.library.as_ref().map_err(LibraryError::to_string)?);
+        if library.is_none() {
+            return Err(messages::CLOSING.into());
+        }
+        Ok(OpenLibrary(library))
+    }
+
+    /// Deja todo guardado antes de cerrar Kioku: detiene la importación entre dos cómics, cierra
+    /// el que se lee y suelta la base de datos. Repetirlo no hace nada.
+    ///
+    /// Pasado `limit` no espera más. No se pierde nada: cada cambio en la base de datos se
+    /// guarda entero o no se guarda.
+    pub fn shut_down(&self, limit: Duration) {
+        let deadline = Instant::now() + limit;
+        self.import.close(deadline);
+        // Con él termina el proceso que lee los PDF.
+        *lock(&self.book) = None;
+        drop(lock_before(&self.writing, deadline));
+        let library = self.library.as_ref().ok();
+        if let Some(mut library) = library.and_then(|library| lock_before(library, deadline))
+            && let Some(library) = library.take()
+            && let Err(error) = library.close()
+        {
+            eprintln!("No se pudo cerrar la biblioteca: {error}");
+        }
     }
 
     pub fn comic(&self, id: i64) -> Result<Comic, String> {
         self.library()?
             .comic(id)
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| "Este cómic ya no está en la biblioteca.".into())
+            .ok_or_else(|| messages::COMIC_GONE.into())
     }
 
     pub fn open_later(&self, file: PathBuf) {
@@ -289,7 +359,7 @@ impl AppState {
 
     pub fn use_located(&self, id: i64) -> Result<(), String> {
         let Some((_, comic)) = lock(&self.located).take_if(|(waiting, _)| *waiting == id) else {
-            return Err("Vuelve a elegir el archivo.".into());
+            return Err(messages::CHOOSE_FILE_AGAIN.into());
         };
         self.relocate(id, &comic)
     }
@@ -438,7 +508,7 @@ impl NewComic {
         } else {
             fingerprint(path)
         }
-        .map_err(|error| format!("No se pudo leer el cómic: {}.", io_reason(&error)))?;
+        .map_err(|error| messages::COMIC_UNREADABLE.with(io_reason(&error)))?;
         Ok(Self {
             page_count: source.page_count(),
             fingerprint,
@@ -457,8 +527,7 @@ pub fn open_source(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
 }
 
 pub fn absolute(path: &Path) -> Result<PathBuf, String> {
-    std::path::absolute(path)
-        .map_err(|error| format!("La ruta no es válida: {}.", io_reason(&error)))
+    std::path::absolute(path).map_err(|error| messages::INVALID_PATH.with(io_reason(&error)))
 }
 
 /// Identificador distinto en cada apertura, también entre sesiones.
@@ -478,9 +547,69 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Cada cuánto se mira si algo ya ha terminado.
+const PAUSE: Duration = Duration::from_millis(10);
+
+/// Toma el candado si queda libre a tiempo.
+fn lock_before<T>(mutex: &Mutex<T>, deadline: Instant) -> Option<MutexGuard<'_, T>> {
+    loop {
+        match mutex.try_lock() {
+            Ok(guard) => return Some(guard),
+            Err(TryLockError::Poisoned(error)) => return Some(error.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() >= deadline => return None,
+            Err(TryLockError::WouldBlock) => thread::sleep(PAUSE),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_waits_for_the_work_and_leaves_the_library_whole() {
+        use crate::test_support::{at, cbz, state};
+        let dir = tempfile::TempDir::new().unwrap();
+        let state = state(&dir);
+        let comic = dir.path().join("a.cbz");
+        fs::write(&comic, cbz(&["1.png", "2.png"])).unwrap();
+        let book = state.open_book(&comic).unwrap();
+        state.save_progress(book.id, at(1)).unwrap();
+        let journal = state.data_dir.join("kioku.db-wal");
+        assert!(journal.exists(), "los cambios esperan en el diario");
+
+        let choosing = state.import.start_choosing().unwrap();
+        state.shut_down(Duration::from_secs(5));
+        assert!(!choosing.begin(), "ya no se empieza nada");
+        drop(choosing);
+        assert!(!journal.exists(), "todo está en la biblioteca");
+        assert!(state.book(book.id).is_none());
+        assert!(state.library().is_err());
+        assert!(state.import.start().is_none());
+        // Otra vez no molesta.
+        state.shut_down(Duration::ZERO);
+        let library = Library::open(&state.data_dir.join("kioku.db")).unwrap();
+        assert_eq!(library.comics().unwrap()[0].page, 1);
+    }
+
+    #[test]
+    fn closing_stops_an_import_but_never_waits_forever() {
+        let control = ImportControl::default();
+        let permit = control.start().unwrap();
+        let begun = Instant::now();
+        control.close(begun + Duration::from_millis(50));
+        assert!(permit.is_cancelled());
+        assert!(begun.elapsed() >= Duration::from_millis(50));
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(30));
+                drop(permit);
+            });
+            let begun = Instant::now();
+            control.close(begun + Duration::from_secs(20));
+            assert!(begun.elapsed() < Duration::from_secs(10));
+        });
+    }
 
     #[test]
     fn ids_never_repeat() {

@@ -237,6 +237,8 @@ export interface Drag {
 export type Located = { kind: "same" } | { kind: "different"; pages: number };
 
 export const engine = {
+  /** Idioma de los errores y de los diálogos de Windows. */
+  setLanguage: (language: string) => invoke<void>("set_language", { language }),
   startupComic: () => invoke<OpenedComic | null>("startup_comic"),
   /** Avisa cuando se abre un cómic desde Windows. Devuelve cómo dejar de escuchar. */
   onOpenRequested(listener: () => void) {
@@ -247,6 +249,16 @@ export const engine = {
     const listening = listen<Drag>("drag", ({ payload }) => listener(payload));
     return () => void listening.then((stop) => stop());
   },
+  /** Alguien quiere cerrar la ventana, que espera a `closeApp` o `stayOpen`. */
+  onCloseRequested(listener: () => void) {
+    const listening = listen("close-requested", listener);
+    return () => void listening.then((stop) => stop());
+  },
+  /** Hay que decirlo enseguida: si no, Kioku se cierra sin esperar a la interfaz. */
+  closingHeard: () => invoke<void>("closing_heard"),
+  stayOpen: () => invoke<void>("stay_open"),
+  /** Termina lo que esté a medias y cierra Kioku. */
+  closeApp: () => invoke<void>("close_app"),
   /** Abre el archivo que se ha soltado en la ventana. */
   openDropped: () => invoke<OpenedComic | null>("open_dropped"),
   libraryComics: () => invoke<Comic[]>("library_comics"),

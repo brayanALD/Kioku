@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 
 interface Props {
   page: number;
@@ -16,7 +17,7 @@ export function PageJump({ page, pageCount, onPage, onClose }: Props) {
     <form
       className="page-jump surface"
       role="dialog"
-      aria-label="Ir a una página"
+      aria-label={t.reader.bars.goTo}
       onSubmit={(event) => {
         event.preventDefault();
         if (!valid) return;
@@ -31,7 +32,7 @@ export function PageJump({ page, pageCount, onPage, onClose }: Props) {
       }}
     >
       <label>
-        Ir a la página
+        {t.reader.jump.label}
         <input
           className="field"
           inputMode="numeric"
@@ -40,10 +41,10 @@ export function PageJump({ page, pageCount, onPage, onClose }: Props) {
           value={text}
           onChange={(event) => setText(event.target.value.replace(/\D/g, "").slice(0, 6))}
         />
-        de {pageCount}
+        {t.reader.jump.of(pageCount)}
       </label>
       <button className="button primary" disabled={!valid}>
-        Ir
+        {t.reader.jump.go}
       </button>
     </form>
   );

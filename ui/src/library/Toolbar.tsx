@@ -12,8 +12,9 @@ import {
 import type { ReactNode, RefObject } from "react";
 import { Choice } from "../controls/Choice";
 import { Menu } from "../controls/Menu";
+import { t } from "../i18n";
 import type { ImportTask } from "./useImporter";
-import { VIEW_OPTIONS, type LibraryView } from "./views";
+import { viewOptions, type LibraryView } from "./views";
 
 interface Props {
   title: string;
@@ -36,13 +37,15 @@ interface Props {
 
 /** Cabecera de la biblioteca. Ocupa siempre una fila; con poco sitio, sus textos ceden. */
 export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
+  const { common } = t;
+  const text = t.library.toolbar;
   return (
     <header className="toolbar">
-      <div className="toolbar-steps" role="group" aria-label="Historial">
-        <Step step={-1} name="Atrás" keys="Alt + ←" enabled={canStep(-1)} onStep={onStep}>
+      <div className="toolbar-steps" role="group" aria-label={text.history}>
+        <Step step={-1} name={text.back} keys="Alt + ←" enabled={canStep(-1)} onStep={onStep}>
           <ArrowLeft />
         </Step>
-        <Step step={1} name="Adelante" keys="Alt + →" enabled={canStep(1)} onStep={onStep}>
+        <Step step={1} name={text.forward} keys="Alt + →" enabled={canStep(1)} onStep={onStep}>
           <ArrowRight />
         </Step>
       </div>
@@ -64,9 +67,9 @@ export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
             <input
               ref={tools.searchBox}
               type="search"
-              placeholder="Buscar"
-              title="Buscar (Ctrl + F)"
-              aria-label={`Buscar en ${title}`}
+              placeholder={common.search}
+              title={text.searchKey}
+              aria-label={text.searchIn(title)}
               value={tools.query}
               onChange={(event) => tools.onQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -78,23 +81,23 @@ export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
             />
             {tools.query === "" && <kbd aria-hidden="true">Ctrl + F</kbd>}
           </label>
-          <Choice label="Vista" value={tools.view} options={VIEW_OPTIONS} onChange={tools.onView} />
+          <Choice label={common.view} value={tools.view} options={viewOptions()} onChange={tools.onView} />
           {tools.onOrganize && (
-            <button className="button toolbar-action" title="Organizar" onClick={tools.onOrganize}>
+            <button className="button toolbar-action" title={common.organize} onClick={tools.onOrganize}>
               <Move />
-              <span>Organizar</span>
+              <span>{common.organize}</span>
             </button>
           )}
           <Menu
             className="toolbar-action"
             icon={Download}
-            label="Importar"
+            label={text.import}
             primary
             disabled={tools.importing}
             items={[
-              { icon: FolderInput, label: "Importar carpeta", onSelect: () => tools.onImport("folder") },
-              { icon: FilePlus, label: "Importar archivos", onSelect: () => tools.onImport("files") },
-              { icon: FolderSync, label: "Buscar novedades", onSelect: () => tools.onImport("review") },
+              { icon: FolderInput, label: common.importFolder, onSelect: () => tools.onImport("folder") },
+              { icon: FilePlus, label: common.importFiles, onSelect: () => tools.onImport("files") },
+              { icon: FolderSync, label: text.review, onSelect: () => tools.onImport("review") },
             ]}
           />
         </>

@@ -408,3 +408,175 @@
     padding: 16px;
   }
 }
+
+/*
+ * Cultura del cómic. No son cómics de la persona y se nota: papel de color, trama de puntos y unas
+ * iniciales en lugar de portada. El color sale del acento, girado para que haya variedad.
+ */
+.culture-tile,
+.culture-art {
+  --card-paper: light-dark(
+    oklch(from var(--accent-solid) 0.93 0.035 calc(h + var(--hue))),
+    oklch(from var(--accent-solid) 0.29 0.045 calc(h + var(--hue)))
+  );
+  --card-ink: light-dark(
+    oklch(from var(--accent-solid) 0.42 0.11 calc(h + var(--hue))),
+    oklch(from var(--accent-solid) 0.85 0.08 calc(h + var(--hue)))
+  );
+  --card-dots: radial-gradient(circle, color-mix(in oklab, var(--card-ink) 34%, transparent) 1.4px, transparent 1.6px);
+}
+
+.tile-culture .tile-open {
+  padding: 0;
+  border-style: dashed;
+  border-color: var(--edge);
+}
+
+.culture-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.875rem 1rem;
+  overflow: hidden;
+  background: var(--card-paper);
+}
+
+/* La trama se desvanece hacia el texto. */
+.culture-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 65%;
+  height: 80%;
+  background: var(--card-dots) 0 0 / 9px 9px;
+  mask-image: radial-gradient(circle at 100% 0, #000 20%, transparent 72%);
+}
+
+.culture-tile > * {
+  position: relative;
+}
+
+.culture-tile > .culture-mark {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.625rem;
+  color: var(--card-ink);
+  font: 700 4.25rem/1 "M PLUS Rounded 1c", sans-serif;
+  letter-spacing: -0.06em;
+  opacity: 0.28;
+}
+
+.culture-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.culture-tile .culture-label {
+  margin-bottom: auto;
+  color: var(--card-ink);
+}
+
+:is(.culture-label, .culture-tile .tile-note) .lucide {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.culture-tile .tile-title {
+  font-size: 1.0625rem;
+  -webkit-line-clamp: 2;
+}
+
+.culture-tile .tile-note {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.culture-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tile-portrait .culture-text {
+  -webkit-line-clamp: 7;
+}
+
+.tile-small .culture-text {
+  display: none;
+}
+
+.culture-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 9rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card-dots) 0 0 / 11px 11px, var(--card-paper);
+  color: var(--card-ink);
+}
+
+.culture-art span {
+  font: 700 6rem/1 "M PLUS Rounded 1c", sans-serif;
+  letter-spacing: -0.05em;
+}
+
+.culture-art .lucide {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.culture-story {
+  color: var(--ink);
+}
+
+.culture-works {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.culture-works li {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 0.8125rem;
+}
+
+.culture-fact {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: var(--sunken);
+}
+
+.culture-fact .lucide {
+  margin-top: 0.125rem;
+  color: var(--accent);
+}
+
+.culture-hide {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.375rem;
+}
