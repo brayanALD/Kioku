@@ -1,0 +1,240 @@
+# Evolución de Kioku tras la auditoría
+
+Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
+commit `0b94f90`) y de la comparación con Folio.
+
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fase 2 en marcha.
+
+## 1. Cómo se ha comprobado
+
+Se leyeron el informe, sus anexos, las 97 capturas y los guiones de prueba, y se buscó cada
+problema en el código. Cada causa lleva una de estas marcas:
+
+- **Medida:** reproducida con una prueba propia, fuera del proyecto.
+- **Leída:** el código lo hace de forma inequívoca.
+
+Punto de partida: 77 pruebas de Rust y 65 de la interfaz, todas correctas.
+
+### Límites de la propia auditoría
+
+- `k53-libro-vela`, `k54-libro-ventana`, `k55-libro-lampara` y `k56-libro-girando` son la misma
+  imagen, y muestran la biblioteca, no el libro. Las luces solo se ven en `k54-libro-vela`,
+  `k55-libro-ventana` y `k56-libro-lampara`.
+- `k23` y `k24` son idénticas, y `k52` es en realidad la vela.
+- Folio se probó en 603 × 772 y Kioku en 1200 × 800: sus tiempos no son comparables sin reservas.
+
+## 2. Causas demostradas
+
+### P01 · El manga se contagia (medida)
+
+`reading_mode` (`crates/library/src/reading.rs`) busca, si un cómic no tiene modo propio, el del
+último leído **en su carpeta**. Y al importar, `register` (`src-tauri/src/state.rs`) guarda el
+manga detectado como si la persona lo hubiera elegido. La prueba encontró además algo que el
+informe no recoge:
+
+| Paso | Resultado |
+|---|---|
+| Carpeta con un manga detectado, un PDF y un CBT | Los dos últimos se abren como manga |
+| En el PDF se elige solo «Dos páginas» | Queda guardado como manga **propio** del PDF |
+| Se apaga el manga en el PDF | Cambia también el CBT, que nadie ha tocado |
+
+El segundo paso convierte el contagio en permanente. No basta con quitar la detección: hay que
+distinguir lo **detectado** de lo **elegido** y dejar de mirar la carpeta.
+
+### P02 · Los PDF grandes no abren (medida)
+
+No es por dibujar páginas ni por la caché. `PdfSource::open` lee el archivo en un búfer que
+crece duplicándose: para pasar de 512 MB necesita a la vez el búfer viejo y uno de 1.024 MB. Son
+1.536 MB, justo el límite del proceso lector. Por eso falla cualquier PDF de más de 512 MB,
+aunque el máximo anunciado sea 1 GB.
+
+Prueba con los PDF de la auditoría y el mismo límite de 1.536 MB:
+
+| Archivo | Ahora | Reservando el tamaño exacto | Proyectando el archivo |
+|---|---|---|---|
+| 171 MB | 308 ms · pico 386 MB | 88 ms · 163 MB | 1 ms · 1 MB |
+| 341 MB | 746 ms · pico 771 MB | 195 ms · 326 MB | 2 ms · 1 MB |
+| 682 MB | **error** | 527 ms · 653 MB | 3 ms · 2 MB |
+
+Tiempo de abrir el documento y memoria privada. Leer 40 páginas repartidas cuesta 52–63 ms en
+memoria y 94–104 ms proyectando (unos 2 ms por página). Con solo 256 MB permitidos, el de 682 MB
+sigue abriendo. Falta medir la aplicación completa y archivos de más de 1 GB.
+
+El texto «out of memory» viene de la biblioteca estándar de Rust: `ComicError::Io` muestra tal
+cual cualquier error del sistema. Puede pasar con otros errores, no solo con este.
+
+### Las demás
+
+| ID | Causa | Cómo |
+|---|---|---|
+| P03 | Solo hay vistas de páginas sueltas. El ajuste inicial, «Página entera», reduce 9.000 px de alto a la ventana | Leída |
+| P04 | Ninguna tecla vuelve atrás fuera del lector; no existe un historial de lugares | Leída |
+| P05 | La zona de lectura ocupa toda la ventana y las barras flotan encima | Leída |
+| P06 | La barra no muestra el ajuste. Además, con páginas verticales «Entera» y «Alto» dan la misma imagen (`k44-2` y `k44-4` son idénticas): pulsar `A` parece no hacer nada | Medida |
+| P07 | La biblioteca no comprueba si los archivos existen. Reimportar sí los reconoce por su huella (hay prueba automática), pero la interfaz no lo dice | Leída |
+| P08 | Una sola opción gobierna el deslizamiento y el giro de la hoja, y «Como el resto» sigue a Windows. Para girar hojas hay que elegir «Deslizar» | Leída |
+| P09 | `turn()` no hace nada si no hay página siguiente. No existe el orden dentro de una serie | Leída |
+| P10 | La cabecera es una fila que salta de línea sin control sobre qué salta | Leída |
+| P11 | Bento y Cuadrícula usan `LayoutDashboard` y `LayoutGrid`: cuatro cuadros los dos | Leída |
+| P12 | La tarjeta pequeña mide 0,60 de proporción y la portada, 0,67: se recorta. Su título está oculto hasta acercar el ratón | Leída |
+| P13 | `useLoupe` multiplica el zoom de toda la página por 2,4 | Leída |
+| P14 | El clic divide la página en dos mitades: justo a la izquierda del centro, retrocede | Leída |
+| P15 | `goTo` vacía la búsqueda en cada cambio de sección | Leída |
+| P16 | Apariencia trabaja sobre un borrador; el resto de Configuración guarda al momento | Leída |
+| P17 | Seis tamaños con texto más cuatro botones no caben, y el último salta de línea | Leída |
+| P18 | Cada cómic son dos botones independientes; no hay movimiento con flechas | Leída |
+| P19 | Abrir y registrar son la misma operación: el progreso necesita una ficha | Leída |
+| P20 | La sombra del marco cae sobre el lomo y se confunde con él. La mesa es casi negra (0,05), así que ninguna luz puede iluminarla | Leída y vista |
+
+### Hallazgos nuevos
+
+| ID | Hallazgo | Consecuencia |
+|---|---|---|
+| N1 | «Leído» no es un dato: se deduce de estar en la última página. Volver a la 4 lo borra (medido; se ve entre `k66` y `k68`) | Un filtro por estado mentiría. Debe resolverse antes |
+| N2 | La portada de una tira de 800 × 9000 se guarda en 53 × 600 y se amplía | Portadas borrosas en webtoon (`k04`, `k16`) |
+| N3 | Una biblioteca real tiene números como «1-10», tomos repetidos en otro formato y series que mezclan volumen y número | «Siguiente tomo» no puede limitarse a sumar uno |
+| N4 | En una tira de 9.000 px, recordar solo la página pierde el punto de lectura | La vista vertical debe guardar también la altura |
+
+## 3. Matriz de seguimiento
+
+Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la sección 6.
+
+| ID | Problema | Archivos | Solución | Prioridad | Tam. | Fase | Estado |
+|---|---|---|---|---|---|---|---|
+| P01 | Manga heredado | `library/reading.rs`, `library/schema.rs`, `state.rs`, `Panel.tsx`, `mode.ts` | Columna aparte para lo detectado; orden: elegido, detectado, general. Sin carpeta. Botón «Aplicar a toda la serie» | Crítica | M | 2 | Pendiente |
+| P02 | PDF grandes | `pdf_source.rs`, `pdf_worker.rs`, `memory.rs`, `error.rs` | Proyectar el archivo dentro del proceso lector; si no se puede, reservar el tamaño exacto. Errores siempre en español | Alta | M | 2 | Pendiente |
+| N1 | «Leído» se pierde | `library/schema.rs`, `library/lib.rs`, `collections.rs`, `collection.ts` | Guardar el estado de terminado; releer no lo borra | Alta | S | 2 | Pendiente |
+| P04 | Sin Atrás | nuevo `library/history.ts`, `App.tsx`, `Library.tsx`, `Reader.tsx` | Historial de lugares con teclado, ratón y botones | Alta | M | 2 | Pendiente |
+| P15 | Búsqueda perdida | los de P04 | Cada entrada del historial guarda su búsqueda, filtros y posición | Media | — | 2 | Pendiente |
+| P09 | Fin de tomo | nuevo `library/series.ts`, `Reader.tsx`, `App.tsx` | Tarjeta final con el siguiente; tomos anterior y siguiente en la barra | Alta | M | 2 | Pendiente |
+| P05 | Controles que tapan | `Reader.tsx`, `reader.css` | En ventana, la página deja sitio a barras más finas; a pantalla completa, flotan | Media | M | 2 | Pendiente |
+| P06 | Ajuste sin indicador | `Reader.tsx`, `Panel.tsx` | Botón con el nombre del ajuste y aviso breve al cambiarlo | Media | S | 2 | Pendiente |
+| P08 | Giro y Windows | `preferences.ts`, `Panel.tsx`, `SettingsScreen.tsx` | Ajuste propio «Girar la hoja», y aviso con botón la primera vez | Media | S | 2 | Pendiente |
+| P13 | «Lupa» | `zoom.ts`, `Reader.tsx` | Lupa circular nítida; el zoom momentáneo toma otro nombre | Baja | M | 2 | Pendiente |
+| P14 | Clic central | `Stage.tsx`, `BookView.tsx` | Tres zonas: atrás, controles, adelante | Baja | S | 2 | Pendiente |
+| P10 | Cabeceras | `Library.tsx`, `library.css` | Una fila siempre; lo que no cabe pasa a icono o a menú | Baja | S | 2 | Pendiente |
+| P11 | Iconos iguales | `views.ts` | Icono de Bento con piezas desiguales | Baja | S | 2 | Pendiente |
+| P12 | Bento recorta | `bento.css`, `BentoTile.tsx`, `layout.ts` | Portada entera y título siempre visible | Baja | M | 2 | Pendiente |
+| P16 | Aplicar temas | `SettingsScreen.tsx`, `Appearance.tsx` | Todo al momento, con «Deshacer» | Baja | M | 2 | Pendiente |
+| P17 | Barra de Organizar | `Organizer.tsx`, `bento.css` | Tamaños en un selector compacto; quitar siempre en la misma fila | Baja | S | 2 | Pendiente |
+| P18 | Teclado | `VirtualGrid.tsx`, `ComicList.tsx`, `BentoGrid.tsx` | Una parada de Tab por lista y flechas dentro | Baja | M | 2 | Pendiente |
+| P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Pendiente |
+| P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Pendiente |
+| N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 4 | Pendiente |
+| P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Pendiente |
+| P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Pendiente |
+
+## 4. Frente a Folio
+
+| Aspecto | Por qué gana quien gana | Qué hará Kioku |
+|---|---|---|
+| Ambiente (Folio) | La pared y la mesa son claras y reciben la luz; los menús se oscurecen con ella | Mesa y fondo con materiales propios, y controles que siguen la luz |
+| Libro (Folio) | Tapa con relieve, bloque de hojas visible, trasluz con la página quieta, abrir y cerrar | Tapa y lomo con el color de la portada, trasluz regulable, apertura desde la biblioteca |
+| Fluidez y memoria (Kioku) | Dibuja menos y solo cuando cambia algo | Se mantiene. Cada efecto nuevo tiene un nivel de calidad y se puede apagar |
+| Color fiel (Kioku) | Con luz neutra, los colores son los del archivo | Se mantiene, con prueba. El papel no se pone sobre el dibujo salvo que se pida |
+| Estantería (Folio) | Es memorable, pero solo enseña un libro cada vez | Baldas con las portadas reales, para destacados y colecciones. La cuadrícula sigue siendo la vista de trabajo |
+| Agrupar por estado, orden manual, copia de seguridad, ir a página (Folio) | Kioku no lo tiene | Se añaden |
+| Anotaciones (Folio) | Kioku no lo tiene | Ver la decisión 5 |
+
+Folio no tiene licencia: se estudia lo que hace, sin copiar código, texturas ni imágenes.
+
+## 5. Arquitectura de las soluciones
+
+**Datos.** Cada fase añade como mucho un paso a `MIGRATIONS`. El primero agrega `detected_rtl` y
+`finished`. Lo que ya tiene cada cómic se conserva como elección propia, porque no se puede saber
+si vino de un contagio. Una versión anterior de Kioku no abre una base de datos más nueva: por
+eso se seguirá probando con otro identificador, sin tocar la biblioteca real.
+
+**PDF.** La regla de `AGENTS.md` prohíbe `mmap` porque, al desconectar una memoria USB, Windows
+cerraría la aplicación. Se escribió por un riesgo que ahora solo afecta al proceso lector, que ya
+está aislado y se vuelve a crear si termina. Mientras el PDF esté abierto se impide que otro
+programa escriba en él, para que la proyección no cambie. Exige un `unsafe` más, justificado, y
+usar directamente `memmap2`, que ya está en `Cargo.lock` como dependencia de otra (MIT o Apache).
+
+**Navegación.** `history.ts` será lógica pura, con pruebas: una lista de entradas con lugar,
+búsqueda, filtros y desplazamiento, y una posición. Esc cierra primero lo que esté abierto y
+después sube un nivel; Alt + flechas, Retroceso y los botones laterales recorren el historial. En
+el lector, Atrás sale a la biblioteca y nunca pasa páginas.
+
+**Filtros y búsqueda.** Siguen en la interfaz, sobre la lista completa que ya tiene. Un filtro es
+un dato (`campo → valores`): dentro de un campo se suman y entre campos se cruzan. Las erratas
+solo se buscan si no hay resultados exactos, para no perder rapidez.
+
+**Orden de una serie.** `series.ts`: volumen, número y título, entendiendo intervalos («1-10») y
+saltando el mismo tomo en otro formato. Si el orden no está claro, no propone nada.
+
+**Vista vertical.** Un componente aparte que no toca `Stage` ni el libro. Conoce el alto de todas
+las páginas por sus cabeceras y solo dibuja lo visible y una pantalla más. Las tiras se cortan en
+trozos: una página de 800 × 9000 a 1.200 px de ancho ocuparía 65 MB entera.
+
+**Libro.** La habitación es una superficie más del sombreador actual, no un motor nuevo. Tres
+niveles de calidad; el bajo es el libro de hoy.
+
+**Copias de seguridad.** Un único archivo con progreso, marcadores, colecciones, correcciones,
+distribuciones y ajustes, sin cómics. Al importar se empareja por huella y luego por ruta, se
+enseña qué cambiará y se guarda antes una copia de lo actual.
+
+## 6. Orden de trabajo
+
+Cada paso termina con sus pruebas y su commit local. Cada fase, con un resumen y tu visto bueno.
+
+**Fase 2 · Correcciones**
+
+1. P01 y N1: datos de lectura, con el escenario exacto de la auditoría como prueba.
+2. P02 y errores en español: 171, 341, 682 MB y uno de más de 1 GB.
+3. P04 y P15: historial.
+4. P09: siguiente y anterior tomo.
+5. P05, P06, P14, P08, P13: controles y gestos del lector.
+6. P10, P11, P12, P16, P17, P18, P19 y el aviso de P07.
+
+**Fase 3 · Biblioteca:** filtros combinables, búsqueda por campos y con erratas, selección
+múltiple y acciones en lote, tamaño de portada y salto A–Z.
+
+**Fase 4 · Lectura:** vista vertical, ir a página, mejores miniaturas, zoom con doble clic,
+recorte visual de márgenes, y búsqueda de texto en PDF que lo tengan (la biblioteca `hayro` ya
+da acceso a él).
+
+**Fase 5 · Experiencia visual:** habitación y luces (quinqué, chimenea, dos ventanas), libro con
+más cuerpo, apertura y cierre, estantería y orden manual. Primero una muestra para que la veas.
+
+**Fase 6 · Seguridad de la biblioteca:** carpetas vigiladas a petición, archivos perdidos, copia
+de seguridad y espacio utilizado. Una unidad desconectada no cuenta como archivos borrados.
+
+**Fase 7 · Pulido** y **Fase 8 · Nueva auditoría**, con los mismos guiones y cómics.
+
+## 7. Riesgos
+
+| Riesgo | Cómo se evita |
+|---|---|
+| Perder datos al migrar | Copia automática, prueba desde cada versión anterior y sobre una copia de una biblioteca real |
+| Una serie manga sin datos internos abre cada tomo en occidental | «Aplicar a toda la serie», y el sentido general de Configuración |
+| Desconectar un disco con un PDF abierto | Prueba con una memoria USB real antes de darlo por bueno. Si falla, se usa la reserva exacta |
+| Retroceso o los botones laterales chocan con atajos propios | Si la persona asignó esa tecla, manda su elección |
+| Más funciones hacen la interfaz densa | Los filtros y la selección solo ocupan sitio al usarlos |
+| Los efectos restan fluidez | Límites de la sección 8 en cada paso, no al final |
+| Guardar sitio a las barras reduce la página | Se mide la pérdida; a pantalla completa no hay |
+
+## 8. Límites de rendimiento
+
+Se medirán en el mismo equipo y con los mismos guiones. Superarlos detiene el paso.
+
+| Medida | Auditoría | Límite |
+|---|---|---|
+| Arranque con 290 cómics | 2,27 s | 2,5 s |
+| Primera página, PDF de 10 MB | 245 ms | 260 ms |
+| Cambio de página, mediana y p95 | 14 y 22 ms | 16 y 25 ms |
+| Desplazar la biblioteca, mediana | 14 ms | 16 ms |
+| Reposo, biblioteca y lector | 0,0–0,1 % | 0,2 % |
+| PDF de 341 MB abierto, memoria total | 1.126 MB | 700 MB |
+
+## 9. Decisiones aprobadas
+
+1. **Proyectar los PDF** en su proceso, lo que cambia una regla de `AGENTS.md`. Alternativa sin
+   cambiarla: reservar el tamaño exacto, que abre 682 MB pero ocupa lo que pese el archivo.
+2. **Sentido por cómic, sin herencia**, con «Aplicar a toda la serie» como acción expresa.
+3. **Barras con sitio propio en ventana** y flotantes a pantalla completa.
+4. **Apariencia al momento**, con «Deshacer», en lugar de «Aplicar».
+5. **Anotaciones al final** y solo si, tras la Fase 6, siguen aportando. La auditoría las
+   desaconseja en un lector de cómics; si se hacen, serán lápiz, resaltador y goma, en su propia
+   tabla.
+6. **Estantería en dos dimensiones** con portadas reales, no una escena 3D como la de Folio.
