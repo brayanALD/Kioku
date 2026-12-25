@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { PageSize } from "./engine";
+import { loadPage, type PageImage } from "./pageImages";
 
 const REPAINT_DELAY_MS = 120;
-const MAX_DECODING = 2;
 
 export interface Box {
   width: number;
@@ -32,9 +32,7 @@ interface Props {
 export function PageCanvas(props: Props) {
   const { src, label, className = "page", box, visible, onSize, onPainted, onUnmount, onError } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  // Imagen original descomprimida. Se libera en cuanto se dibuja por primera vez.
-  const original = useRef<ImageBitmap | null>(null);
-  const [picture, setPicture] = useState<{ file: Blob; size: PageSize } | null>(null);
+  const [picture, setPicture] = useState<PageImage | null>(null);
   const painted = useRef(false);
   const isVisible = useEffectEvent(() => visible);
   const sizeKnown = useEffectEvent((size: PageSize) => onSize?.(size));
@@ -44,13 +42,13 @@ export function PageCanvas(props: Props) {
 
   useEffect(() => {
     const closing = new AbortController();
-    load(src, isVisible(), closing.signal).then(
-      ({ file, bitmap }) => {
-        if (closing.signal.aborted) return bitmap.close();
-        original.current = bitmap;
-        const size: PageSize = [bitmap.width, bitmap.height];
-        setPicture({ file, size });
-        sizeKnown(size);
+    let loaded: PageImage | null = null;
+    loadPage(src, isVisible(), closing.signal).then(
+      (image) => {
+        if (closing.signal.aborted) return image.release();
+        loaded = image;
+        setPicture(image);
+        sizeKnown(image.size);
       },
       () => {
         if (!closing.signal.aborted) failed();
@@ -58,8 +56,7 @@ export function PageCanvas(props: Props) {
     );
     return () => {
       closing.abort();
-      original.current?.close();
-      original.current = null;
+      loaded?.release();
     };
   }, [src]);
 
@@ -74,24 +71,21 @@ export function PageCanvas(props: Props) {
   useEffect(() => {
     if (!picture || width === 0 || height === 0) return;
     let cancelled = false;
-    async function paint(file: Blob) {
-      const source = original.current ?? file;
-      const reduced = await decode(isVisible(), () =>
-        createImageBitmap(source, { resizeWidth: width, resizeHeight: height, resizeQuality: "high" }),
-      );
+    async function paint(image: PageImage) {
+      const reduced = await image.resize(width, height, isVisible());
       if (cancelled || !canvas.current) return reduced.close();
       canvas.current.width = width;
       canvas.current.height = height;
       canvas.current.getContext("bitmaprenderer")?.transferFromImageBitmap(reduced);
-      original.current?.close();
-      original.current = null;
+      // El original, que puede ocupar 50 MB, solo hacía falta para la primera copia.
+      image.release();
       if (!painted.current) {
         painted.current = true;
         paintDone();
       }
     }
     const start = () =>
-      void paint(picture.file).catch(() => {
+      void paint(picture).catch(() => {
         if (!cancelled) failed();
       });
     // Mientras cambia el tamaño se estira lo ya dibujado; al parar, se afina.
@@ -111,32 +105,4 @@ export function PageCanvas(props: Props) {
       aria-label={label || undefined}
     />
   );
-}
-
-async function load(src: string, urgent: boolean, signal: AbortSignal) {
-  const response = await fetch(src, { signal });
-  if (!response.ok) throw new Error(`Página no disponible (${response.status})`);
-  const file = await response.blob();
-  const bitmap = await decode(urgent, () => createImageBitmap(file));
-  return { file, bitmap };
-}
-
-let decoding = 0;
-const queue: (() => void)[] = [];
-
-/** Descomprime pocas imágenes a la vez, y antes las que se están viendo. */
-async function decode<T>(urgent: boolean, work: () => Promise<T>): Promise<T> {
-  if (decoding >= MAX_DECODING) {
-    await new Promise<void>((resume) => (urgent ? queue.unshift(resume) : queue.push(resume)));
-  } else {
-    decoding += 1;
-  }
-  try {
-    return await work();
-  } finally {
-    // El turno pasa directamente al siguiente.
-    const next = queue.shift();
-    if (next) next();
-    else decoding -= 1;
-  }
 }

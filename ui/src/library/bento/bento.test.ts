@@ -72,8 +72,9 @@ describe("colocación", () => {
   test("diez mil tarjetas se colocan al instante", () => {
     const sizes = Array.from({ length: 10_000 }, (_, index): TileSize => (index % 9 === 8 ? "tall" : "small"));
     const start = performance.now();
-    expect(holes(pack(sizes, 8, true).slots, 8)).toBe(0);
+    const { slots } = pack(sizes, 8, true);
     expect(performance.now() - start).toBeLessThan(500);
+    expect(holes(slots, 8)).toBe(0);
   });
 });
 
