@@ -7,7 +7,7 @@ import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
 import { isTyping, useSteps } from "../navigation/inputs";
-import { FITS, useFit, usePageTransition, usePreference } from "../preferences";
+import { COVER_SIZE, FITS, useCoverSize, useFit, usePageTransition, usePreference } from "../preferences";
 import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
@@ -107,6 +107,7 @@ function LibrarySection() {
   const [sort, setSort] = usePreference("sort", SORTS);
   const [layouts, setLayouts] = useState<SavedLayout[]>([]);
   const [layout, setLayout] = useState(loadLayoutId);
+  const [size, setSize] = useCoverSize();
   useEffect(() => void engine.layouts().then(setLayouts, () => undefined), []);
   return (
     <section className="surface settings-card" aria-label="Biblioteca">
@@ -119,6 +120,14 @@ function LibrarySection() {
         <h3>Orden</h3>
         <Choice label="Orden" value={sort} options={SORT_OPTIONS} onChange={setSort} />
       </div>
+      <Slider
+        label="Tamaño de las portadas en la cuadrícula"
+        value={size}
+        range={[COVER_SIZE.min, COVER_SIZE.max]}
+        step={COVER_SIZE.step}
+        unit="px"
+        onChange={setSize}
+      />
       <label className="settings-field">
         <h3>Distribución del Bento</h3>
         <select

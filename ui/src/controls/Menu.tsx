@@ -6,6 +6,7 @@ interface Item {
   label: string;
   /** En una lista de opciones, si es la elegida. */
   checked?: boolean;
+  disabled?: boolean;
   onSelect: () => void;
 }
 
@@ -59,12 +60,13 @@ export function Menu({ icon: Icon, label, title = label, primary = false, disabl
       </button>
       {open && (
         <div className="menu-items">
-          {items.map(({ icon: ItemIcon, label: name, checked, onSelect }, index) => (
+          {items.map(({ icon: ItemIcon, label: name, checked, disabled: unavailable, onSelect }, index) => (
             <button
               key={name}
               type="button"
               autoFocus={checked ?? index === 0}
               aria-pressed={checked}
+              disabled={unavailable}
               onClick={() => {
                 setOpen(false);
                 onSelect();

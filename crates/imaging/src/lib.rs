@@ -3,7 +3,7 @@
 
 use std::io::Cursor;
 
-use image::{ImageReader, ImageResult, Limits, codecs::jpeg::JpegEncoder};
+use image::{DynamicImage, ImageReader, ImageResult, Limits, codecs::jpeg::JpegEncoder};
 
 /// Tamaño máximo de una imagen reducida, en píxeles.
 #[derive(Debug, Clone, Copy)]
@@ -36,7 +36,10 @@ const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
 ///
 /// Las imágenes más pequeñas no se amplían.
 pub fn reduce(page: &[u8], max: MaxSize) -> ImageResult<Vec<u8>> {
-    let image = reader(page)?.decode()?;
+    encode(reader(page)?.decode()?, max)
+}
+
+fn encode(image: DynamicImage, max: MaxSize) -> ImageResult<Vec<u8>> {
     let reduced = if image.width() > max.width || image.height() > max.height {
         image.thumbnail(max.width, max.height)
     } else {
@@ -49,6 +52,25 @@ pub fn reduce(page: &[u8], max: MaxSize) -> ImageResult<Vec<u8>> {
         .to_rgb8()
         .write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, QUALITY))?;
     Ok(jpeg)
+}
+
+/// Alto respecto al ancho a partir del cual una página es una tira y no una portada.
+const STRIP: u32 = 2;
+
+/// Indica si una imagen es una tira vertical, como las de un webtoon.
+pub fn is_strip((width, height): (u32, u32)) -> bool {
+    height > width.saturating_mul(STRIP)
+}
+
+/// Como [`reduce`], pero de una tira vertical usa solo el principio, con la proporción de
+/// una portada. Entera quedaría en una línea de pocos píxeles de ancho.
+pub fn cover(page: &[u8], max: MaxSize) -> ImageResult<Vec<u8>> {
+    let image = reader(page)?.decode()?;
+    if !is_strip((image.width(), image.height())) {
+        return encode(image, max);
+    }
+    let height = image.width() * max.height / max.width;
+    encode(image.crop_imm(0, 0, image.width(), height), max)
 }
 
 /// Ancho y alto de una imagen. Suele bastar con sus primeros bytes.
@@ -95,7 +117,7 @@ fn reader(page: &[u8]) -> ImageResult<ImageReader<Cursor<&[u8]>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::{DynamicImage, ImageFormat};
+    use image::ImageFormat;
 
     fn png(image: DynamicImage) -> Vec<u8> {
         let mut bytes = Cursor::new(Vec::new());
@@ -122,6 +144,19 @@ mod tests {
             size_of_cover(DynamicImage::new_luma16(100, 150)),
             (100, 150)
         );
+    }
+
+    #[test]
+    fn the_cover_of_a_strip_is_its_beginning() {
+        let size = |width, height| {
+            let page = png(DynamicImage::new_rgb8(width, height));
+            let cover = image::load_from_memory(&cover(&page, COVER).unwrap()).unwrap();
+            (cover.width(), cover.height())
+        };
+        assert_eq!(size(800, 9000), (400, 600));
+        assert_eq!(size(1000, 1500), (400, 600));
+        assert_eq!(size(300, 5000), (300, 450), "nunca se amplía");
+        assert!(is_strip((53, 600)) && !is_strip((400, 600)));
     }
 
     #[test]

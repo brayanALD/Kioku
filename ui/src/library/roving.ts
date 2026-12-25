@@ -70,10 +70,12 @@ interface Options {
   move: (key: string, index: number) => number | null;
   /** Desplaza la lista hasta un elemento, que puede no existir todavía. */
   reveal: (index: number) => void;
+  /** Moverse con Mayús alarga la selección hasta el destino. */
+  onExtend?: (index: number) => void;
 }
 
 /** Los elementos llevan `data-index` y su primer botón es el que recibe el teclado. */
-export function useRoving(list: RefObject<HTMLElement | null>, { rendered, move, reveal }: Options) {
+export function useRoving(list: RefObject<HTMLElement | null>, { rendered, move, reveal, onExtend }: Options) {
   const [active, setActive] = useState(0);
   const waiting = useRef(false);
   // Si lo último enfocado ya no existe, Tab entra por lo primero que se ve.
@@ -102,6 +104,7 @@ export function useRoving(list: RefObject<HTMLElement | null>, { rendered, move,
         waiting.current = true;
         setActive(next);
         reveal(next);
+        if (event.shiftKey) onExtend?.(next);
       },
     },
   };

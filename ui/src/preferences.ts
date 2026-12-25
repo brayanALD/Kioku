@@ -28,3 +28,16 @@ export function turnEffect(transition: PageTransition): TurnEffect {
   if (transition === "fade") return "fade";
   return transition === "on" || (transition === "system" && motionAllowed()) ? "slide" : null;
 }
+
+/** Ancho mínimo de una portada en la cuadrícula, en píxeles. */
+export const COVER_SIZE = { min: 112, max: 304, step: 16, initial: 176 } as const;
+
+export function useCoverSize() {
+  const key = "kioku.coverSize";
+  const [size, setSize] = useState(() => {
+    const saved = Number(localStorage.getItem(key) ?? COVER_SIZE.initial);
+    return saved >= COVER_SIZE.min && saved <= COVER_SIZE.max ? saved : COVER_SIZE.initial;
+  });
+  useEffect(() => localStorage.setItem(key, String(size)), [size]);
+  return [size, setSize] as const;
+}

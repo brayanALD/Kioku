@@ -11,7 +11,7 @@ const compare: Record<Sort, (a: Comic, b: Comic) => number> = {
   read: (a, b) => (b.readOrder ?? 0) - (a.readOrder ?? 0) || compare.title(a, b),
 };
 
-export const arrange = (comics: Comic[], sort: Sort): Comic[] => [...comics].sort(compare[sort]);
+export const arrange = (comics: readonly Comic[], sort: Sort): Comic[] => [...comics].sort(compare[sort]);
 
 /** Se abrió alguna vez. Marcarlo como leído a mano no cuenta. */
 export const wasOpened = (comic: Comic) => (comic.readOrder ?? 0) > 0;

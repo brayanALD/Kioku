@@ -3,31 +3,43 @@ import type { Comic } from "../engine";
 import { isFinished, readingDay, readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import type { Group } from "./places";
+import type { Picker } from "./selection";
 import { VirtualGrid, type View } from "./VirtualGrid";
 
-interface ComicListProps {
-  comics: Comic[];
+interface ListProps {
   view: View;
+  size: number;
+  onSize: (size: number) => void;
+  picker: Picker;
+  scrollOffset: RefObject<number>;
+  restartKey?: string;
+}
+
+interface ComicListProps extends ListProps {
+  comics: Comic[];
+  alphabetical: boolean;
   /** Añade el día de la última lectura. */
   showDay: boolean;
   selectedId: number | null;
   onOpen: (id: number) => void;
   onDetails: (id: number) => void;
-  scrollOffset: RefObject<number>;
-  restartKey?: string;
 }
 
-export function ComicList(props: ComicListProps) {
-  const { comics, view, showDay, selectedId, onOpen, onDetails, scrollOffset, restartKey } = props;
+const comicId = (comic: Comic) => comic.id;
+const comicIds = (comic: Comic) => [comic.id];
+const comicTitle = (comic: Comic) => comic.title;
+
+export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...list }: ComicListProps) {
   return (
     <VirtualGrid
+      {...list}
       items={comics}
-      itemKey={(comic) => comic.id}
+      itemKey={comicId}
+      itemName={comicTitle}
+      itemComics={comicIds}
       isSelected={(comic) => comic.id === selectedId}
-      view={view}
-      scrollOffset={scrollOffset}
-      restartKey={restartKey}
-      render={(comic, tabIndex) => {
+      onOpen={(comic) => onOpen(comic.id)}
+      render={(comic, { tabIndex, large, onPress, onKeyDown, pick }) => {
         const day = showDay ? readingDay(comic) : null;
         return (
           <>
@@ -35,19 +47,21 @@ export function ComicList(props: ComicListProps) {
               className="comic-open"
               title={comic.title}
               tabIndex={tabIndex}
-              onClick={() => onOpen(comic.id)}
+              onClick={onPress}
+              onKeyDown={onKeyDown}
               // También con la tecla de menú: así los detalles no son otra parada de Tab.
               onContextMenu={(event) => {
                 event.preventDefault();
                 onDetails(comic.id);
               }}
             >
-              <Cover comic={comic} />
+              <Cover comic={comic} large={large} />
               <span className="comic-text">
                 <span className="comic-title">{comic.title}</span>
                 <span className="comic-status">{[readingStatus(comic), day].filter(Boolean).join(" · ")}</span>
               </span>
             </button>
+            {pick}
             <button
               className="comic-details button"
               aria-label={`Detalles de ${comic.title}`}
@@ -74,31 +88,44 @@ export function groupStatus(comics: Comic[]): string {
   return `${count} · ${read === comics.length ? "todo leído" : read === 1 ? "1 leído" : `${read} leídos`}`;
 }
 
-interface GroupListProps {
+interface GroupListProps extends ListProps {
   groups: Group[];
-  view: View;
   onOpen: (name: string) => void;
-  scrollOffset: RefObject<number>;
 }
 
+const groupName = (group: Group) => group.name;
+const groupIds = (group: Group) => group.comics.map((comic) => comic.id);
+
 /** Series, autores, editoriales o géneros, con la portada de lo próximo por leer. */
-export function GroupList({ groups, view, onOpen, scrollOffset }: GroupListProps) {
+export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
   return (
     <VirtualGrid
+      {...list}
       items={groups}
-      itemKey={(group) => group.name}
-      view={view}
-      scrollOffset={scrollOffset}
-      render={({ name, comics }, tabIndex) => {
+      itemKey={groupName}
+      itemName={groupName}
+      itemComics={groupIds}
+      alphabetical
+      onOpen={({ name }) => onOpen(name)}
+      render={({ name, comics }, { tabIndex, large, onPress, onKeyDown, pick }) => {
         const next = nextIn(comics);
         return (
-          <button className="comic-open group-open" title={name} tabIndex={tabIndex} onClick={() => onOpen(name)}>
-            {next && <Cover key={next.id} comic={next} plain />}
-            <span className="comic-text">
-              <span className="comic-title">{name}</span>
-              <span className="comic-status">{groupStatus(comics)}</span>
-            </span>
-          </button>
+          <>
+            <button
+              className="comic-open group-open"
+              title={name}
+              tabIndex={tabIndex}
+              onClick={onPress}
+              onKeyDown={onKeyDown}
+            >
+              {next && <Cover key={next.id} comic={next} plain large={large} />}
+              <span className="comic-text">
+                <span className="comic-title">{name}</span>
+                <span className="comic-status">{groupStatus(comics)}</span>
+              </span>
+            </button>
+            {pick}
+          </>
         );
       }}
     />

@@ -9,7 +9,9 @@ import {
 } from "react";
 import { motionAllowed } from "../../settings/store";
 import type { Place } from "../places";
+import { PickBox } from "../PickBox";
 import { moveInBoard, useRoving } from "../roving";
+import { press, spacePicks, type Picker } from "../selection";
 import { useContentSize } from "../VirtualGrid";
 import { BentoTile, shapeOf } from "./BentoTile";
 import { contentName, type Item } from "./content";
@@ -49,7 +51,11 @@ interface Props {
   onDetails: (id: number) => void;
   onPlace: (place: Place) => void;
   organizing: Organizing | null;
+  picker: Picker;
 }
+
+const comicsOf = ({ content }: Item) =>
+  content.kind === "comic" ? [content.comic.id] : content.comics.map(({ id }) => id);
 
 /** Arrastre en curso. Las posiciones son del puntero en la ventana. */
 interface Drag {
@@ -64,7 +70,7 @@ interface Drag {
 }
 
 export function BentoGrid(props: Props) {
-  const { build, cell, gap, dense, columnsInUse, scrollOffset, restartKey, selectedId, organizing } = props;
+  const { build, cell, gap, dense, columnsInUse, scrollOffset, restartKey, selectedId, organizing, picker } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const { width, height } = useContentSize(scroller);
@@ -183,7 +189,9 @@ export function BentoGrid(props: Props) {
 
   const top = band * BAND - MARGIN;
   const bottom = (band + 1) * BAND + height + MARGIN;
+  const comics = useMemo(() => items.map(comicsOf), [items]);
   const roving = useRoving(list, {
+    onExtend: (index) => !organizing && picker.extend(comics, index),
     rendered: boxes.flatMap((box, index) => (box.y + box.height < top || box.y > bottom ? [] : [index])),
     move: (key, index) => moveInBoard(key, index, boxes, height),
     reveal(index) {
@@ -195,7 +203,7 @@ export function BentoGrid(props: Props) {
   });
   return (
     <div
-      className="comics-scroll bento"
+      className={picker.active ? "comics-scroll bento picking" : "comics-scroll bento"}
       ref={scroller}
       onScroll={(event) => {
         const { scrollTop } = event.currentTarget;
@@ -230,6 +238,7 @@ export function BentoGrid(props: Props) {
               data-size={item.size}
               data-featured={item.featured || undefined}
               data-selected={selected || undefined}
+              data-picked={!organizing && picker.coverage(comics[index] ?? []) !== "none" ? true : undefined}
               data-lifted={lifted ? true : undefined}
               style={{
                 width: box.width,
@@ -248,14 +257,16 @@ export function BentoGrid(props: Props) {
                   props.onDetails(content.comic.id);
                 }}
                 aria-pressed={organizing ? selected : undefined}
-                onClick={() => {
-                  if (organizing) organizing.onSelect(item);
-                  else if (content.kind === "comic") props.onOpen(content.comic.id);
-                  else props.onPlace(content.place);
+                onClick={(event) => {
+                  if (organizing) return organizing.onSelect(item);
+                  press(event, picker, comics, index, () =>
+                    content.kind === "comic" ? props.onOpen(content.comic.id) : props.onPlace(content.place),
+                  );
                 }}
                 onKeyDown={(event) => {
+                  if (!organizing) return spacePicks(event, picker, comics[index] ?? []);
                   const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key] as -1 | 1 | undefined;
-                  if (!organizing || !step) return;
+                  if (!step) return;
                   event.preventDefault();
                   organizing.onStep(item, step);
                 }}
@@ -267,6 +278,7 @@ export function BentoGrid(props: Props) {
                   large={shape !== "small" && shape !== "medium" && box.width * devicePixelRatio > COVER_WIDTH}
                 />
               </button>
+              {!organizing && <PickBox name={contentName(content)} picker={picker} items={comics} index={index} />}
               {!organizing && content.kind === "comic" && (
                 <button
                   className="comic-details button on-picture"

@@ -8,11 +8,11 @@ const akira: Place = { kind: "group", field: "series", value: "Akira" };
 
 describe("historial", () => {
   test("volver recupera el lugar, la búsqueda y la posición, y avanzar los repite", () => {
-    let history = changeLibrary(start(all), { query: "faro", scroll: 840 });
+    let history = changeLibrary(start(all), { query: "faro", filters: { state: ["unread"] }, scroll: 840 });
     history = visit(history, libraryStop({ kind: "favorites" }));
     expect(shownLibrary(history)).toMatchObject({ place: { kind: "favorites" }, query: "", scroll: 0 });
     const back = move(history, -1);
-    expect(shownLibrary(back)).toMatchObject({ place: all, query: "faro", scroll: 840 });
+    expect(shownLibrary(back)).toMatchObject({ place: all, query: "faro", filters: { state: ["unread"] }, scroll: 840 });
     expect(shownLibrary(move(back, 1)).place).toEqual({ kind: "favorites" });
   });
 
@@ -26,6 +26,7 @@ describe("historial", () => {
     const history = visit(start(all), libraryStop(series));
     expect(visit(history, libraryStop(series))).toBe(history);
     expect(visit(history, libraryStop(series, "a")).stops).toHaveLength(3);
+    expect(visit(history, libraryStop(series, "", { state: ["read"] })).stops).toHaveLength(3);
   });
 
   test("detrás de un cómic sigue su biblioteca, y se puede volver a abrir", () => {

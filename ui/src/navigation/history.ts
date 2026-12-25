@@ -1,11 +1,13 @@
 // Por dónde se ha pasado, como en un navegador. No conoce React.
+import { filtersKey, NO_FILTERS, type Filters } from "../library/filters";
 import { placeKey, type Place } from "../library/places";
 
-/** Lo que muestra la biblioteca: un lugar, lo que se busca en él y hasta dónde se bajó. */
+/** Lo que muestra la biblioteca: un lugar, lo que se busca y se filtra en él y hasta dónde se bajó. */
 export interface LibraryStop {
   kind: "library";
   place: Place;
   query: string;
+  filters: Filters;
   scroll: number;
 }
 
@@ -19,14 +21,19 @@ export interface History {
 
 const MAX_STOPS = 100;
 
-export const libraryStop = (place: Place, query = ""): LibraryStop => ({ kind: "library", place, query, scroll: 0 });
+export const libraryStop = (place: Place, query = "", filters = NO_FILTERS): LibraryStop => ({
+  kind: "library",
+  place,
+  query,
+  filters,
+  scroll: 0,
+});
 
 export const start = (place: Place): History => ({ stops: [libraryStop(place)], at: 0 });
 
-const isSame = (a: Stop | undefined, b: Stop) =>
-  a?.kind === "comic"
-    ? b.kind === "comic" && a.id === b.id
-    : a !== undefined && b.kind === "library" && placeKey(a.place) === placeKey(b.place) && a.query === b.query;
+/** Lo que distingue a una parada de otra. La posición no cuenta. */
+const keyOf = (stop: Stop) =>
+  stop.kind === "comic" ? `comic ${stop.id}` : [placeKey(stop.place), stop.query, filtersKey(stop.filters)].join(" ");
 
 /** Posición de la biblioteca que se ve, o que hay detrás del cómic abierto. */
 function libraryAt({ stops, at }: History): number {
@@ -42,14 +49,15 @@ export function shownLibrary(history: History): LibraryStop {
 
 /** Va a un sitio nuevo. Lo que quedaba por delante se olvida. */
 export function visit(history: History, stop: Stop): History {
-  if (isSame(history.stops[history.at], stop)) return history;
+  const here = history.stops[history.at];
+  if (here && keyOf(here) === keyOf(stop)) return history;
   const [first, ...rest] = history.stops.slice(0, history.at + 1) as [LibraryStop, ...Stop[]];
   // La primera parada se conserva: siempre hay una biblioteca a la que volver.
   const kept = rest.slice(Math.max(0, rest.length - MAX_STOPS + 2));
   return { stops: [first, ...kept, stop], at: kept.length + 1 };
 }
 
-/** Cambia la biblioteca que se ve sin añadir un paso, como al escribir una búsqueda. */
+/** Cambia la biblioteca que se ve sin añadir un paso, como al buscar o filtrar. */
 export function changeLibrary(history: History, change: Partial<Omit<LibraryStop, "kind">>): History {
   const index = libraryAt(history);
   const stops = history.stops.map((stop, at) =>

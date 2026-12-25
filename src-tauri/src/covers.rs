@@ -41,7 +41,7 @@ pub fn cover(state: &AppState, comic_id: i64, large: bool) -> Result<PageImage, 
         .find_map(|index| source.read_page(index).ok())
         .ok_or("Ninguna de las primeras páginas se puede leer.")?;
     // AVIF y otras variantes que no sabemos reducir: las mostrará la propia ventana.
-    let Ok(bytes) = comic_imaging::reduce(&page.bytes, size) else {
+    let Ok(bytes) = comic_imaging::cover(&page.bytes, size) else {
         return Ok(page);
     };
     // Sin caché todo funciona, solo que más lento la próxima vez.
@@ -51,8 +51,12 @@ pub fn cover(state: &AppState, comic_id: i64, large: bool) -> Result<PageImage, 
     Ok(jpeg(bytes))
 }
 
+/// Las tiras guardadas enteras por versiones anteriores se vuelven a crear.
 fn read_cached(path: &Path) -> Option<PageImage> {
-    fs::read(path).ok().map(jpeg)
+    fs::read(path)
+        .ok()
+        .filter(|bytes| !comic_imaging::dimensions(bytes).is_some_and(comic_imaging::is_strip))
+        .map(jpeg)
 }
 
 fn jpeg(bytes: Vec<u8>) -> PageImage {

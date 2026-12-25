@@ -1,37 +1,72 @@
+import { FilterX, LibraryBig } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "../Logo";
 import type { Place } from "./places";
 
-/** Explica por qué un lugar no tiene cómics. */
-export function EmptyPlace({ place, name, query }: { place: Place; name: string; query: string | null }) {
-  if (query !== null) {
+interface Props {
+  place: Place;
+  name: string;
+  query: string;
+  filtered: boolean;
+  /** Cómics que sí aparecen en el resto de la biblioteca. */
+  everywhere: number;
+  onEverywhere: () => void;
+  onUnfilter: () => void;
+}
+
+/** Explica por qué no se ve nada y qué se puede hacer. */
+export function EmptyPlace({ place, name, query, filtered, everywhere, onEverywhere, onUnfilter }: Props) {
+  if (query !== "" || filtered) {
     return (
       <Empty title="Sin resultados">
         <p>
-          En {name}, ningún cómic contiene "{query.trim()}" en su nombre, serie, autor, editorial o género.
+          En {name} no hay ningún cómic{query !== "" && ` con «${query}»`}
+          {filtered && " que cumpla estos filtros"}.
+          {query !== "" && !filtered && " Se ha buscado en todos sus datos, sus colecciones y el nombre del archivo."}
         </p>
+        <div className="empty-actions">
+          {everywhere > 0 && (
+            <button className="button primary" onClick={onEverywhere}>
+              <LibraryBig />
+              Ver {everywhere === 1 ? "el único" : `los ${everywhere}`} de toda la biblioteca
+            </button>
+          )}
+          {filtered && (
+            <button className="button" onClick={onUnfilter}>
+              <FilterX />
+              Quitar filtros
+            </button>
+          )}
+        </div>
       </Empty>
     );
   }
-  if (place.kind === "favorites") {
-    return (
-      <Empty title="Aún no tienes favoritos">
-        <p>Márcalos desde los Detalles de un cómic.</p>
-      </Empty>
-    );
+  switch (place.kind) {
+    case "favorites":
+      return (
+        <Empty title="Aún no tienes favoritos">
+          <p>Márcalos desde los Detalles de un cómic, o varios a la vez con Seleccionar.</p>
+        </Empty>
+      );
+    case "recent":
+      return (
+        <Empty title="Aún no has leído nada">
+          <p>Los cómics que abras aparecerán aquí.</p>
+        </Empty>
+      );
+    case "groups":
+      return (
+        <Empty title="Aquí no hay nada todavía">
+          <p>Completa los datos de tus cómics en Detalles → Editar datos.</p>
+        </Empty>
+      );
+    default:
+      return (
+        <Empty title="Aquí no hay cómics">
+          <p>Selecciona los que quieras con Ctrl + clic y pulsa Organizar → Añadir a {name}.</p>
+        </Empty>
+      );
   }
-  if (place.kind === "recent") {
-    return (
-      <Empty title="Aún no has leído nada">
-        <p>Los cómics que abras aparecerán aquí.</p>
-      </Empty>
-    );
-  }
-  return (
-    <Empty title="Aquí no hay cómics">
-      <p>Añádelos desde sus Detalles, o todos a la vez desde una serie o una búsqueda.</p>
-    </Empty>
-  );
 }
 
 export function Empty({ title, logo = false, children }: { title: string; logo?: boolean; children: ReactNode }) {

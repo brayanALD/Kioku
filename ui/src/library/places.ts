@@ -59,16 +59,6 @@ export function comicsIn(place: Place, comics: Comic[], collections: Collection[
   }
 }
 
-/** Cómics que contienen todas las palabras, en cualquiera de sus datos. */
-export function search(comics: Comic[], query: string): Comic[] {
-  const words = plain(query).split(/\s+/);
-  return comics.filter((comic) => {
-    const fileName = comic.path.split(/[\\/]/).pop() ?? "";
-    const text = plain([comic.title, ...Object.values(comic.details), fileName].join(" "));
-    return words.every((word) => text.includes(word));
-  });
-}
-
 const STORAGE_KEY = "kioku.place";
 
 export const placeKey = (place: Place) => JSON.stringify(place);

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { NO_FILTERS, type Filters } from "../library/filters";
 import { loadPlace, savePlace, type Place } from "../library/places";
 import { beside, changeComic, changeLibrary, goUp, libraryStop, move, shownLibrary, start, visit, type History } from "./history";
 
@@ -7,7 +8,7 @@ export function useNavigation() {
   const [history, setHistory] = useState(() => start(loadPlace()));
   /** Posición de la lista. Cambia sin parar: no debe redibujar nada. */
   const scrollOffset = useRef(0);
-  const { place, query } = shownLibrary(history);
+  const { place, query, filters } = shownLibrary(history);
 
   /** Muestra otra parada tras anotar en la actual hasta dónde se había bajado. */
   function show(change: (history: History) => History) {
@@ -21,13 +22,16 @@ export function useNavigation() {
   return {
     place,
     query,
+    filters,
     /** Distinto en cada parada: la lista se crea de nuevo y recupera su posición. */
     stop: history.at,
     scrollOffset,
-    goTo: (next: Place, text = "") => show((from) => visit(from, libraryStop(next, text))),
-    search(text: string) {
+    goTo: (next: Place, { query: text = "", filters: chosen = NO_FILTERS } = {}) =>
+      show((from) => visit(from, libraryStop(next, text, chosen))),
+    /** Cambia lo que se busca o se filtra sin salir del lugar. */
+    refine(change: { query?: string; filters?: Filters }) {
       scrollOffset.current = 0;
-      setHistory(changeLibrary(history, { query: text, scroll: 0 }));
+      setHistory(changeLibrary(history, { ...change, scroll: 0 }));
     },
     up: () => show(goUp),
     opened: (id: number) => show((from) => visit(from, { kind: "comic", id })),

@@ -1,28 +1,33 @@
-import { FilePlus, FolderInput, LibraryBig, Pencil, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FilePlus, FolderInput } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { engine, type Collection, type Comic, type ImportKind, type Layout, type Tile } from "../engine";
 import { parentOf } from "../navigation/history";
-import { useSteps } from "../navigation/inputs";
+import { isTyping, useSteps } from "../navigation/inputs";
 import type { Navigation } from "../navigation/useNavigation";
-import { usePreference } from "../preferences";
+import { useCoverSize, usePreference } from "../preferences";
 import { BentoGrid } from "./bento/BentoGrid";
 import { automaticTiles, board, comicContents, contentOf, flow, groupContents, readShelf, type Item } from "./bento/content";
 import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
 import { OrganizerPanel, tileOf, TileToolbar } from "./bento/Organizer";
 import { useLayouts } from "./bento/useLayouts";
-import { AddAll } from "./AddAll";
-import { arrange, SORTS, type Sort } from "./collection";
+import { SORTS } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
 import { Empty, EmptyPlace } from "./Empty";
+import { FilterBar } from "./FilterBar";
+import { filtersKey, hasFilters, NO_FILTERS, toggleFilter } from "./filters";
 import { ImportStatus, type ImportState } from "./ImportStatus";
 import { LostComic } from "./LostComic";
 import { NameDialog } from "./NameDialog";
-import { comicsIn, FIELDS, groupBy, placeKey, search, type Place } from "./places";
+import { comicsIn, FIELDS, groupBy, placeKey, type Place } from "./places";
+import { useSelection } from "./selection";
+import { SelectionBar } from "./SelectionBar";
 import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import type { LibraryData } from "./useLibrary";
-import { SORT_OPTIONS, VIEWS } from "./views";
+import { useShown } from "./useShown";
+import { ViewOptions } from "./ViewOptions";
+import { VIEWS } from "./views";
 
 /** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
 type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
@@ -43,7 +48,7 @@ interface Props {
 export function Library(props: Props) {
   const { data, navigation, openError, lost, onDismissError, onOpen, onStep, onSettings, onFullscreen } = props;
   const { comics, collections, refresh, change, error, setError } = data;
-  const { query, scrollOffset, stop } = navigation;
+  const { query, filters, scrollOffset, stop } = navigation;
   const [importing, setImporting] = useState<ImportState>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -53,6 +58,8 @@ export function Library(props: Props) {
   const columns = useRef(0);
   const [sort, setSort] = usePreference("sort", SORTS);
   const [view, setView] = usePreference("view", VIEWS);
+  const [size, setSize] = useCoverSize();
+  const selection = useSelection();
   const searchBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -87,9 +94,10 @@ export function Library(props: Props) {
     change();
   }
 
-  function goTo(next: Place, text = "") {
+  /** Va a otro lugar. Los filtros siguen puestos, que se ven y se quitan con un clic. */
+  function goTo(next: Place, text = "", kept = filters) {
     setDeleting(false);
-    navigation.goTo(next, text);
+    navigation.goTo(next, { query: text, filters: kept });
   }
 
   // Una colección borrada ya no es un lugar al que volver.
@@ -97,41 +105,41 @@ export function Library(props: Props) {
     navigation.place.kind === "collection" && !collections.some(({ id }) => id === (navigation.place as { id: number }).id)
       ? { kind: "all" }
       : navigation.place;
-  const searching = query.trim() !== "";
-  const key = placeKey(place);
-
-  const found = useMemo(() => (searching ? search(comics ?? [], query) : (comics ?? [])), [comics, query, searching]);
-  const shown = useMemo(
-    () => arrange(comicsIn(place, found, collections), place.kind === "recent" ? "read" : sort),
-    // `key` representa a `place`, que se crea en cada dibujado.
-    [found, collections, key, sort],
+  const everything = comics ?? NO_COMICS;
+  const { key, searching, narrowed, corrected, membership, pool, shown, groups, everywhere, suggestions } = useShown({
+    comics: everything,
+    collections,
+    place,
+    query,
+    filters,
+    sort,
+  });
+  // Cambiar de lugar empieza otra selección; buscar o filtrar en el mismo, no.
+  const { clear: unselect } = selection;
+  useEffect(() => unselect(), [unselect, stop, key]);
+  const chosen = useMemo(
+    () => (selection.ids.size > 0 ? everything.filter(({ id }) => selection.ids.has(id)) : NO_COMICS),
+    [everything, selection.ids],
   );
-  const groups = useMemo(() => {
-    if (place.kind !== "groups") return null;
-    const all = groupBy(arrange(comics ?? [], "title"), place.field);
-    if (!searching) return all;
-    // Un grupo sale entero si contiene algo de lo que se busca.
-    const matches = new Set(found);
-    return all.filter((group) => group.comics.some((comic) => matches.has(comic)));
-  }, [comics, found, key, searching]);
   const shelf = useMemo(() => readShelf(comics ?? [], collections), [comics, collections]);
   const layouts = useLayouts(shelf, () => automaticTiles(shelf, columns.current));
   const { layout } = layouts;
   /** El tablero de la biblioteca, el único que se puede organizar. */
-  const onBoard = view === "bento" && place.kind === "all" && !searching;
+  const onBoard = view === "bento" && place.kind === "all" && !narrowed;
   const build = useCallback(
     (count: number) => {
       if (onBoard) return board(layout, shelf, shown, count);
       if (groups && place.kind === "groups") return flow(groupContents(groups, place.field));
-      return flow(comicContents(shown), searching);
+      return flow(comicContents(shown), narrowed);
     },
-    [onBoard, layout, shelf, shown, groups, key, searching],
+    [onBoard, layout, shelf, shown, groups, key, narrowed],
   );
   const entries = useMemo(() => sections(comics ?? []), [comics]);
 
   useSteps({
     onStep(step) {
       if (organizing) return leaveOrganizer();
+      if (step < 0 && selection.picker.active) return unselect();
       if (step < 0 && selectedId !== null) return setSelectedId(null);
       onStep(step);
     },
@@ -139,11 +147,30 @@ export function Library(props: Props) {
       if (organizing) {
         if (tile) setTile(null);
         else leaveOrganizer();
-      } else if (selectedId !== null) setSelectedId(null);
-      else if (searching) navigation.search("");
+      } else if (selection.picker.active) unselect();
+      else if (selectedId !== null) setSelectedId(null);
+      else if (searching) navigation.refine({ query: "" });
       else navigation.up();
     },
   });
+
+  /** Lo que se está viendo; en una lista de grupos, sus cómics que cumplen lo que se pide. */
+  const visible = useMemo(() => {
+    if (!groups) return shown;
+    const matches = new Set(shown);
+    return groups.flatMap((group) => group.comics.filter((comic) => matches.has(comic)));
+  }, [groups, shown]);
+  const selectAll = useEffectEvent(() => selection.add(ids(visible)));
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!event.ctrlKey || event.key.toLowerCase() !== "a" || isTyping(event.target)) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      selectAll();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** Sale de Organizar si no hay nada pendiente de guardar. */
   function leaveOrganizer() {
@@ -168,6 +195,7 @@ export function Library(props: Props) {
   function organize(open: boolean) {
     setTile(null);
     setSelectedId(null);
+    unselect();
     setOrganizing(open);
   }
 
@@ -180,6 +208,8 @@ export function Library(props: Props) {
     setTile(item);
   };
 
+  /** Buscar o filtrar vuelve al principio de la lista. */
+  const restartKey = `${query} ${filtersKey(filters)}`;
   const bento = (
     <BentoGrid
       // Otro lugar o disposición empieza desde arriba.
@@ -190,11 +220,12 @@ export function Library(props: Props) {
       dense={onBoard && layout ? layout.dense : true}
       columnsInUse={columns}
       scrollOffset={scrollOffset}
-      restartKey={query}
+      restartKey={restartKey}
       selectedId={selectedId}
       onOpen={onOpen}
       onDetails={setSelectedId}
       onPlace={goTo}
+      picker={selection.picker}
       organizing={
         organizing
           ? {
@@ -207,6 +238,21 @@ export function Library(props: Props) {
       }
     />
   );
+
+  const list = {
+    view: view === "list" ? ("list" as const) : ("grid" as const),
+    size,
+    onSize: setSize,
+    picker: selection.picker,
+    scrollOffset,
+    restartKey,
+  };
+  const seeEverywhere = () => goTo({ kind: "all" }, query);
+  /** Aplica una acción a lo elegido y da la selección por terminada. */
+  const act = (request: Promise<unknown>) => {
+    unselect();
+    void change(request);
+  };
 
   const importButtons = (
     <>
@@ -257,8 +303,8 @@ export function Library(props: Props) {
         place={place}
         entries={entries}
         collections={collections}
-        // La búsqueda sigue al cambiar de sección; repetir la actual la quita.
-        onPlace={(next) => goTo(next, placeKey(next) === key ? "" : query)}
+        // La búsqueda y los filtros siguen al cambiar de sección; repetir la actual los quita.
+        onPlace={(next) => (placeKey(next) === key ? goTo(next, "", NO_FILTERS) : goTo(next, query))}
         onNewCollection={() => setNaming({ kind: "create", comics: [] })}
         // En el Bento ya tiene su propia tarjeta.
         current={boardShowsCurrent ? undefined : shelf.current}
@@ -280,7 +326,7 @@ export function Library(props: Props) {
               : {
                   searchBox,
                   query,
-                  onQuery: navigation.search,
+                  onQuery: (text) => navigation.refine({ query: text }),
                   view,
                   onView: (name) => restartScroll(() => setView(name)),
                   onOrganize: onBoard ? () => organize(true) : undefined,
@@ -349,84 +395,83 @@ export function Library(props: Props) {
           </Empty>
         ) : (
           <>
-            <div className="view-options">
-              {searching && (
-                <p className="results" role="status">
-                  {describeResults(count, showGroups)} con «{query.trim()}» en {title}
-                  {place.kind !== "all" && found.length > (showGroups ? 0 : shown.length) && (
-                    <button className="button" onClick={() => goTo({ kind: "all" }, query)}>
-                      <LibraryBig />
-                      Ver {found.length === 1 ? "el único" : `los ${found.length}`} de toda la biblioteca
-                    </button>
-                  )}
-                </p>
-              )}
-              {!onBoard && !showGroups && place.kind !== "recent" && shown.length > 0 && (
-                <label>
-                  Ordenar por{" "}
-                  <select className="select" value={sort} onChange={(event) => restartScroll(() => setSort(event.target.value as Sort))}>
-                    {SORT_OPTIONS.map(([name, text]) => (
-                      <option key={name} value={name}>
-                        {text}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {(searching || place.kind === "group") && !showGroups && shown.length > 0 && (
-                <AddAll
-                  collections={collections}
-                  count={shown.length}
-                  onAdd={(id) => void change(engine.addToCollection(id, ids(shown)))}
-                  onCreate={() => setNaming({ kind: "create", comics: ids(shown) })}
-                />
-              )}
-              {collection && !searching && (
-                <>
-                  <button className="button" onClick={() => setNaming({ kind: "rename", collection })}>
-                    <Pencil />
-                    Renombrar
-                  </button>
-                  <button className="button" onClick={() => setDeleting(true)}>
-                    <Trash2 />
-                    Eliminar colección
-                  </button>
-                </>
-              )}
-            </div>
-            {view === "bento" && (showGroups ? groups : shown).length > 0 ? (
+            {selection.picker.active ? (
+              <SelectionBar
+                comics={chosen}
+                hidden={chosen.length - visible.filter(({ id }) => selection.ids.has(id)).length}
+                shown={visible.length}
+                collections={collections}
+                inside={collection}
+                onAll={() => selection.add(ids(visible))}
+                onClear={unselect}
+                onRead={(read) => act(engine.setRead(ids(chosen), read))}
+                onFavorite={(favorite) => act(engine.setFavorite(ids(chosen), favorite))}
+                onDirection={(rightToLeft) => act(engine.setDirection(ids(chosen), rightToLeft))}
+                onAdd={(id) => act(engine.addToCollection(id, ids(chosen)))}
+                onLeave={(id) => act(engine.removeFromCollection(id, ids(chosen)))}
+                onNewCollection={() => setNaming({ kind: "create", comics: ids(chosen) })}
+                onEdit={(details) => act(engine.editSharedDetails(ids(chosen), details))}
+                onRemove={() => act(engine.removeComics(ids(chosen)))}
+              />
+            ) : (
+              <FilterBar
+                comics={pool}
+                filters={filters}
+                membership={membership}
+                onChange={(next) => navigation.refine({ filters: next })}
+                hideFavorite={place.kind === "favorites"}
+                onSelect={selection.start}
+              />
+            )}
+            <ViewOptions
+              results={onBoard ? null : { text: describeResults(count, showGroups), corrected, query: query.trim() }}
+              suggestions={suggestions}
+              onSuggestion={({ criterion, key: value }) =>
+                navigation.refine({ query: "", filters: toggleFilter(filters, criterion, value) })
+              }
+              everywhere={narrowed && place.kind !== "all" && everywhere > shown.length && count > 0 ? everywhere : 0}
+              onEverywhere={seeEverywhere}
+              sort={onBoard || showGroups || place.kind === "recent" || count === 0 ? null : sort}
+              onSort={(name) => restartScroll(() => setSort(name))}
+              size={view === "grid" && count > 0 ? size : null}
+              onSize={setSize}
+              collection={
+                collection && !narrowed
+                  ? { onRename: () => setNaming({ kind: "rename", collection }), onDelete: () => setDeleting(true) }
+                  : null
+              }
+            />
+            {count === 0 ? (
+              <EmptyPlace
+                place={place}
+                name={title}
+                query={query.trim()}
+                filtered={hasFilters(filters)}
+                everywhere={place.kind === "all" ? 0 : everywhere}
+                onEverywhere={seeEverywhere}
+                onUnfilter={() => navigation.refine({ filters: NO_FILTERS })}
+              />
+            ) : view === "bento" ? (
               bento
-            ) : showGroups && place.kind === "groups" ? (
-              groups.length > 0 ? (
-                <GroupList
-                  key={`${stop}-${key}-${view}`}
-                  groups={groups}
-                  view={view === "list" ? "list" : "grid"}
-                  onOpen={(value) => goTo({ kind: "group", field: place.field, value })}
-                  scrollOffset={scrollOffset}
-                />
-              ) : searching ? (
-                <EmptyPlace place={place} name={title} query={query} />
-              ) : (
-                <Empty title="Aquí no hay nada todavía">
-                  <p>Completa los datos de tus cómics en Detalles → Editar datos.</p>
-                </Empty>
-              )
-            ) : shown.length > 0 ? (
+            ) : groups && place.kind === "groups" ? (
+              <GroupList
+                key={`${stop}-${key}-${view}`}
+                {...list}
+                groups={groups}
+                onOpen={(value) => goTo({ kind: "group", field: place.field, value })}
+              />
+            ) : (
               <ComicList
                 // Otra disposición empieza desde arriba.
                 key={`${stop}-${key}-${sort}-${view}`}
+                {...list}
                 comics={shown}
-                view={view === "list" ? "list" : "grid"}
+                alphabetical={sort === "title" && place.kind !== "recent"}
                 showDay={place.kind === "recent"}
                 selectedId={selectedId}
                 onOpen={onOpen}
                 onDetails={setSelectedId}
-                scrollOffset={scrollOffset}
-                restartKey={query}
               />
-            ) : (
-              <EmptyPlace place={place} name={title} query={searching ? query : null} />
             )}
           </>
         )}
@@ -439,7 +484,7 @@ export function Library(props: Props) {
           onOpen={() => onOpen(selected.id)}
           onFavorite={(favorite) => void change(engine.setFavorite([selected.id], favorite))}
           onRead={(read) => void change(engine.setRead([selected.id], read))}
-          onExplore={(field, value) => goTo({ kind: "group", field, value })}
+          onExplore={(field, value) => goTo({ kind: "group", field, value }, "", NO_FILTERS)}
           onCollection={(id, included) =>
             void change(
               included ? engine.addToCollection(id, [selected.id]) : engine.removeFromCollection(id, [selected.id]),
@@ -461,7 +506,10 @@ export function Library(props: Props) {
           initial={naming.kind === "create" ? "" : naming.collection.name}
           action={naming.kind === "create" ? "Crear" : "Guardar"}
           onSubmit={async (name) => {
-            if (naming.kind === "create") await engine.createCollection(name, naming.comics);
+            if (naming.kind === "create") {
+              await engine.createCollection(name, naming.comics);
+              unselect();
+            }
             else await engine.renameCollection(naming.collection.id, name);
             await refresh();
           }}
@@ -472,11 +520,12 @@ export function Library(props: Props) {
   );
 }
 
+const NO_COMICS: Comic[] = [];
 const ids = (comics: Comic[]) => comics.map((comic) => comic.id);
 
 function describeResults(count: number, groups: boolean): string {
-  if (count === 0) return "Nada";
-  if (groups) return count === 1 ? "1 grupo" : `${count} grupos`;
+  if (count === 0) return "";
+  if (groups) return "";
   return count === 1 ? "1 cómic" : `${count} cómics`;
 }
 
