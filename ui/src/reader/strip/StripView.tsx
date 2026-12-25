@@ -35,8 +35,8 @@ interface Props {
   jump: Jump;
   /** Texto encontrado que hay que resaltar. */
   marks: readonly Mark[];
-  /** Por dónde se va, y si ya se ve el final. */
-  onSpot: (spot: Spot, ended: boolean) => void;
+  /** Por dónde se va y si ya se ve el final. `scrolled`: se ha llegado desplazándose, no de un salto. */
+  onSpot: (spot: Spot, atEnd: boolean, scrolled: boolean) => void;
   onTurn: OnTurn;
   onPress: OnPress;
   onZoom: OnZoom;
@@ -83,7 +83,7 @@ export function StripView(props: Props) {
       anchor.current = { spot: spot.current, line: READING_LINE };
     }
     setBand(Math.floor(scrollTop / step));
-    onSpot(spot.current, scrollTop + clientHeight >= layout.total - END_PX);
+    onSpot(spot.current, scrollTop + clientHeight >= layout.total - END_PX, placedAt.current === null);
   }
 
   /** Coloca un punto de la tira en la línea de lectura. */

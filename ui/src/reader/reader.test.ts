@@ -1,6 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { glowAt, LIGHTS } from "./book/look";
 import { startMode } from "./mode";
+import { createEnding, STAY_MS } from "./progress";
 import { extended, minutesLeft, type Timer } from "./timer";
 
 describe("modo inicial", () => {
@@ -20,6 +21,38 @@ describe("modo inicial", () => {
     expect(startMode(manga, { view: "single", rightToLeft: false })).toEqual({ ...manga, view: "single" });
     // Decidir solo el sentido, como al cambiar varios a la vez, también manda.
     expect(startMode({ ...fresh, rightToLeft: false }, preferred)).toMatchObject({ rightToLeft: false, view: "book" });
+  });
+});
+
+describe("terminar un cómic", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  test("quien llega leyendo a la última página lo ha terminado", () => {
+    const ending = createEnding(() => undefined);
+    expect(ending.arrive(false, true)).toBe(false);
+    expect(ending.arrive(true, true)).toBe(true);
+  });
+
+  test("quien salta al final solo lo termina si se queda", () => {
+    vi.useFakeTimers();
+    const stayed = vi.fn();
+    const ending = createEnding(stayed);
+    expect(ending.arrive(true, false)).toBe(false);
+    vi.advanceTimersByTime(STAY_MS - 1);
+    // Era un vistazo: vuelve al principio.
+    ending.arrive(false, false);
+    vi.advanceTimersByTime(STAY_MS * 2);
+    expect(stayed).not.toHaveBeenCalled();
+
+    ending.arrive(true, false);
+    vi.advanceTimersByTime(STAY_MS);
+    expect(stayed).toHaveBeenCalledOnce();
+
+    // Al cerrar el lector no queda nada a la espera.
+    ending.arrive(true, false);
+    ending.stop();
+    vi.advanceTimersByTime(STAY_MS);
+    expect(stayed).toHaveBeenCalledOnce();
   });
 });
 

@@ -20,7 +20,7 @@ import { FIT_NAMES, STRIP_FIT_NAMES } from "./names";
 import { Notices } from "./Notices";
 import { PageJump } from "./PageJump";
 import { Panel, type PanelTab } from "./Panel";
-import { createProgressSaver } from "./progress";
+import { createEnding, createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
 import { buildSpreads } from "./spreads";
 import { Stage } from "./Stage";
@@ -127,9 +127,17 @@ export function Reader(props: Props) {
   );
   // Ver la última página, aunque sea en pareja, cuenta como terminar.
   const reached = spread.includes(lastPage) ? lastPage : page;
+  /** Por dónde se va. Quien no llegó leyendo a esta página puede estar solo mirando. */
+  const place = useRef<Spot>({ page: comic.startPage, offset: comic.startOffset });
+  const leaped = useRef(true);
+  const finish = useEffectEvent(() => saver.push({ ...place.current, ended: true }));
+  const [ending] = useState(() => createEnding(() => finish()));
+  useEffect(() => ending.stop, [ending]);
   useEffect(() => {
-    if (!inStrip) saver.push({ page: reached, offset: 0, ended: reached === lastPage });
-  }, [saver, reached, lastPage, inStrip]);
+    if (inStrip) return;
+    place.current = { page: reached, offset: 0 };
+    saver.push({ ...place.current, ended: ending.arrive(reached === lastPage, !leaped.current) });
+  }, [saver, ending, reached, lastPage, inStrip]);
 
   // En vertical se avanza sin parar: se guarda al hacer una pausa y al cerrar.
   const unsaved = useRef<{ progress: Progress; timer: number } | null>(null);
@@ -139,7 +147,9 @@ export function Reader(props: Props) {
     saver.push(unsaved.current.progress);
     unsaved.current = null;
   }
-  function onSpot(spot: Spot, ended: boolean) {
+  function onSpot(spot: Spot, atEnd: boolean, scrolled: boolean) {
+    place.current = spot;
+    const ended = ending.arrive(atEnd, scrolled);
     setPage(spot.page);
     window.clearTimeout(unsaved.current?.timer);
     unsaved.current = { progress: { ...spot, ended }, timer: window.setTimeout(saveStrip, SAVE_DELAY_MS) };
@@ -151,6 +161,7 @@ export function Reader(props: Props) {
 
   function goTo(target: number) {
     enterAtEnd.current = false;
+    leaped.current = true;
     setEdge(null);
     panels.stop();
     setPage(target);
@@ -163,9 +174,12 @@ export function Reader(props: Props) {
     if (next === undefined) {
       // Al principio solo hay algo que ofrecer si existe un tomo anterior.
       if (step > 0 || volumes.previous) setEdge(step > 0 ? 1 : -1);
+      // Quien quiere seguir más allá del final lo ha terminado, llegara como llegara.
+      if (step > 0) saver.push({ ...place.current, ended: true });
       return;
     }
     enterAtEnd.current = atEnd;
+    leaped.current = false;
     setPage(next);
   }
 
@@ -199,6 +213,7 @@ export function Reader(props: Props) {
     zoomTo,
     onPage: (target) => {
       enterAtEnd.current = false;
+      leaped.current = false;
       setPage(target);
     },
     onLeave: (step) => turn(step),
@@ -270,6 +285,7 @@ export function Reader(props: Props) {
     if (!hit) return;
     text.choose(index);
     panels.stop();
+    leaped.current = true;
     setPage(hit.page);
     // Con algo de sitio por encima, para que se lea lo de alrededor.
     setJump({ page: hit.page, offset: Math.max(hit.areas[0]?.y ?? 0, 0.001) });
