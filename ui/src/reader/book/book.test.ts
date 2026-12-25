@@ -1,7 +1,18 @@
 import { describe, expect, test } from "vitest";
 import type { PageSize } from "../../engine";
+import { binding, LAYERS } from "./binding";
 import { Detail } from "./detail";
-import { camera, leafReach, mirrored, project, SEGMENTS, sheet, turningSheet, type Profile } from "./geometry";
+import {
+  camera,
+  leafReach,
+  mirrored,
+  project,
+  SEGMENTS,
+  sheet,
+  turningSheet,
+  viewDistance,
+  type Profile,
+} from "./geometry";
 import { grain, GRAIN_SIZE } from "./grain";
 import { defaultLook, LOOK_RANGES, parseLook } from "./look";
 import { imageArea, openings, pagesOf, usualHeight } from "./pages";
@@ -98,6 +109,33 @@ describe("cámara", () => {
     const base = { viewRatio: 1.78, pageHeight: 1.5, tilt: 0, left: 1, right: 1 };
     const [one, two] = [camera(base), camera({ ...base, zoom: 2, pan: [0.5, 0] })];
     expect(project(two, [1, 0, 0])[0]).toBeCloseTo(project(one, [1, 0, 0])[0] * 2 + 0.5, 4);
+  });
+});
+
+describe("encuadernación", () => {
+  test("el canto y la tapa se ven en cualquier grosor, y caben en la pantalla", () => {
+    let before = 0;
+    for (const pageCount of [24, 136, 368, 1449]) {
+      for (const [viewRatio, pageHeight] of [[1.6, 1.5], [0.9, 1.5], [2.2, 1.4]] as const) {
+        const view = { viewRatio, pageHeight, tilt: 0 };
+        const book = binding(pageCount, pageHeight, viewDistance(view));
+        const matrix = camera({ ...view, left: 1, right: 1 });
+        // La hoja quieta termina algo por encima de la mesa.
+        const page = project(matrix, [0.995, 0, 0.0215])[0];
+        const last = book.layer(LAYERS, 1);
+        const edge = project(matrix, [last.width, 0, -last.depth])[0];
+        const cover = project(matrix, [book.board, book.halfHeight, -book.beneath]);
+        expect(edge).toBeGreaterThan(page);
+        expect(cover[0]).toBeGreaterThan(edge);
+        expect(cover[1]).toBeGreaterThan(project(matrix, [0, pageHeight / 2, 0.0215])[1]);
+        expect(Math.max(...cover)).toBeLessThan(1);
+      }
+      // Un tomo grueso enseña más canto que una grapa.
+      const { width, depth } = binding(pageCount, 1.5, 2.5).layer(LAYERS, 1);
+      const seen = width / (1 + depth / 2.5);
+      expect(seen).toBeGreaterThanOrEqual(before);
+      before = seen;
+    }
   });
 });
 

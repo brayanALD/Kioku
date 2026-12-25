@@ -1,5 +1,6 @@
 // Dibuja el libro con WebGL2. No sabe de cómics, de React ni de tiempo.
-import { camera, leafReach, mirrored, SEGMENTS, sheet, turningSheet, type Profile } from "./geometry";
+import { binding, BOARD, LAYERS } from "./binding";
+import { camera, leafReach, mirrored, SEGMENTS, sheet, turningSheet, viewDistance, type Profile } from "./geometry";
 import { grain, GRAIN_SIZE } from "./grain";
 import { TABLES, type BookLook, type Glow, type Light, type Table } from "./look";
 import type { Area } from "./pages";
@@ -112,13 +113,6 @@ const NAMES = [
   "uShadow", "uPaper", "uGloss", "uThrough", "uPolish", "uTime", "uPattern", "uTip", "uBook", "uThick",
 ] as const;
 
-/** Capas que forman el canto de las hojas, y cuánto asoma cada una. */
-const LAYERS = 9;
-const LAYER_WIDTH = 0.0032;
-/** Lo que sobresale la tapa por fuera, y arriba y abajo. */
-const COVER_EDGE = 0.045;
-const SPINE = 0.045;
-const BOARD = 0.014;
 /** Lado de la textura de la mesa. El alto es la mitad. */
 const TABLE_SIZE = 2048;
 
@@ -216,12 +210,12 @@ export class BookRenderer {
     gl.uniform1f(at.uStrength, (look.strength / 100) * lamp.exposure * glow.strength);
 
     // Un tomo de 400 páginas abulta más que un número de 24.
-    const block = Math.min(0.022 + scene.pageCount * 0.00028, 0.12);
-    const thick = look.thickness ? block + BOARD : 0.012;
-    const edge = look.thickness ? COVER_EDGE : 0;
+    const bound = look.thickness ? binding(scene.pageCount, pageHeight, viewDistance(framing)) : null;
+    const thick = bound ? bound.block + BOARD : 0.012;
     // Un lado sin tapa enseña el lomo.
-    const board = (own: number, other: number) => (own > 0 ? own * (1 + edge) : other > 0 && edge > 0 ? SPINE : 0);
-    const halfHeight = pageHeight / 2 + edge * 0.8;
+    const board = (own: number, other: number) =>
+      own > 0 ? own * (bound?.board ?? 1) : other > 0 ? (bound?.spine ?? 0) : 0;
+    const halfHeight = bound?.halfHeight ?? pageHeight / 2;
 
     const curve = look.curve / 100;
     const turning = leaf && turningSheet(leaf.turned, leaf.twist, curve);
@@ -250,19 +244,19 @@ export class BookRenderer {
     };
     if (scene.right) page(scene.right, scene.behind[1], false);
     if (scene.left) page(scene.left, scene.behind[0], true);
-    if (look.thickness) {
+    if (bound) {
       for (let layer = 1; layer <= LAYERS; layer++) {
         // Hojas algo más claras y más oscuras, alternadas: se ve que son muchas.
         const shade = layer * 0.018 + (layer % 2) * 0.05;
         const edges = sheets.map((amount, index) => {
           // Cada lado tiene más o menos canto según lo que queda por leer.
           const used = Math.min(Math.max(amount * LAYERS - (layer - 1), 0), 1);
-          return (covers[index] ?? 0) * (used > 0 ? 1 + layer * LAYER_WIDTH * used : 0);
+          return used > 0 ? (covers[index] ?? 0) * bound.layer(layer, used).width : 0;
         }) as [number, number];
-        this.side((-layer / LAYERS) * block, edges, pageHeight, SURFACE.edge, [0.93 - shade, 0.9 - shade, 0.84 - shade]);
+        this.side(-bound.layer(layer, 1).depth, edges, pageHeight, SURFACE.edge, [0.93 - shade, 0.9 - shade, 0.84 - shade]);
       }
       gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-      this.side(-block - BOARD * 0.3, boards, halfHeight * 2, SURFACE.cover, scene.cover);
+      this.side(-bound.beneath, boards, halfHeight * 2, SURFACE.cover, scene.cover);
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
     const table = sheet({ base: -thick, width: 12 });

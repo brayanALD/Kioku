@@ -118,44 +118,56 @@ export interface Framing {
 /** Última distancia calculada: mientras gira una hoja, el encuadre no cambia. */
 let lastFit = { key: "", distance: 0 };
 
-/** Matriz de la cámara, con el libro centrado y tan grande como quepa. */
-export function camera({ viewRatio, reserved = 0, pageHeight, tilt, left, right, zoom = 1, pan = [0, 0] }: Framing): Matrix {
+type View = Pick<Framing, "viewRatio" | "pageHeight" | "tilt">;
+
+/** Vista desde esa distancia. */
+function seenFrom(distance: number, { viewRatio, tilt }: View): Matrix {
   const turn = (tilt * Math.PI) / 180;
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  // Vista desde esa distancia.
-  const at = (distance: number) => {
-    const projection = new Float32Array(16);
-    projection[0] = FOCAL / viewRatio;
-    projection[5] = FOCAL;
-    projection[10] = (FAR + NEAR) / (NEAR - FAR);
-    projection[11] = -1;
-    projection[14] = (2 * FAR * NEAR) / (NEAR - FAR);
-    // El borde superior se aleja al inclinar el libro.
-    const view = new Float32Array([1, 0, 0, 0, 0, cos, -sin, 0, 0, sin, cos, 0, 0, 0, -distance, 1]);
-    return multiply(projection, view);
-  };
-  const bounds = (matrix: Matrix, from: number, to: number) => {
-    const corners = [from, to].flatMap((x) =>
-      [-pageHeight / 2, pageHeight / 2].map((y) => project(matrix, [x, y, 0])),
-    );
-    const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
-    return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
-  };
-  // El tamaño sale siempre del libro abierto: al abrir la portada no cambia.
+  const projection = new Float32Array(16);
+  projection[0] = FOCAL / viewRatio;
+  projection[5] = FOCAL;
+  projection[10] = (FAR + NEAR) / (NEAR - FAR);
+  projection[11] = -1;
+  projection[14] = (2 * FAR * NEAR) / (NEAR - FAR);
+  // El borde superior se aleja al inclinar el libro.
+  const view = new Float32Array([1, 0, 0, 0, 0, cos, -sin, 0, 0, sin, cos, 0, 0, 0, -distance, 1]);
+  return multiply(projection, view);
+}
+
+/** Zona de la pantalla que ocupan las páginas entre dos puntos del ancho. */
+function bounds(matrix: Matrix, pageHeight: number, from: number, to: number) {
+  const corners = [from, to].flatMap((x) => [-pageHeight / 2, pageHeight / 2].map((y) => project(matrix, [x, y, 0])));
+  const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+}
+
+/**
+ * Distancia de la cámara a las páginas para que quepa el libro abierto. Es la misma con él
+ * cerrado: al abrir la portada, el tamaño no cambia.
+ */
+export function viewDistance(view: View): number {
+  const { viewRatio, pageHeight, tilt } = view;
   const key = `${viewRatio} ${pageHeight} ${tilt}`;
   if (lastFit.key !== key) {
     let [near, far] = [1, 60];
     for (let step = 0; step < 40; step++) {
       const distance = (near + far) / 2;
-      const box = bounds(at(distance), -1, 1);
+      const box = bounds(seenFrom(distance, view), pageHeight, -1, 1);
       const fits = box.right - box.left <= 2 * FILL && box.top - box.bottom <= 2 * FILL;
       if (fits) far = distance;
       else near = distance;
     }
     lastFit = { key, distance: far };
   }
-  const matrix = at(lastFit.distance);
-  const box = bounds(matrix, -left, right);
+  return lastFit.distance;
+}
+
+/** Matriz de la cámara, con el libro centrado y tan grande como quepa. */
+export function camera(framing: Framing): Matrix {
+  const { reserved = 0, pageHeight, left, right, zoom = 1, pan = [0, 0] } = framing;
+  const matrix = seenFrom(viewDistance(framing), framing);
+  const box = bounds(matrix, pageHeight, -left, right);
   const move = new Float32Array([zoom, 0, 0, 0, 0, zoom, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   move[12] = pan[0] - (zoom * (box.left + box.right)) / 2;
   move[13] = pan[1] - (zoom * (box.bottom + box.top)) / 2;
