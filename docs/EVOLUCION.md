@@ -3,8 +3,8 @@
 Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
 commit `0b94f90`) y de la comparación con Folio.
 
-**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2, 3 y 4
-terminadas; resultados en las secciones 10 a 12. Siguiente: Fase 5.
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2 a 7
+terminadas; resultados en las secciones 10 a 15. Siguiente: Fase 8, la nueva auditoría.
 
 ## 1. Cómo se ha comprobado
 
@@ -237,7 +237,7 @@ Se medirán en el mismo equipo y con los mismos guiones. Superarlos detiene el p
 4. **Apariencia al momento**, con «Deshacer», en lugar de «Aplicar».
 5. **Anotaciones al final** y solo si, tras la Fase 6, siguen aportando. La auditoría las
    desaconseja en un lector de cómics; si se hacen, serán lápiz, resaltador y goma, en su propia
-   tabla.
+   tabla. *Tras la Fase 6 se decidió dejarlas fuera.*
 6. **Estantería en dos dimensiones** con portadas reales, no una escena 3D como la de Folio.
 
 ## 10. Resultados de la Fase 2
@@ -419,3 +419,55 @@ correcto en los cuatro temas.
 
 Sin comprobar: desconectar un disco de verdad durante una revisión (se ha probado con una letra que no
 existe) y una carpeta de red real.
+
+## 15. Resultados de la Fase 7
+
+Se fotografiaron todas las pantallas en los cuatro temas y a 720, 900, 1200 y 1536 px, antes y
+después. De ahí salió la lista de defectos.
+
+- **Biblioteca:** la lista tiene columnas; los leídos llevan una marca en la portada; cada sección dice
+  cuántas series, autores, editoriales o géneros hay; la Biblioteca y la Estantería ya no comparten
+  icono. Una búsqueda sin resultados se puede borrar desde el aviso, y la corregida, el orden y las
+  sugerencias no se quitan sitio.
+- **Cabecera:** con los detalles abiertos sigue en una fila a 1200 px. El título solo se corta si no
+  cabe: primero cede la búsqueda. En la ventana mínima, Organizar acompaña a la búsqueda.
+- **Lector:** la barra de páginas tiene un ancho mínimo; antes, con un título largo, se quedaba en
+  40 px. Los avisos se centran en lo que deja libre el panel. Los botones enseñan su atajo. La primera
+  vez se explica cómo pasar página, y el aviso se va solo al hacerlo.
+- **Textos:** «Una página» y «Dos páginas» en lugar de «Una» y «Dos»; «Según Windows», «Siempre» y
+  «Nunca» en todo lo que se mueve; «Eliminar» para lo que crea la persona, «Quitar» para sacar algo de
+  un sitio y «Borrar» para lo que ocupa espacio.
+- **Configuración:** Deshacer solo alcanzaba a parte de los ajustes; ahora compara todo lo guardado, y
+  sirve también para la vista, el orden, el tamaño de las portadas, los atajos y la distribución del
+  Bento. El fondo de cristal se pliega en los temas que no lo usan, y el ajuste fino del libro, siempre.
+  Los atajos van por grupos y se suman los de la biblioteca. Tamaño de los textos: de 90 a 125 %.
+- **Teclado:** un grupo de opciones es una sola parada de Tab y dentro se usan las flechas; los menús
+  se recorren con ellas. Al cerrar los detalles o el panel, el foco vuelve a donde estaba. Lo elegido
+  y lo enfocado se distinguen también en las muestras de tema y de color.
+
+Fallos que no estaban en la auditoría:
+
+- Ningún deslizador tenía nombre para un lector de pantalla: la etiqueta se asociaba al número.
+- «Restaurar la apariencia» apagaba también la búsqueda de novedades al abrir.
+- El panel de filtros se salía de la ventana a 900 px.
+
+Los controles se repasan con un guion que recorre cada pantalla en los cuatro temas: nombre accesible,
+título en los botones que son solo un icono, 24 px como mínimo, contraste de 4,5, foco visible con Tab,
+y respuesta distinta al señalar, pulsar y enfocar.
+
+Medido en la versión optimizada, con 217 cómics reales:
+
+| Medida | Resultado |
+|---|---|
+| Arranque | 1,8 s en frío; 0,9 s después |
+| Desplazar la cuadrícula y la lista | mediana 14 ms, p95 18–21 |
+| Pasar 25 páginas seguidas | mediana 13,9 ms, p95 14,7; un máximo suelto de 53 |
+| CPU en reposo, en la estantería | 0,04 % |
+
+Pruebas automáticas: 118 de Rust y 164 de la interfaz. Contraste correcto en los cuatro temas.
+
+Al repetir los guiones apareció un fallo recién hecho: Configuración se quedaba en blanco al cambiar de
+apartado. En los motores recientes `scrollIntoView` devuelve una promesa, y un efecto de React que la
+devuelva la toma por su limpieza. Está corregido y se buscaron más casos: no hay.
+
+Sin comprobar: un lector de pantalla de verdad. Los nombres se han leído del árbol de accesibilidad.

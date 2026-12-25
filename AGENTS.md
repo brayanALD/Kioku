@@ -104,16 +104,23 @@ de forma sencilla y en español.
   posición. Quien use `Esc` llama a `preventDefault`, para que no suba además un nivel.
 - Las listas son una sola parada de Tab; dentro se usan las flechas (`roving.ts`).
 - Los controles del lector no tapan la página en ventana: ocupan su propia barra.
-- Configuración guarda al momento y se deshace con `undo.ts`. No añadas botones de "Aplicar".
+- Configuración guarda al momento y se deshace con `useUndo.ts`, que compara todo lo guardado antes y
+  después. No añadas botones de "Aplicar".
+- Lo que se guarda en este equipo pasa por `ui/src/stored.ts`: así se entera quien lo muestra y se
+  puede deshacer. Una preferencia nueva va también en `PORTABLE` (`settings/data/preferences.ts`).
 - La vista, el sentido y el recorte de márgenes se guardan por cómic; el resto de ajustes, por
   equipo.
 - Los ajustes están en `ui/src/settings/settings.ts`: tipos, valores iniciales y lectura
   tolerante a datos dañados. Al añadir uno, inclúyelo en su prueba de ida y vuelta. `ui/src/theme/apply.ts` los convierte en variables CSS.
+- Los tamaños de letra y los anchos con texto van en `rem`: la persona puede agrandar los textos.
 - Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.
   Todo texto debe alcanzar un contraste de 4,5 en los cuatro temas.
 - El cristal (`backdrop-filter`) se usa en paneles, nunca en cada tarjeta. El relieve, solo en
   controles y siempre con borde.
-- Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables.
+- Las acciones del lector se declaran en `ui/src/reader/shortcuts.ts`; así son configurables. Su botón
+  enseña la tecla con `withKey`.
+- Una opción entre varias se elige con `Choice`; una lista del sistema, con `Select`; lo que se usa
+  poco se pliega con `Fold`. Todo control distingue señalado, pulsado y con foco.
 - Avisar a la ventana es caro: agrupa los avisos frecuentes.
 
 ## Seguridad de archivos

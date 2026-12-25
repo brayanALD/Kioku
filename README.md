@@ -137,7 +137,8 @@ Puedes volver a otro orden sin perder el tuyo.
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
 En modo manga, `←` avanza. El sentido y la vista son de cada cómic; en Ajustes puedes
-aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos.
+aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos, y cada botón enseña la
+suya al señalarlo.
 
 ### Webtoon
 
@@ -163,7 +164,7 @@ el punto que señalas.
 | Elegir varios | `Ctrl + clic`, `Mayús + clic`, `Espacio`, o `Ctrl + A` para todos |
 | Tamaño de las portadas | `Ctrl` + rueda en la cuadrícula y la estantería |
 | Ver los detalles de un cómic | Clic derecho o la tecla de menú |
-| Deshacer un cambio en Configuración | `Ctrl + Z` |
+| Deshacer cualquier cambio en Configuración | `Ctrl + Z` |
 
 Atrás y Adelante recuerdan la sección, la búsqueda, los filtros y la altura a la que estabas.
 
@@ -184,14 +185,14 @@ o quitarlos de la biblioteca. Los archivos nunca se tocan.
 ## Modo libro
 
 La luz **neutra** muestra los colores exactos del cómic. Las otras seis los tiñen; puedes elegir
-cuánto en **Conservar los colores**. En Ajustes están también la mesa, el papel, las sombras y la
+cuánto en **Ajuste fino → Conservar los colores**, donde están también las sombras, el papel y la
 inclinación. Las páginas apaisadas ocupan las dos caras.
 
 Al entrar, la portada viaja hasta la mesa y el libro se abre por tu página; al salir, se cierra y
 vuelve a su sitio. Cualquier tecla o clic salta la animación.
 
 Si Windows tiene las animaciones reducidas, el libro aparece ya abierto y la hoja no gira sola:
-arrástrala, o cambia las dos cosas en Configuración → Libro, con **Siempre** y **Girar siempre**.
+arrástrala, o elige **Siempre** para las dos cosas en Configuración → Libro.
 
 El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
 dos páginas a la vez.

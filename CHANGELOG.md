@@ -44,6 +44,16 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Configuración guarda al momento y se puede deshacer.
 - La biblioteca se recorre con las flechas, y las portadas se ven enteras.
 - Los errores del sistema se explican en español.
+- La lista tiene columnas: estado, páginas, formato y última lectura.
+- Los cómics leídos llevan una marca en su portada.
+- Los textos de la interfaz se pueden ver más pequeños o más grandes.
+- Deshacer, en Configuración, alcanza a todos los ajustes, también a los atajos.
+- Los botones del lector enseñan su atajo, y la primera vez se explica cómo pasar página.
+- Los ajustes del libro que se usan poco están juntos, en «Ajuste fino».
+- Menús y grupos de opciones se recorren con las flechas, y el teclado vuelve a donde estaba al
+  cerrar un panel. Un lector de pantalla ya dice el nombre de cada deslizador.
+- Los avisos del lector no quedan debajo del panel, y la barra de páginas ya no se queda en nada.
+- «Restaurar la apariencia» ya no apaga la búsqueda de novedades al abrir.
 
 ## 0.10.0
 
