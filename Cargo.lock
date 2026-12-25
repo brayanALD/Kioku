@@ -573,7 +573,7 @@ dependencies = [
 
 [[package]]
 name = "comic-app"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "comic-core",
  "comic-formats",
@@ -594,11 +594,11 @@ dependencies = [
 
 [[package]]
 name = "comic-core"
-version = "0.11.0"
+version = "0.12.0"
 
 [[package]]
 name = "comic-formats"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "comic-core",
  "hayro",
@@ -613,14 +613,14 @@ dependencies = [
 
 [[package]]
 name = "comic-imaging"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "image",
 ]
 
 [[package]]
 name = "comic-library"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "blake3",
  "comic-core",

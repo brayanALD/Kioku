@@ -2,7 +2,9 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
-## Próxima versión
+## 0.12.0
+
+La biblioteca no cambia de formato: la 0.11.0 puede volver a abrirla.
 
 - Kioku está en español y en inglés. Sigue el idioma de Windows, y se puede cambiar en Configuración → General.
   El instalador también está en los dos.
