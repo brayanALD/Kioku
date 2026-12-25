@@ -1,10 +1,11 @@
 import { FilePlus, FolderInput } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { engine, type Collection, type Comic, type ImportKind, type Layout, type Tile } from "../engine";
+import { engine, type Collection, type Comic, type Layout, type Presence, type Tile } from "../engine";
 import { parentOf } from "../navigation/history";
 import { isTyping, useSteps } from "../navigation/inputs";
 import type { Navigation } from "../navigation/useNavigation";
 import { useCoverSize, usePreference } from "../preferences";
+import type { Section } from "../settings/SettingsScreen";
 import { BentoGrid } from "./bento/BentoGrid";
 import { automaticTiles, board, comicContents, contentOf, flow, groupContents, readShelf, type Item } from "./bento/content";
 import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
@@ -16,8 +17,8 @@ import { Details } from "./Details";
 import { Empty, EmptyPlace } from "./Empty";
 import { FilterBar } from "./FilterBar";
 import { filtersKey, hasFilters, NO_FILTERS, toggleFilter } from "./filters";
-import { ImportStatus, type ImportState } from "./ImportStatus";
-import { LostComic } from "./LostComic";
+import { ImportStatus } from "./ImportStatus";
+import { LostComic, LostComics } from "./LostComic";
 import { NameDialog } from "./NameDialog";
 import { moveBefore } from "./order";
 import { comicsIn, FIELDS, groupBy, placeKey, type Place } from "./places";
@@ -27,6 +28,7 @@ import { shelfGroups } from "./shelf/groups";
 import { Shelf } from "./shelf/Shelf";
 import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
+import type { Importer } from "./useImporter";
 import type { LibraryData } from "./useLibrary";
 import { useShown } from "./useShown";
 import { ViewOptions } from "./ViewOptions";
@@ -38,22 +40,25 @@ type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collectio
 
 interface Props {
   data: LibraryData;
+  importer: Importer;
   navigation: Navigation;
   openError: string | null;
-  /** Cómic que no se pudo abrir porque su archivo ya no está. */
-  lost: number | null;
+  /** Cómic que no se pudo abrir porque su archivo falta o su unidad no responde. */
+  lost: { id: number; presence: Presence } | null;
   onDismissError: () => void;
   onOpen: (id: number) => void;
   onStep: (step: -1 | 1) => void;
-  onSettings: () => void;
+  /** Enseña los cómics cuyo archivo falta. */
+  onSeeLost: () => void;
+  onSettings: (section?: Section) => void;
   onFullscreen: () => void;
 }
 
 export function Library(props: Props) {
-  const { data, navigation, openError, lost, onDismissError, onOpen, onStep, onSettings, onFullscreen } = props;
+  const { data, importer, navigation, openError, lost, onDismissError, onOpen, onStep } = props;
+  const { onSeeLost, onSettings, onFullscreen } = props;
   const { comics, collections, refresh, change, error, setError } = data;
   const { query, filters, scrollOffset, stop } = navigation;
-  const [importing, setImporting] = useState<ImportState>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -76,23 +81,6 @@ export function Library(props: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  async function runImport(kind: ImportKind) {
-    setError(null);
-    setImporting({ kind: "running", progress: null });
-    try {
-      const summary = await engine.import(kind, (progress) =>
-        // Un aviso rezagado no debe reemplazar el resultado final.
-        setImporting((state) => (state?.kind === "running" ? { kind: "running", progress } : state)),
-      );
-      if (summary) await refresh();
-      setImporting(summary && { kind: "done", summary });
-    } catch (reason) {
-      setImporting(null);
-      setError(String(reason));
-      await refresh();
-    }
-  }
 
   function restartScroll(change: () => void) {
     scrollOffset.current = 0;
@@ -192,9 +180,12 @@ export function Library(props: Props) {
   if (!comics || !layouts.ready) return null;
 
   const selected = comics.find((comic) => comic.id === selectedId);
-  const running = importing?.kind === "running";
+  const { running } = importer;
   const message = openError ?? error;
-  const lostComic = comics.find(({ id }) => id === lost);
+  const lostComic = comics.find(({ id }) => id === lost?.id);
+  const lostCount = comics.filter((comic) => comic.lost).length;
+  /** Los que se habían movido se reconocen al importar la carpeta en la que están ahora. */
+  const searchFolder = () => void importer.run("folder");
   const showGroups = groups !== null;
   const title = placeName(place, collection);
   const parent = parentOf(place);
@@ -291,11 +282,11 @@ export function Library(props: Props) {
 
   const importButtons = (
     <>
-      <button className="button primary" disabled={running} onClick={() => void runImport("folder")}>
+      <button className="button primary" disabled={running} onClick={() => void importer.run("folder")}>
         <FolderInput />
         Importar carpeta
       </button>
-      <button className="button" disabled={running} onClick={() => void runImport("files")}>
+      <button className="button" disabled={running} onClick={() => void importer.run("files")}>
         <FilePlus />
         Importar archivos
       </button>
@@ -344,7 +335,7 @@ export function Library(props: Props) {
         // En el Bento ya tiene su propia tarjeta.
         current={boardShowsCurrent ? undefined : shelf.current}
         onOpen={onOpen}
-        onSettings={onSettings}
+        onSettings={() => onSettings()}
         onFullscreen={onFullscreen}
       />
       <main className="library-main">
@@ -366,7 +357,7 @@ export function Library(props: Props) {
                   onView: (name) => restartScroll(() => setView(name)),
                   onOrganize: onBoard ? () => organize(true) : undefined,
                   importing: running,
-                  onImport: (kind) => void runImport(kind),
+                  onImport: (task) => void importer.run(task),
                 }
           }
         />
@@ -376,6 +367,12 @@ export function Library(props: Props) {
             key={lostComic.id}
             id={lostComic.id}
             title={lostComic.title}
+            offline={lost?.presence === "offline"}
+            others={lostCount - (lostComic.lost ? 1 : 0)}
+            onSearchFolder={() => {
+              onDismissError();
+              searchFolder();
+            }}
             onFound={() => {
               onDismissError();
               void refresh().then(() => onOpen(lostComic.id));
@@ -401,7 +398,10 @@ export function Library(props: Props) {
             </button>
           </div>
         )}
-        <ImportStatus state={importing} onDismiss={() => setImporting(null)} />
+        <ImportStatus importer={importer} onSeeLost={onSeeLost} />
+        {filters.file && lostCount > 0 && !importer.state && (
+          <LostComics count={lostCount} onSearchFolder={searchFolder} />
+        )}
         {deleting && collection && (
           <div className="notice error" role="alert">
             <p>¿Eliminar la colección "{collection.name}"? Sus cómics seguirán en la biblioteca.</p>
@@ -486,6 +486,7 @@ export function Library(props: Props) {
                 name={title}
                 query={query.trim()}
                 filtered={hasFilters(filters)}
+                nothingLost={filters.file !== undefined && lostCount === 0}
                 everywhere={place.kind === "all" ? 0 : everywhere}
                 onEverywhere={seeEverywhere}
                 onUnfilter={() => navigation.refine({ filters: NO_FILTERS })}

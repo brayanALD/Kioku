@@ -11,7 +11,8 @@ use std::{
 
 use comic_core::{ComicFormat, Details};
 use comic_library::{
-    Collection, Comic, DetailsChange, Library, LibraryError, PageView, Progress, ReadingMode,
+    Collection, Comic, DetailsChange, Library, LibraryError, PageView, Places, Presence, Progress,
+    ReadingMode,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, ipc::Channel};
@@ -22,7 +23,7 @@ use crate::{
     state::{AppState, Located, PageSize},
 };
 
-const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
+pub const IMPORT_RUNNING: &str = "Kioku está añadiendo cómics. Espera a que termine.";
 const COMIC_EXTENSIONS: &[&str] = &["cbz", "zip", "cbr", "rar", "cbt", "cb7", "7z", "pdf"];
 
 #[derive(Serialize)]
@@ -161,6 +162,8 @@ pub struct ComicSummary {
     /// Se lee de derecha a izquierda.
     manga: bool,
     favorite: bool,
+    /// Se buscó su archivo y no estaba, con su unidad conectada.
+    lost: bool,
 }
 
 #[derive(Serialize)]
@@ -198,6 +201,7 @@ impl From<Comic> for ComicSummary {
             finished: comic.finished,
             manga: comic.manga,
             favorite: comic.favorite,
+            lost: comic.lost,
         }
     }
 }
@@ -222,10 +226,10 @@ pub fn open_comic(state: State<'_, AppState>, id: i64) -> Result<OpenedComic, St
     open(&state, &path)
 }
 
-/// De esos cómics, los que ya no están en su sitio.
+/// Si el archivo de un cómic está, falta, o vive en una unidad que no responde.
 #[tauri::command(async)]
-pub fn missing_comics(state: State<'_, AppState>, comics: Vec<i64>) -> Result<Vec<i64>, String> {
-    state.missing(&comics)
+pub fn comic_presence(state: State<'_, AppState>, id: i64) -> Result<PresenceName, String> {
+    state.presence(id).map(PresenceName::from)
 }
 
 /// Pide el archivo, o la carpeta de imágenes, de un cómic perdido. Devuelve `None` si se
@@ -424,12 +428,14 @@ pub fn import_files(
     import::import_files(&state, &permit, &files, report_to(on_progress)).map(Some)
 }
 
-/// Pide una carpeta e importa sus cómics, incluidas las subcarpetas.
+/// Pide una carpeta e importa sus cómics, incluidas las subcarpetas. `replaces` es la carpeta
+/// de la biblioteca que ahora está en ese otro sitio.
 #[tauri::command(async)]
 pub fn import_folder(
     app: AppHandle,
     state: State<'_, AppState>,
     on_progress: Channel<ImportProgress>,
+    replaces: Option<i64>,
 ) -> Result<Option<ImportSummary>, String> {
     let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
     let Some(folder) = app
@@ -441,7 +447,73 @@ pub fn import_folder(
         return Ok(None);
     };
     let folder = into_path(folder)?;
-    import::import_folder(&state, &permit, &folder, report_to(on_progress)).map(Some)
+    let progress = report_to(on_progress);
+    match replaces {
+        Some(old) => import::relocate_folder(&state, &permit, old, &folder, progress),
+        None => import::import_folder(&state, &permit, &folder, progress),
+    }
+    .map(Some)
+}
+
+/// Busca novedades en las carpetas de la biblioteca y anota los archivos que faltan.
+#[tauri::command(async)]
+pub fn review_library(
+    state: State<'_, AppState>,
+    on_progress: Channel<ImportProgress>,
+) -> Result<ImportSummary, String> {
+    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    import::review(&state, &permit, report_to(on_progress))
+}
+
+/// Carpeta de la biblioteca, tal como la ve la interfaz.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderSummary {
+    id: i64,
+    path: String,
+    /// Segundos desde 1970, o `null` si no se ha revisado en este equipo.
+    checked_at: Option<i64>,
+    presence: PresenceName,
+}
+
+/// [`Presence`] tal como la ve la interfaz.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PresenceName {
+    Here,
+    Gone,
+    Offline,
+}
+
+impl From<Presence> for PresenceName {
+    fn from(presence: Presence) -> Self {
+        match presence {
+            Presence::Here => Self::Here,
+            Presence::Gone => Self::Gone,
+            Presence::Offline => Self::Offline,
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn library_folders(state: State<'_, AppState>) -> Result<Vec<FolderSummary>, String> {
+    let folders = with_library(&state, Library::folders)?;
+    let mut places = Places::default();
+    Ok(folders
+        .into_iter()
+        .map(|folder| FolderSummary {
+            id: folder.id,
+            presence: places.presence(&folder.path).into(),
+            path: folder.path.to_string_lossy().into_owned(),
+            checked_at: folder.checked_at,
+        })
+        .collect())
+}
+
+/// Deja de revisar una carpeta. Sus cómics siguen en la biblioteca.
+#[tauri::command(async)]
+pub fn forget_folder(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    with_library(&state, |library| library.forget_folder(id))
 }
 
 #[tauri::command]
@@ -551,7 +623,7 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     })
 }
 
-fn into_path(file: FilePath) -> Result<PathBuf, String> {
+pub fn into_path(file: FilePath) -> Result<PathBuf, String> {
     file.into_path()
         .map_err(|error| format!("La ruta no es válida: {error}"))
 }

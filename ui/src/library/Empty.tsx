@@ -8,6 +8,8 @@ interface Props {
   name: string;
   query: string;
   filtered: boolean;
+  /** Se piden los que no están en su sitio, y están todos. */
+  nothingLost: boolean;
   /** Cómics que sí aparecen en el resto de la biblioteca. */
   everywhere: number;
   onEverywhere: () => void;
@@ -15,7 +17,19 @@ interface Props {
 }
 
 /** Explica por qué no se ve nada y qué se puede hacer. */
-export function EmptyPlace({ place, name, query, filtered, everywhere, onEverywhere, onUnfilter }: Props) {
+export function EmptyPlace(props: Props) {
+  const { place, name, query, filtered, nothingLost, everywhere, onEverywhere, onUnfilter } = props;
+  if (nothingLost) {
+    return (
+      <Empty title="No falta ningún cómic">
+        <p>Todos están en su sitio, según la última revisión.</p>
+        <button className="button primary" onClick={onUnfilter}>
+          <LibraryBig />
+          Ver la biblioteca
+        </button>
+      </Empty>
+    );
+  }
   if (query !== "" || filtered) {
     return (
       <Empty title="Sin resultados">

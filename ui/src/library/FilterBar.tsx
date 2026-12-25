@@ -94,7 +94,8 @@ export function FilterBar({ comics, filters, membership, onChange, hideFavorite,
   );
 }
 
-const IN_PANEL: readonly Criterion[] = ["format", "kind", "collection", "series", "author", "publisher", "genre"];
+/** Archivo solo sale si falta alguno. */
+const IN_PANEL: readonly Criterion[] = ["file", "format", "kind", "collection", "series", "author", "publisher", "genre"];
 /** A partir de aquí la lista lleva su propia búsqueda. */
 const LONG_LIST = 12;
 

@@ -21,6 +21,7 @@ describe("ajustes", () => {
       meshMotion: true,
       mesh: { dark: { ...initial.mesh.dark, blur: 9 }, light: { ...initial.mesh.light, glass: 80 } },
       savedMeshes: [{ name: "Mar", tone: "light", mesh: initial.mesh.light }],
+      checkOnStart: true,
       reader: {
         view: "book",
         rightToLeft: true,

@@ -104,6 +104,15 @@ const MIGRATIONS: &[&str] = &[
          (SELECT COUNT(*) FROM collection_comics AS other
           WHERE other.collection_id = collection_comics.collection_id
             AND other.comic_id < collection_comics.comic_id);",
+    // 11: carpetas que se revisan a petición; archivos que ya no están en su sitio, y los que
+    // se quitaron de la biblioteca, para que una revisión no los traiga de vuelta.
+    "CREATE TABLE folders (
+         id         INTEGER PRIMARY KEY AUTOINCREMENT,
+         path       TEXT NOT NULL UNIQUE,
+         checked_at INTEGER
+     );
+     CREATE TABLE removed_files (path TEXT PRIMARY KEY) WITHOUT ROWID;
+     ALTER TABLE comics ADD COLUMN lost INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.

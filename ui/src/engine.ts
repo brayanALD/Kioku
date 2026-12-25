@@ -74,6 +74,20 @@ export interface Comic {
   /** Se lee de derecha a izquierda. */
   manga: boolean;
   favorite: boolean;
+  /** Se buscó su archivo y no estaba, con su unidad conectada. */
+  lost: boolean;
+}
+
+/** Un archivo está, falta, o vive en una unidad que ahora no responde. */
+export type Presence = "here" | "gone" | "offline";
+
+/** Carpeta en la que se buscan cómics nuevos. */
+export interface Folder {
+  id: number;
+  path: string;
+  /** Última revisión, en segundos desde 1970. */
+  checkedAt: number | null;
+  presence: Presence;
 }
 
 export interface Collection {
@@ -134,6 +148,18 @@ export interface ImportSummary {
   moved: number;
   cancelled: boolean;
   failed: { name: string; reason: string }[];
+  /** Solo al revisar la biblioteca. */
+  review: Review | null;
+}
+
+export interface Review {
+  /** Cómics que no están en su sitio. */
+  lost: number;
+  /** De ellos, los que en la revisión anterior sí estaban. */
+  newlyLost: number;
+  /** Unidades que no responden y cuántos cómics hay en ellas. */
+  offline: { place: string; comics: number }[];
+  goneFolders: string[];
 }
 
 /** Por dónde va una lectura. */
@@ -162,8 +188,8 @@ export const engine = {
   },
   libraryComics: () => invoke<Comic[]>("library_comics"),
   openComic: (id: number) => invoke<OpenedComic>("open_comic", { id }),
-  /** De esos cómics, los que ya no están en su sitio. */
-  missingComics: (comics: number[]) => invoke<number[]>("missing_comics", { comics }),
+  /** Si el archivo de un cómic está. Si falta, queda anotado en su ficha. */
+  comicPresence: (id: number) => invoke<Presence>("comic_presence", { id }),
   /** Pide el archivo de un cómic perdido. `null` si se cancela. */
   locateComic: (id: number) => invoke<Located | null>("locate_comic", { id }),
   /** Acepta el archivo elegido aunque su contenido sea otro. */
@@ -188,10 +214,18 @@ export const engine = {
   /** Reemplaza la distribución `id`, o crea una si es `null`. Devuelve su número. */
   saveLayout: (id: number | null, layout: Layout) => invoke<number>("save_layout", { id, layout }),
   deleteLayout: (id: number) => invoke<void>("delete_layout", { id }),
-  import(kind: ImportKind, listener: (progress: ImportProgress) => void) {
+  /** `replaces` es la carpeta de la biblioteca que ahora está en otro sitio. */
+  import(kind: ImportKind, listener: (progress: ImportProgress) => void, replaces?: number) {
     const onProgress = new Channel<ImportProgress>(listener);
-    return invoke<ImportSummary | null>(`import_${kind}`, { onProgress });
+    return invoke<ImportSummary | null>(`import_${kind}`, { onProgress, replaces });
   },
+  /** Busca cómics nuevos en las carpetas de la biblioteca y anota los que faltan. */
+  review(listener: (progress: ImportProgress) => void) {
+    return invoke<ImportSummary>("review_library", { onProgress: new Channel<ImportProgress>(listener) });
+  },
+  folders: () => invoke<Folder[]>("library_folders"),
+  /** Deja de revisar una carpeta. Sus cómics siguen en la biblioteca. */
+  forgetFolder: (id: number) => invoke<void>("forget_folder", { id }),
   cancelImport: () => invoke<void>("cancel_import"),
   saveProgress: (id: number, progress: Progress) => invoke<void>("save_progress", { id, ...progress }),
   saveMode: (id: number, mode: ReadingMode) => invoke<void>("save_mode", { id, mode }),

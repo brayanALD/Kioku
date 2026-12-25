@@ -13,8 +13,8 @@ use comic_core::{Details, io_reason};
 use comic_formats::{ComicError, ComicSource, PageImage, PageWord};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
-    AddOutcome, Comic, Library, LibraryError, Progress, ReadingMode, fingerprint,
-    folder_fingerprint,
+    AddOutcome, Comic, Library, LibraryError, Places, Presence, Progress, ReadingMode,
+    fingerprint, folder_fingerprint,
 };
 use serde::Serialize;
 
@@ -239,17 +239,16 @@ impl AppState {
         save().map_err(|error| error.to_string())
     }
 
-    /// De esos cómics, los que ya no están en su sitio.
-    pub fn missing(&self, ids: &[i64]) -> Result<Vec<i64>, String> {
-        let mut missing = Vec::new();
-        for id in ids {
-            let path = self.comic(*id)?.path;
-            // Una unidad que no responde tampoco permite leerlo.
-            if !matches!(path.try_exists(), Ok(true)) {
-                missing.push(*id);
-            }
+    /// Si el archivo de un cómic está. Si falta, lo anota; de una unidad que no responde no se
+    /// sabe nada.
+    pub fn presence(&self, id: i64) -> Result<Presence, String> {
+        let presence = Places::default().presence(&self.comic(id)?.path);
+        if presence != Presence::Offline {
+            self.library()?
+                .set_lost(&[(id, presence == Presence::Gone)])
+                .map_err(|error| error.to_string())?;
         }
-        Ok(missing)
+        Ok(presence)
     }
 
     /// Asocia un cómic perdido con el archivo elegido. Si su contenido no es el mismo,
@@ -481,13 +480,15 @@ mod tests {
         let id = book.comic_id.clone().unwrap();
         state.save_progress(book.id, at(1)).unwrap();
         assert!(!state.open_book(&old).unwrap().added);
-        assert!(state.missing(&[id]).unwrap().is_empty());
+        assert_eq!(state.presence(id).unwrap(), Presence::Here);
 
         fs::rename(&old, &new).unwrap();
         fs::write(&other, cbz(&["1.png", "2.png", "3.png"])).unwrap();
-        assert_eq!(state.missing(&[id]).unwrap(), [id]);
+        assert_eq!(state.presence(id).unwrap(), Presence::Gone);
+        assert!(state.comic(id).unwrap().lost);
         assert_eq!(state.locate(id, &new).unwrap(), Located::Same);
-        assert_eq!(state.comic(id).unwrap().path, new);
+        let found = state.comic(id).unwrap();
+        assert_eq!((found.path, found.lost), (new.clone(), false));
 
         let different = state.locate(id, &other).unwrap();
         assert_eq!(different, Located::Different { pages: 3 });

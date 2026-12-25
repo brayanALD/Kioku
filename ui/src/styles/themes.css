@@ -192,4 +192,8 @@
 :root {
   --paper-edge: #cfc8ba;
   --paper-edge-dark: #8f897d;
+  /* Lomo de un cómic cuyo archivo falta. */
+  --lost-cloth: #38383d;
+  --lost-edge: #5b5b62;
+  --lost-ink: #d6d4ce;
 }

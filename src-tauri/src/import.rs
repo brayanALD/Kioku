@@ -1,7 +1,8 @@
 //! Importación de cómics a la biblioteca. Nunca copia ni modifica los archivos.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
+    io,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -13,7 +14,10 @@ use std::{
 
 use comic_core::io_reason;
 use comic_formats::ComicError;
-use comic_library::{AddOutcome, ScanResult, scan_folder};
+use comic_library::{
+    AddOutcome, Library, LibraryError, Places, Presence, ScanResult, path_key, place_of,
+    scan_folder,
+};
 use serde::Serialize;
 
 use crate::state::{AppState, ImportPermit, NewComic, absolute, lock, open_source};
@@ -27,12 +31,36 @@ pub struct ImportProgress {
 }
 
 #[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportSummary {
     pub added: usize,
     pub known: usize,
     pub moved: usize,
     pub cancelled: bool,
     pub failed: Vec<ImportFailure>,
+    /// Solo al revisar la biblioteca.
+    pub review: Option<Review>,
+}
+
+/// Lo que se ha visto al revisar la biblioteca.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Review {
+    /// Cómics que no están en su sitio, con su unidad conectada.
+    pub lost: usize,
+    /// De ellos, los que en la revisión anterior sí estaban.
+    pub newly_lost: usize,
+    /// Unidades y carpetas de red que no responden, y cuántos cómics hay en ellas, sin contar
+    /// los que ya faltaban.
+    pub offline: Vec<OfflinePlace>,
+    /// Carpetas que se revisaban y ya no existen.
+    pub gone_folders: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct OfflinePlace {
+    pub place: String,
+    pub comics: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -47,21 +75,191 @@ pub fn import_folder(
     folder: &Path,
     progress: impl Fn(ImportProgress),
 ) -> Result<ImportSummary, String> {
+    import_except(state, permit, folder, &HashSet::new(), progress)
+}
+
+/// Importa una carpeta de la biblioteca que ahora está en otro sitio. Lo que se quitó de ella
+/// no vuelve.
+pub fn relocate_folder(
+    state: &AppState,
+    permit: &ImportPermit,
+    old: i64,
+    folder: &Path,
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
     let folder = absolute(folder)?;
-    let ScanResult { comics, unreadable } = scan_folder(
+    let removed = {
+        let library = state.library()?;
+        library
+            .folder_moved(old, &folder)
+            .and_then(|()| library.removed_files())
+            .map_err(|error| error.to_string())?
+    };
+    let removed = removed.iter().map(|path| path_key(path)).collect();
+    import_except(state, permit, &folder, &removed, progress)
+}
+
+/// `skipped` son rutas en la forma de [`path_key`].
+fn import_except(
+    state: &AppState,
+    permit: &ImportPermit,
+    folder: &Path,
+    skipped: &HashSet<PathBuf>,
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    let folder = absolute(folder)?;
+    let ScanResult {
+        mut comics,
+        unreadable,
+    } = scan_folder(
         &folder,
         comic_formats::is_supported,
         comic_formats::is_comic_folder,
         || permit.is_cancelled(),
     );
+    comics.retain(|path| !skipped.contains(&path_key(path)));
     let mut summary = import(state, permit, &comics, true, progress)?;
     summary
         .failed
-        .extend(unreadable.into_iter().map(|(path, error)| ImportFailure {
-            name: display_name(&path),
-            reason: format!("No se pudo leer la carpeta: {}.", io_reason(&error)),
-        }));
+        .extend(unreadable.into_iter().map(unreadable_folder));
+    // También si se detuvo: una revisión añadirá lo que falte.
+    let library = state.library()?;
+    library
+        .remember_folder(&folder)
+        .and_then(|()| forget_emptied_folders(&library))
+        .map_err(|error| error.to_string())?;
     Ok(summary)
+}
+
+/// Una carpeta que ya no existe y de la que no queda ningún cómic se ha mudado entera: no hay
+/// nada más que buscar en ella.
+fn forget_emptied_folders(library: &Library) -> Result<(), LibraryError> {
+    let comics = library.comics()?;
+    let mut places = Places::default();
+    for folder in library.folders()? {
+        if places.presence(&folder.path) == Presence::Gone
+            && !comics
+                .iter()
+                .any(|comic| comic.path.starts_with(&folder.path))
+        {
+            library.forget_folder(folder.id)?;
+        }
+    }
+    Ok(())
+}
+
+/// Busca cómics nuevos en las carpetas de la biblioteca y mira si falta alguno de los que ya
+/// hay. No quita nada: solo lo anota.
+pub fn review(
+    state: &AppState,
+    permit: &ImportPermit,
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    let (folders, comics, removed) = {
+        let library = state.library()?;
+        let read = || {
+            Ok((
+                library.folders()?,
+                library.comics()?,
+                library.removed_files()?,
+            ))
+        };
+        read().map_err(|error: LibraryError| error.to_string())?
+    };
+    let known: HashSet<PathBuf> = comics
+        .iter()
+        .map(|comic| comic.path.as_path())
+        .chain(removed.iter().map(PathBuf::as_path))
+        .map(path_key)
+        .collect();
+
+    let mut places = Places::default();
+    let mut review = Review::default();
+    let mut unreadable = Vec::new();
+    let mut checked = Vec::new();
+    let mut new = Vec::new();
+    for folder in &folders {
+        match places.presence(&folder.path) {
+            Presence::Here => {
+                let mut found = scan_folder(
+                    &folder.path,
+                    comic_formats::is_supported,
+                    comic_formats::is_comic_folder,
+                    || permit.is_cancelled(),
+                );
+                found.comics.retain(|path| !known.contains(&path_key(path)));
+                new.append(&mut found.comics);
+                unreadable.append(&mut found.unreadable);
+                checked.push(folder);
+            }
+            Presence::Gone => review
+                .gone_folders
+                .push(folder.path.to_string_lossy().into_owned()),
+            // Se cuenta con sus cómics, más abajo.
+            Presence::Offline => {}
+        }
+    }
+    let mut summary = import(state, permit, &new, true, progress)?;
+    summary
+        .failed
+        .extend(unreadable.into_iter().map(unreadable_folder));
+    if !summary.cancelled {
+        let library = state.library()?;
+        for folder in checked {
+            library
+                .remember_folder(&folder.path)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    look_for_lost(state, &mut places, &mut review)?;
+    summary.review = Some(review);
+    Ok(summary)
+}
+
+/// Mira si cada cómic sigue en su sitio. Los de una unidad que no responde se quedan como
+/// estaban: no se sabe nada de ellos.
+fn look_for_lost(state: &AppState, places: &mut Places, review: &mut Review) -> Result<(), String> {
+    let comics = state
+        .library()?
+        .comics()
+        .map_err(|error| error.to_string())?;
+    let mut offline: BTreeMap<PathBuf, usize> = BTreeMap::new();
+    let mut changes = Vec::new();
+    for comic in &comics {
+        let lost = match places.presence(&comic.path) {
+            Presence::Here => false,
+            Presence::Gone => true,
+            Presence::Offline => {
+                if !comic.lost {
+                    *offline.entry(place_of(&comic.path)).or_default() += 1;
+                }
+                comic.lost
+            }
+        };
+        if lost != comic.lost {
+            changes.push((comic.id, lost));
+            review.newly_lost += usize::from(lost);
+        }
+        review.lost += usize::from(lost);
+    }
+    review.offline = offline
+        .into_iter()
+        .map(|(place, comics)| OfflinePlace {
+            place: place.to_string_lossy().trim_end_matches('\\').to_owned(),
+            comics,
+        })
+        .collect();
+    state
+        .library()?
+        .set_lost(&changes)
+        .map_err(|error| error.to_string())
+}
+
+fn unreadable_folder((path, error): (PathBuf, io::Error)) -> ImportFailure {
+    ImportFailure {
+        name: display_name(&path),
+        reason: format!("No se pudo leer la carpeta: {}.", io_reason(&error)),
+    }
 }
 
 pub fn import_files(
@@ -221,6 +419,115 @@ mod tests {
         let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
         assert_eq!((again.added, again.known), (0, 2));
         assert_eq!(state.library().unwrap().comics().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_review_adds_what_is_new_and_marks_what_is_missing() {
+        let dir = TempDir::new().unwrap();
+        let comics = dir.path().join("cómics");
+        fs::create_dir_all(comics.join("serie")).unwrap();
+        let file = |name: &str, pages: usize| {
+            let pages: Vec<_> = (0..pages).map(|page| format!("{page}.png")).collect();
+            let pages: Vec<_> = pages.iter().map(String::as_str).collect();
+            fs::write(comics.join(name), cbz(&pages)).unwrap();
+        };
+        file("uno.cbz", 1);
+        file("dos.cbz", 2);
+        file("tres.cbz", 3);
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+        let titles = || -> Vec<(String, bool)> {
+            let comics = state.library().unwrap().comics().unwrap();
+            comics
+                .iter()
+                .map(|comic| (display_name(&comic.path), comic.lost))
+                .collect()
+        };
+        import_folder(&state, &permit, &comics, |_| {}).unwrap();
+        let quiet = review(&state, &permit, |_| {}).unwrap();
+        assert_eq!((quiet.added, quiet.known, quiet.moved), (0, 0, 0));
+        assert_eq!(quiet.review, Some(Review::default()));
+
+        // Uno se quita de la biblioteca, otro cambia de carpeta, otro desaparece y llega uno.
+        let id = |name: &str| {
+            let comics = state.library().unwrap().comics().unwrap();
+            let found = comics
+                .iter()
+                .find(|comic| display_name(&comic.path) == name);
+            found.unwrap().id
+        };
+        let (one, two) = (id("uno.cbz"), id("dos.cbz"));
+        state.library().unwrap().remove(&[one]).unwrap();
+        fs::rename(comics.join("dos.cbz"), comics.join("serie/dos.cbz")).unwrap();
+        fs::rename(comics.join("tres.cbz"), dir.path().join("fuera.cbz")).unwrap();
+        file("cuatro.cbz", 4);
+        let changes = review(&state, &permit, |_| {}).unwrap();
+        assert_eq!((changes.added, changes.moved), (1, 1));
+        let seen = changes.review.unwrap();
+        assert_eq!((seen.lost, seen.newly_lost), (1, 1));
+        assert_eq!(id("dos.cbz"), two);
+        assert_eq!(
+            titles(),
+            [
+                ("dos.cbz".into(), false),
+                ("tres.cbz".into(), true),
+                ("cuatro.cbz".into(), false)
+            ]
+        );
+
+        // Al volver, deja de faltar. Y sin la carpeta, avisa sin quitar nada.
+        fs::rename(dir.path().join("fuera.cbz"), comics.join("tres.cbz")).unwrap();
+        let back = review(&state, &permit, |_| {}).unwrap().review.unwrap();
+        assert_eq!((back.lost, back.newly_lost), (0, 0));
+        fs::rename(&comics, dir.path().join("otra")).unwrap();
+        let gone = review(&state, &permit, |_| {}).unwrap().review.unwrap();
+        assert_eq!((gone.lost, gone.gone_folders.len()), (3, 1));
+        assert_eq!(titles().len(), 3);
+
+        // Decir dónde está ahora recupera los tres de golpe, y el quitado sigue quitado.
+        let folder = || state.library().unwrap().folders().unwrap().remove(0);
+        let new = dir.path().join("otra");
+        let moved = relocate_folder(&state, &permit, folder().id, &new, |_| {}).unwrap();
+        assert_eq!((moved.moved, moved.added), (3, 0));
+        assert_eq!(folder().path, new);
+        let again = import_folder(&state, &permit, &new, |_| {}).unwrap();
+        assert_eq!(again.added, 1, "importarla a propósito sí lo añade");
+
+        // Mudada entera otra vez, pero importándola sin más: la antigua sale de la lista.
+        let newest = dir.path().join("la última");
+        fs::rename(&new, &newest).unwrap();
+        let moved = import_folder(&state, &permit, &newest, |_| {}).unwrap();
+        assert_eq!((moved.moved, moved.added), (4, 0));
+        assert_eq!(state.library().unwrap().folders().unwrap().len(), 1);
+        assert_eq!(folder().path, newest);
+        assert!(titles().iter().all(|(_, lost)| !lost));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_disconnected_drive_does_not_lose_its_comics() {
+        let Some(drive) = ('G'..='Z')
+            .rev()
+            .map(|letter| PathBuf::from(format!(r"{letter}:\")))
+            .find(|drive| !drive.exists())
+        else {
+            return;
+        };
+        let dir = TempDir::new().unwrap();
+        let state = state(&dir);
+        let folder = drive.join("Cómics");
+        {
+            let library = state.library().unwrap();
+            for name in ["a.cbz", "b.cbz"] {
+                library.add(&folder.join(name), name, 5).unwrap();
+            }
+            library.remember_folder(&folder).unwrap();
+        }
+        let permit = state.import.start().unwrap();
+        let seen = review(&state, &permit, |_| {}).unwrap().review.unwrap();
+        assert_eq!((seen.lost, seen.gone_folders.len()), (0, 0));
+        let place = drive.to_string_lossy().trim_end_matches('\\').to_owned();
+        assert_eq!(seen.offline, [OfflinePlace { place, comics: 2 }]);
     }
 
     #[test]

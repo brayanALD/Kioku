@@ -72,6 +72,8 @@ export interface Settings {
   meshMotion: boolean;
   mesh: Record<Tone, Mesh>;
   savedMeshes: SavedMesh[];
+  /** Al abrir Kioku, busca cómics nuevos en las carpetas de la biblioteca. */
+  checkOnStart: boolean;
   reader: ReaderSettings;
   book: BookLook;
 }
@@ -92,6 +94,7 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
+    checkOnStart: false,
     reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5, stripGap: 0, keepOpened: true },
     book: defaultLook(),
   };
@@ -139,6 +142,7 @@ export function parseSettings(text: string | null, old: { theme?: string | null;
     meshMotion: boolean(data.meshMotion, initial.meshMotion),
     mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
     savedMeshes: parseSavedMeshes(data.savedMeshes),
+    checkOnStart: boolean(data.checkOnStart, initial.checkOnStart),
     reader,
     book,
   };

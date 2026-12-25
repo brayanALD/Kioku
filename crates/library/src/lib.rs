@@ -4,7 +4,9 @@
 mod collections;
 mod details;
 mod fingerprint;
+mod folders;
 mod layouts;
+mod presence;
 mod reading;
 mod scan;
 mod schema;
@@ -19,7 +21,9 @@ use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, params_from_it
 pub use collections::Collection;
 pub use details::DetailsChange;
 pub use fingerprint::{fingerprint, folder_fingerprint};
+pub use folders::{Folder, path_key};
 pub use layouts::{Layout, Tile, TileSize, TileTarget};
+pub use presence::{Places, Presence, place_of};
 pub use reading::{PageView, ReadingMode};
 pub use scan::{ScanResult, scan_folder};
 
@@ -84,6 +88,8 @@ pub struct Comic {
     /// Sus datos se corrigieron a mano.
     pub edited: bool,
     pub favorite: bool,
+    /// Se buscó su archivo y no estaba, con su unidad conectada.
+    pub lost: bool,
 }
 
 /// Por dónde va una lectura.
@@ -110,7 +116,7 @@ pub struct Library {
 }
 
 const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished, \
-     COALESCE(right_to_left, detected_rtl), page_offset";
+     COALESCE(right_to_left, detected_rtl), page_offset, lost";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -150,10 +156,13 @@ impl Library {
         };
         self.connection.execute(
             "UPDATE comics SET path = ?2, fingerprint = ?3, page_count = ?4,
-                 page = MIN(page, ?4 - 1)
+                 page = MIN(page, ?4 - 1), lost = 0
              WHERE id = ?1",
             params![id, text, fingerprint, page_count as i64],
         )?;
+        // Añadirlo expresamente anula haberlo quitado antes.
+        self.connection
+            .execute("DELETE FROM removed_files WHERE path = ?1", [text])?;
         let comic = self
             .comic(id)?
             .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
@@ -176,7 +185,7 @@ impl Library {
         }
         self.connection.execute(
             "UPDATE comics SET path = ?2, fingerprint = ?3, page_count = ?4,
-                 page = MIN(page, ?4 - 1)
+                 page = MIN(page, ?4 - 1), lost = 0
              WHERE id = ?1",
             params![id, text, fingerprint, page_count as i64],
         )?;
@@ -229,9 +238,20 @@ impl Library {
         self.find("id = ?1", id)
     }
 
-    /// Olvida unos cómics y su progreso. Los archivos no se tocan.
+    /// Olvida unos cómics y su progreso. Los archivos no se tocan, y una revisión de sus
+    /// carpetas no los volverá a añadir.
     pub fn remove(&self, ids: &[i64]) -> Result<(), LibraryError> {
-        self.for_each(ids, "DELETE FROM comics WHERE id = ?1", &[])
+        let transaction = self.connection.unchecked_transaction()?;
+        for id in ids {
+            self.connection.execute(
+                "INSERT OR IGNORE INTO removed_files SELECT path FROM comics WHERE id = ?1",
+                [id],
+            )?;
+            self.connection
+                .execute("DELETE FROM comics WHERE id = ?1", [id])?;
+        }
+        transaction.commit()?;
+        Ok(())
     }
 
     /// Hace lo mismo con varios cómics: con todos o, si algo falla, con ninguno.
@@ -279,7 +299,8 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         finished: row.get(9)?,
         manga: row.get(10)?,
         page_offset: row.get(11)?,
-        details: read_details(row, 12)?,
+        lost: row.get(12)?,
+        details: read_details(row, 13)?,
     })
 }
 

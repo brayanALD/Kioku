@@ -1,10 +1,23 @@
-import { ArrowLeft, BookOpen, FileText, Keyboard, LibraryBig, Monitor, Palette, Undo2, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  FileText,
+  HardDrive,
+  Keyboard,
+  LibraryBig,
+  Monitor,
+  Palette,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Choice } from "../controls/Choice";
 import { Slider } from "../controls/Slider";
 import { engine, type SavedLayout } from "../engine";
 import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
+import { ImportStatus } from "../library/ImportStatus";
+import type { Importer } from "../library/useImporter";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
 import { isTyping, useSteps } from "../navigation/inputs";
 import { COVER_SIZE, FITS, useCoverSize, useFit, usePageTransition, usePreference } from "../preferences";
@@ -13,12 +26,13 @@ import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
 import { BookSection } from "./BookSection";
+import { FolderCard } from "./data/FolderCard";
 import { ScreenSection } from "./ScreenSection";
 import { DIM, type ReaderSettings, type Settings } from "./settings";
 import { saveSettings, useSettings } from "./store";
 import { difference, nothingToUndo, remember, takeBack, type Undo } from "./undo";
 
-type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts";
+export type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts" | "data";
 
 const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["appearance", "Apariencia", Palette],
@@ -27,12 +41,21 @@ const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["book", "Libro", BookOpen],
   ["screen", "Pantalla", Monitor],
   ["shortcuts", "Atajos", Keyboard],
+  ["data", "Carpetas", HardDrive],
 ];
 
+interface Props {
+  /** Apartado que se ve al entrar. */
+  start: Section;
+  importer: Importer;
+  onSeeLost: () => void;
+  onClose: () => void;
+}
+
 /** Configuración de Kioku. Todo se aplica y se guarda al momento, y se puede deshacer. */
-export function SettingsScreen({ onClose }: { onClose: () => void }) {
+export function SettingsScreen({ start, importer, onSeeLost, onClose }: Props) {
   const saved = useSettings();
-  const [section, setSection] = useState<Section>("appearance");
+  const [section, setSection] = useState(start);
   const [undo, setUndo] = useState<Undo<Settings>>(nothingToUndo);
   useSteps({ onStep: (step) => step < 0 && onClose(), onEscape: onClose });
 
@@ -91,12 +114,22 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         </div>
       </nav>
       <main className="settings-main">
+        <ImportStatus importer={importer} onSeeLost={onSeeLost} />
         {section === "appearance" && <Appearance settings={saved} onChange={change} />}
         {section === "library" && <LibrarySection />}
         {section === "reading" && <Reading reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "book" && <BookSection look={saved.book} onChange={(book) => change({ book })} />}
         {section === "screen" && <ScreenSection reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "shortcuts" && <ShortcutSection />}
+        {section === "data" && (
+          <>
+            <FolderCard
+              importer={importer}
+              checkOnStart={saved.checkOnStart}
+              onCheckOnStart={(checkOnStart) => change({ checkOnStart })}
+            />
+          </>
+        )}
       </main>
     </div>
   );

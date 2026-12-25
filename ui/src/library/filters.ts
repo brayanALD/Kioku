@@ -3,7 +3,7 @@ import type { Collection, Comic } from "../engine";
 import { collator, isFinished } from "./collection";
 import { FIELDS, plain, valuesOf, type Field } from "./places";
 
-export const CRITERIA = ["state", "favorite", "kind", "format", "collection", ...FIELDS] as const;
+export const CRITERIA = ["state", "favorite", "file", "kind", "format", "collection", ...FIELDS] as const;
 export type Criterion = (typeof CRITERIA)[number];
 
 /**
@@ -17,6 +17,7 @@ export const NO_FILTERS: Filters = {};
 export const CRITERION_NAMES: Record<Criterion, string> = {
   state: "Estado",
   favorite: "Favoritos",
+  file: "Archivo",
   kind: "Sentido",
   format: "Formato",
   collection: "Colección",
@@ -36,6 +37,7 @@ export type State = (typeof STATES)[number][0];
 const NAMES: Partial<Record<Criterion, Record<string, string>>> = {
   state: Object.fromEntries(STATES),
   favorite: { yes: "Favoritos" },
+  file: { lost: "No están en su sitio" },
   kind: { manga: "Manga", western: "Occidental" },
 };
 
@@ -96,6 +98,8 @@ function valuesFor(comic: Comic, criterion: Criterion, membership: Membership): 
       return named(stateOf(comic));
     case "favorite":
       return comic.favorite ? named("yes") : [];
+    case "file":
+      return comic.lost ? named("lost") : [];
     case "kind":
       return named(comic.manga ? "manga" : "western");
     case "format":
@@ -108,6 +112,9 @@ function valuesFor(comic: Comic, criterion: Criterion, membership: Membership): 
 }
 
 const used = (filters: Filters) => CRITERIA.filter((criterion) => (filters[criterion]?.length ?? 0) > 0);
+
+/** Los cómics cuyo archivo falta. */
+export const LOST: Filters = { file: ["lost"] };
 
 export const hasFilters = (filters: Filters) => used(filters).length > 0;
 

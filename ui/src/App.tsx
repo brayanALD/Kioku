@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { coverUrl, engine, type Comic, type OpenedComic } from "./engine";
+import { coverUrl, engine, type Comic, type OpenedComic, type Presence } from "./engine";
 import { coverAppears, coverInSight, fly, onImpatience, rectOf, type Rect } from "./flight";
+import { LOST } from "./library/filters";
 import { Library } from "./library/Library";
 import { neighbours, seriesOf } from "./library/series";
+import { useImporter } from "./library/useImporter";
 import { useLibrary } from "./library/useLibrary";
 import { isTyping } from "./navigation/inputs";
 import { useNavigation } from "./navigation/useNavigation";
@@ -10,19 +12,20 @@ import { startMode } from "./reader/mode";
 import { Reader } from "./reader/Reader";
 import { actionFor, keyOf, loadShortcuts } from "./reader/shortcuts";
 import type { Entrance } from "./reader/useCeremony";
-import { SettingsScreen } from "./settings/SettingsScreen";
+import { SettingsScreen, type Section } from "./settings/SettingsScreen";
 import { bookOpens, useSettings } from "./settings/store";
 import { changeScreen, toggled, useScreenMode, whenClosed, whenOpened } from "./window/fullscreen";
 
 const toggleApp = () => changeScreen((mode) => toggled(mode, false)).catch(console.error);
 
 export function App() {
-  const [configuring, setConfiguring] = useState(false);
+  /** Apartado de Configuración que se ve, si está abierta. */
+  const [configuring, setConfiguring] = useState<Section | null>(null);
   const [opened, setOpened] = useState<OpenedComic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  /** Cómic que no se pudo abrir porque su archivo ya no está. */
-  const [lost, setLost] = useState<number | null>(null);
+  /** Cómic que no se pudo abrir porque su archivo falta o su unidad no responde. */
+  const [lost, setLost] = useState<{ id: number; presence: Presence } | null>(null);
   /** Cómic abierto desde Windows que no estaba en la biblioteca, y si se queda en ella. */
   const [guest, setGuest] = useState<{ id: number; stays: boolean } | null>(null);
   const [entrance, setEntrance] = useState<Entrance | null>(null);
@@ -33,9 +36,10 @@ export function App() {
   const [passing, setPassing] = useState<"in" | "waiting" | "out" | null>(null);
   const busy = useRef(false);
   const library = useLibrary();
+  const importer = useImporter(library.refresh);
   const navigation = useNavigation();
 
-  const { reader, book } = useSettings();
+  const { reader, book, checkOnStart } = useSettings();
   const screenMode = useScreenMode();
 
   const report = (reason: unknown) => setError(String(reason));
@@ -66,11 +70,12 @@ export function App() {
       if (comic) show(comic, home);
       return comic;
     } catch (reason) {
-      const missing = id === undefined ? [] : await engine.missingComics([id]).catch(() => []);
-      if (id !== undefined && missing.includes(id)) setLost(id);
+      const presence = id === undefined ? "here" : await engine.comicPresence(id).catch(() => "here" as const);
+      if (id !== undefined && presence !== "here") setLost({ id, presence });
       setError(String(reason));
-      // El aviso se muestra en la biblioteca.
-      setConfiguring(false);
+      // El aviso se muestra en la biblioteca, y su ficha dice ahora si falta.
+      setConfiguring(null);
+      void library.refresh();
       return null;
     } finally {
       busy.current = false;
@@ -92,6 +97,11 @@ export function App() {
     void openRequested();
     return engine.onOpenRequested(() => void openRequested());
   }, []);
+
+  const checkFolders = useEffectEvent(() => {
+    if (checkOnStart) void importer.run("review", true);
+  });
+  useEffect(() => checkFolders(), []);
 
   // Al abrir y al cerrar un cómic cambian su ficha y su avance.
   const { refresh } = library;
@@ -152,6 +162,11 @@ export function App() {
     if (navigation.reading) navigation.move(-1);
   }
 
+  function seeLost() {
+    setConfiguring(null);
+    navigation.goTo({ kind: "all" }, { filters: LOST });
+  }
+
   const reading = opened !== null;
   const fillScreen = useEffectEvent(() =>
     changeScreen((mode) => whenOpened(mode, reader.fullscreen), reader.screen).catch(report),
@@ -182,10 +197,16 @@ export function App() {
         <div className="behind" inert={opened !== null}>
           <div className="backdrop" aria-hidden="true" />
           {configuring ? (
-            <SettingsScreen onClose={() => setConfiguring(false)} />
+            <SettingsScreen
+              start={configuring}
+              importer={importer}
+              onSeeLost={seeLost}
+              onClose={() => setConfiguring(null)}
+            />
           ) : (
             <Library
               data={library}
+              importer={importer}
               navigation={navigation}
               openError={error}
               lost={lost}
@@ -195,7 +216,8 @@ export function App() {
               }}
               onOpen={(id) => void read(id)}
               onStep={(by) => void step(by)}
-              onSettings={() => setConfiguring(true)}
+              onSeeLost={seeLost}
+              onSettings={(section = "appearance") => setConfiguring(section)}
               onFullscreen={toggleApp}
             />
           )}

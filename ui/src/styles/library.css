@@ -896,6 +896,28 @@
   outline-offset: 3px;
 }
 
+/* Falta su archivo: la portada se apaga, sin dejar de reconocerse. */
+[data-lost] > :is(img, .small-image) {
+  opacity: 0.4;
+}
+
+.cover-lost {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  padding: 0.5rem;
+  border-radius: 50%;
+  background: rgb(14 14 18 / 86%);
+  color: #fff;
+  translate: -50% -50%;
+}
+
+/* Sin imagen se ve el título: la marca se aparta. */
+.cover-fallback + .cover-lost {
+  top: 28%;
+}
+
 .cover-fallback {
   display: grid;
   place-content: center;

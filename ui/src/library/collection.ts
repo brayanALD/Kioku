@@ -25,7 +25,10 @@ export const isFinished = (comic: Comic) => comic.finished;
 export const isUnderway = (comic: Comic) =>
   wasOpened(comic) && (!comic.finished || (comic.page > 0 && comic.page < comic.pageCount - 1));
 
-export function readingStatus(comic: Comic): string {
+export const readingStatus = (comic: Comic): string =>
+  comic.lost ? `Falta su archivo · ${progressOf(comic)}` : progressOf(comic);
+
+function progressOf(comic: Comic): string {
   if (comic.readOrder === null) return `Sin leer · ${comic.pageCount} págs.`;
   if (!comic.finished) return `Página ${comic.page + 1} de ${comic.pageCount}`;
   return isUnderway(comic) ? `Leído · releyendo, pág. ${comic.page + 1}` : "Leído";
@@ -34,9 +37,11 @@ export function readingStatus(comic: Comic): string {
 const dayFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric" });
 
 /** Día de la última lectura: "hoy", "ayer" o la fecha. */
-export function readingDay(comic: Comic): string | null {
-  if (comic.readAt === null) return null;
-  const date = new Date(comic.readAt * 1000);
+export const readingDay = (comic: Comic): string | null => (comic.readAt === null ? null : dayOf(comic.readAt));
+
+/** Día de un instante, en segundos desde 1970. */
+export function dayOf(seconds: number): string {
+  const date = new Date(seconds * 1000);
   const daysAgo = (days: number) => {
     const day = new Date();
     day.setDate(day.getDate() - days);

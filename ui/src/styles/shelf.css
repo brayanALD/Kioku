@@ -181,6 +181,13 @@ button.shelf-label:hover {
   color: #fff;
 }
 
+/* Sin color, pero con el título legible. */
+.volume-spine[data-lost] {
+  border-top-color: var(--lost-edge);
+  background-color: var(--lost-cloth);
+  color: var(--lost-ink);
+}
+
 :is(.front-read, .spine-read) .lucide {
   width: 0.8125rem;
   height: 0.8125rem;

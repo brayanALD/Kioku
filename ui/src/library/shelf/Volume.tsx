@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, FileX } from "lucide-react";
 import { memo, useState, type CSSProperties } from "react";
 import { coverUrl, type Comic } from "../../engine";
 import { SmallImage } from "../../SmallImage";
@@ -72,15 +72,15 @@ export const Volume = memo(function Volume(props: Props) {
         {as === "cover" ? (
           <Front comic={comic} box={box} />
         ) : (
-          <span className="volume-spine" data-cover={comic.id}>
+          <span className="volume-spine" data-cover={comic.id} data-lost={comic.lost || undefined}>
             <span className="spine-name">{series || comic.title}</span>
             {series && <strong>{number || volume}</strong>}
           </span>
         )}
       </button>
-      {comic.finished && as === "spine" && (
-        <span className="spine-read" title="Leído">
-          <Check />
+      {(comic.lost || comic.finished) && as === "spine" && (
+        <span className="spine-read" title={comic.lost ? "Falta su archivo" : "Leído"}>
+          {comic.lost ? <FileX /> : <Check />}
         </span>
       )}
       {(pointed || picker.active) && <PickBox name={comic.title} picker={picker} items={items} index={index} />}
@@ -107,11 +107,16 @@ function Front({ comic, box }: { comic: Comic; box: Box }) {
   const height = ratio ? width / ratio : box.height;
   const part = isUnderway(comic) ? (comic.page + 1) / comic.pageCount : 0;
   return (
-    <span className="volume-front" data-cover={comic.id} data-side={comic.manga ? "left" : "right"} style={{ width, height }}>
+    <span className="volume-front" data-cover={comic.id} data-lost={comic.lost || undefined} data-side={comic.manga ? "left" : "right"} style={{ width, height }}>
       {failedPath === comic.path ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (
         <SmallImage src={coverUrl(comic.id)} onSize={onSize} onError={() => setFailedPath(comic.path)} />
+      )}
+      {comic.lost && (
+        <span className="cover-lost" title="Falta su archivo">
+          <FileX />
+        </span>
       )}
       {part > 0 && <span className="ribbon" style={{ height: `${18 + part * 70}%` }} />}
       {comic.finished && part === 0 && (

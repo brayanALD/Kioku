@@ -1,8 +1,18 @@
-import { ArrowLeft, ArrowRight, ChevronRight, Download, FilePlus, FolderInput, Move, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Download,
+  FilePlus,
+  FolderInput,
+  FolderSync,
+  Move,
+  Search,
+} from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Choice } from "../controls/Choice";
 import { Menu } from "../controls/Menu";
-import type { ImportKind } from "../engine";
+import type { ImportTask } from "./useImporter";
 import { VIEW_OPTIONS, type LibraryView } from "./views";
 
 interface Props {
@@ -20,7 +30,7 @@ interface Props {
     onView: (view: LibraryView) => void;
     onOrganize?: () => void;
     importing: boolean;
-    onImport: (kind: ImportKind) => void;
+    onImport: (task: ImportTask) => void;
   } | null;
 }
 
@@ -82,6 +92,7 @@ export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
             items={[
               { icon: FolderInput, label: "Importar carpeta", onSelect: () => tools.onImport("folder") },
               { icon: FilePlus, label: "Importar archivos", onSelect: () => tools.onImport("files") },
+              { icon: FolderSync, label: "Buscar novedades", onSelect: () => tools.onImport("review") },
             ]}
           />
         </>

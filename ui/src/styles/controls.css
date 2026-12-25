@@ -356,6 +356,10 @@ input[type="range"]:disabled {
   user-select: text;
 }
 
+.notice > :is(p, div):first-child {
+  flex: 1;
+}
+
 .notice.error {
   border-color: var(--accent);
 }

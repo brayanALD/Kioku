@@ -16,9 +16,16 @@
   font-size: 1.5rem;
 }
 
+/* En una ventana baja se desplazan los apartados, y Deshacer sigue a la vista. */
 .settings-sections {
+  flex: 0 1 auto;
   display: grid;
   gap: 0.25rem;
+  align-content: start;
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
 }
 
 .settings-main {
@@ -348,4 +355,70 @@
 
 .book-section .book-controls {
   flex: 1 1 280px;
+}
+
+/* Carpetas, copias y espacio. */
+.data-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.data-rows li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.data-name {
+  flex: 1 1 16rem;
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.data-name strong {
+  overflow-wrap: anywhere;
+}
+
+.data-name small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.data-rows output {
+  min-width: 5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.backup-preview {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--sunken);
+}
+
+.backup-changes {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
 }

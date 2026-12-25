@@ -1,4 +1,4 @@
-import { Star } from "lucide-react";
+import { FileX, Star } from "lucide-react";
 import { useState } from "react";
 import { coverUrl, type Comic } from "../engine";
 import { LARGE_WIDTH, SmallImage } from "../SmallImage";
@@ -39,7 +39,7 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
   const failed = failedPath === comic.path;
   const progress = isFinished(comic) ? 1 : comic.page / comic.pageCount;
   return (
-    <span className="cover" data-cover={comic.id} style={fitted && ratio ? { aspectRatio: ratio } : undefined}>
+    <span className="cover" data-cover={comic.id} data-lost={comic.lost || undefined} style={fitted && ratio ? { aspectRatio: ratio } : undefined}>
       {failed ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (
@@ -50,6 +50,11 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
           onSize={onSize}
           onError={() => setFailedPath(comic.path)}
         />
+      )}
+      {comic.lost && (
+        <span className="cover-lost" title="Falta su archivo">
+          <FileX />
+        </span>
       )}
       {!plain && comic.favorite && (
         <span className="cover-favorite" role="img" aria-label="Favorito">
