@@ -13,6 +13,7 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Lectura sin distracciones, y vista y sentido preferidos para los cómics nuevos.
 - Lupa, temporizador de lectura y páginas atenuadas para leer de noche.
 - Antes de actualizar la biblioteca se guarda una copia de la anterior.
+- Al desinstalar después de actualizar, los archivos ya no quedan asociados a Kioku.
 - La ventana recuerda su tamaño y su sitio.
 - Vista Bento: tarjetas de seis tamaños que se arrastran, con varias distribuciones guardadas.
 

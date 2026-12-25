@@ -34,7 +34,8 @@ Para comprobar que la descarga es la original, compara este resultado con `SHA25
 Get-FileHash .\Kioku_*_x64-setup.exe
 ```
 
-Kioku se ofrece para abrir archivos `.cbz`, `.cbr`, `.cb7` y `.cbt` con doble clic. Los
+Kioku se ofrece para abrir archivos `.cbz`, `.cbr`, `.cb7` y `.cbt` con doble clic. Si ya
+tienes otro programa para ellos, Windows te preguntará la primera vez: elige Kioku y **Siempre**. Los
 `.pdf` y `.zip` siguen abriéndose con tu programa habitual; para ellos usa "Abrir con".
 
 **Actualizar:** instala la versión nueva encima. Se conservan la biblioteca y el progreso, y

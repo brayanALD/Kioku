@@ -198,7 +198,7 @@ ui/src/
 | 5. Integración | Todo junto, migraciones y ajustes | Una biblioteca anterior se abre sin pérdidas |
 | 6. Validación | Temas, resoluciones, memoria y regresión | Resultados anotados en este documento |
 
-Las fases 3, 4 y 5 están terminadas. La 6 espera aprobación.
+Todas las fases están terminadas.
 
 Medidas de la fase 3 en el equipo de desarrollo, con 1.500 cómics y las portadas ya creadas:
 
@@ -238,6 +238,26 @@ Comprobaciones de la fase 5:
 - AVIF, WEBP, GIF, PNG, CBT y carpetas se ven con sus colores en la vista plana y en el libro.
 - De 1.383 textos medidos en 36 pantallas de los cuatro temas, ninguno visible baja de 4,5 de
   contraste (3 en los grandes).
+
+Comprobaciones de la fase 6:
+
+- **Pantallas:** 152 combinaciones de pantalla y tamaño, de 720 × 480 a 3840 × 2160, sin textos
+  cortados, controles encimados ni barras de más.
+- **Efectos:** cada control del libro cambia la imagen en los cuatro ambientes y en los dos
+  sentidos, sin errores de WebGL.
+- **Contraste:** 1.122 textos sobre páginas blancas y negras, 12 fondos de cristal y 18
+  combinaciones de acento; ninguno por debajo del mínimo.
+- **Bento:** 112 operaciones al azar en cuatro tamaños de ventana, sin tarjetas encimadas.
+- **Memoria:** estable al leer a 5 s por página y al abrir y cerrar 48 veces un cómic.
+- **5.000 cómics:** el Bento se desplaza a 69–71 fps, buscar tarda unos 50 ms y la biblioteca
+  se ve 1,1 s después de abrir Kioku.
+- **Instalación real en Windows 11:** 0.9.0, actualización a 0.10.0 y desinstalación. Conserva la
+  lectura y las colecciones, y al quitarla no deja restos en los tipos de archivo.
+
+Un límite conocido: al pasar muchas páginas planas a toda velocidad, la memoria gráfica sube
+hasta unos 900 MB y baja sola tras 30 s de calma. Es el sistema de presentación de Windows
+(DirectComposition) dentro de WebView2; desactivarlo exige una opción desaconsejada para
+aplicaciones publicadas. Al libro no le ocurre.
 
 ## 8. Propuesta de diseño
 

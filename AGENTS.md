@@ -15,6 +15,7 @@ de forma sencilla y en español.
 | `crates/imaging` | Reduce páginas a portadas |
 | `crates/library` | Biblioteca y progreso en SQLite; busca archivos en carpetas |
 | `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve páginas y portadas |
+| `src-tauri/installer-hooks.nsh` | Añadidos al instalador de Windows |
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 | `ui/src/library` | Biblioteca: cuadrícula, lista y, en `bento/`, el tablero de tarjetas |
@@ -50,7 +51,8 @@ de forma sencilla y en español.
   el nombre (`crates/core/src/naming.rs`). Importar nunca pisa una corrección.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
 - Las páginas se descomprimen y reducen en otro hilo (`ui/src/pageWorker.ts`), a través de
-  `pageImages.ts`. En el de la ventana, cada una causaría un tirón.
+  `pageImages.ts`. En el de la ventana, cada una causaría un tirón. Ese hilo se renueva cada
+  cierto número de páginas: si no, retendría los archivos ya leídos.
 - Las páginas se dibujan con `PageCanvas` al tamaño visible. Con `<img>`, el navegador
   guardaría cada una a tamaño original (hasta 50 MB).
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
