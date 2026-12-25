@@ -1,43 +1,33 @@
-import {
-  ArrowLeft,
-  Bookmark,
-  Images,
-  Maximize,
-  Minimize,
-  SkipBack,
-  SkipForward,
-  SlidersHorizontal,
-  ZoomIn,
-  ZoomOut,
-  type LucideIcon,
-} from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent } from "react";
-import { Choice } from "../controls/Choice";
-import { Switch } from "../controls/Switch";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
 import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView } from "../engine";
 import type { Neighbours, Volume } from "../library/series";
-import { loadPage } from "../pageImages";
 import { useSteps } from "../navigation/inputs";
+import { loadPage } from "../pageImages";
 import { FITS, turnEffect, useFit, usePageTransition, type Fit } from "../preferences";
-import type { ReaderSettings } from "../settings/settings";
-import { motionAllowed, saveSettings, useSettings } from "../settings/store";
+import { leavesTurn, motionAllowed, saveSettings, useSettings } from "../settings/store";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
-import { Panel, VIEW_NAMES, type PanelTab } from "./Panel";
+import { useActivity } from "./activity";
+import { Bars } from "./Bars";
+import { BookView } from "./book/BookView";
+import type { LoadPage } from "./book/textures";
+import { canScroll, type Zone } from "./gestures";
+import { useHint } from "./hint";
+import { Loupe } from "./Loupe";
+import { startMode, type ChosenMode } from "./mode";
+import { FIT_NAMES, Panel, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
 import { buildSpreads } from "./spreads";
-import { BookView } from "./book/BookView";
-import type { LoadPage } from "./book/textures";
-import { canScroll } from "./gestures";
 import { Stage } from "./Stage";
-import { startMode, type ChosenMode } from "./mode";
 import { setTimer, useTimer } from "./timer";
 import { VolumeCard } from "./VolumeCard";
-import { useLoupe, useZoom, ZOOM_STEP } from "./zoom";
+import { useBookLoupe, useZoom, ZOOM_STEP, type Point } from "./zoom";
 
-/** Franja de arriba y de abajo que muestra los controles al leer sin distracciones. */
-const EDGE_PX = 90;
 const SCROLL_STEP_PX = 120;
+/** Soltar la tecla de la lupa antes de este tiempo la deja fija. */
+const TAP_MS = 250;
+/** Ya se explicó por qué las hojas del libro no giran solas. */
+const STILL_LEAVES_KEY = "kioku.stillLeaves";
 
 interface Props {
   comic: OpenedComic;
@@ -63,11 +53,20 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   const [mode, setMode] = useState(() => startMode(comic.mode, settings.reader));
   const screenMode = useScreenMode();
   const fullscreen = screenMode !== "window";
-  const activity = useActivity(settings.reader);
+  const { controls } = settings.reader;
+  /** Las barras tienen su sitio y no tapan nada; con un clic en el centro se apartan. */
+  const docked = controls === "docked" && !fullscreen;
+  const [bare, setBare] = useState(false);
+  const activity = useActivity(controls === "edges" ? "edges" : "move", settings.reader.hideAfter);
+  const [hint, say] = useHint();
   const { shortcuts, assign, restore } = useShortcuts();
   const stage = useRef<HTMLDivElement>(null);
   const { zoom, zoomBy, zoomTo, resetZoom } = useZoom(stage);
-  const loupe = useLoupe(stage, zoom, zoomTo);
+  const bookLoupe = useBookLoupe(stage, zoom, zoomTo);
+  /** Dónde se abrió la lupa de la vista plana, o `null` si está cerrada. */
+  const [lens, setLens] = useState<Point | null>(null);
+  const pointer = useRef<Point>({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  const loupeSince = useRef(0);
   const timer = useTimer();
   const enterAtEnd = useRef(false);
   /** Extremo por el que se ha querido salir del tomo. */
@@ -75,6 +74,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
 
   const [bookFails, setBookFails] = useState(false);
   const [bookNotice, setBookNotice] = useState(false);
+  const [explained, setExplained] = useState(() => localStorage.getItem(STILL_LEAVES_KEY) !== null);
   const view: PageView = mode.view === "book" && bookFails ? "double" : mode.view;
   const paired = view !== "single";
   const sizes = usePageSizes(comic.id, paired);
@@ -144,6 +144,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   }
 
   const changeView = (next: PageView) => {
+    stopLoupe();
     resetZoom();
     changeMode({ ...mode, view: next });
   };
@@ -151,6 +152,37 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   function changeFit(next: Fit) {
     resetZoom();
     setFit(next);
+    say(`Ajuste: ${FIT_NAMES[next]}`);
+  }
+
+  function changeDirection(rightToLeft: boolean) {
+    changeMode({ ...mode, rightToLeft });
+    say(rightToLeft ? "Manga: se avanza hacia la izquierda" : "Occidental: se avanza hacia la derecha");
+  }
+
+  const magnifying = lens !== null || bookLoupe.active;
+  function startLoupe() {
+    if (magnifying) return stopLoupe();
+    loupeSince.current = performance.now();
+    if (view === "book") bookLoupe.start(pointer.current);
+    else setLens(pointer.current);
+  }
+  function stopLoupe() {
+    setLens(null);
+    bookLoupe.stop();
+  }
+
+  /** Muestra u oculta los controles, estén donde estén. */
+  function toggleControls() {
+    if (!docked) return activity.toggle();
+    setBare(!bare);
+    if (!bare) say("Un clic en el centro devuelve los controles");
+  }
+
+  function press(zone: Zone) {
+    if (magnifying) stopLoupe();
+    else if (zone === 0) toggleControls();
+    else turn(zone * forwardSide);
   }
 
   const markedHere = bookmarks.filter((marked) => spread.includes(marked));
@@ -162,6 +194,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
       setBookmarks((current) =>
         [...current.filter((marked) => !pages.includes(marked)), ...(adding ? pages : [])].sort((a, b) => a - b),
       );
+      say(adding ? `Página ${pages.map((marked) => marked + 1).join()} marcada` : "Marcador quitado");
     } catch (reason) {
       setError(`No se pudo guardar el marcador. ${reason}`);
     }
@@ -172,8 +205,9 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   }
 
   function toggleFocus() {
-    const controls = settings.reader.controls === "edges" ? "move" : "edges";
-    saveSettings({ ...settings, reader: { ...settings.reader, controls } });
+    const next = controls === "edges" ? "docked" : "edges";
+    saveSettings({ ...settings, reader: { ...settings.reader, controls: next } });
+    say(next === "edges" ? "Sin distracciones: los controles salen junto a los bordes" : "Controles a la vista");
   }
 
   async function close() {
@@ -197,21 +231,15 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
     zoomIn: () => zoomBy(ZOOM_STEP),
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     zoomReset: resetZoom,
-    loupe: loupe.start,
+    loupe: startLoupe,
     fit: () => {
-      changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
-      activity.show();
+      if (view === "book") say("En el libro la página siempre se ve entera");
+      else changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
     },
     doublePage: () => changeView(view === "double" ? "single" : "double"),
     book: () => changeView(view === "book" ? "double" : "book"),
-    direction: () => {
-      changeMode({ ...mode, rightToLeft: !mode.rightToLeft });
-      activity.show();
-    },
-    bookmark: () => {
-      void toggleBookmark();
-      activity.show();
-    },
+    direction: () => changeDirection(!mode.rightToLeft),
+    bookmark: () => void toggleBookmark(),
     pages: () => setPanel(panel === "pages" ? null : "pages"),
     focus: toggleFocus,
     nextVolume: () => void openVolume(volumes.next),
@@ -232,6 +260,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
     if (event.key === "Escape") {
       event.preventDefault();
       if (edge !== null) setEdge(null);
+      else if (magnifying) stopLoupe();
       else if (panel) setPanel(null);
       // Quien siempre lee a pantalla completa espera volver a la biblioteca.
       else if (screenMode === "reader" && !settings.reader.fullscreen) toggleFullscreen();
@@ -245,6 +274,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
     const action = actionFor(shortcuts, key);
     if (!action) return;
     event.preventDefault();
+    if (action === "loupe" && event.repeat) return;
     const step = advances[action];
     if (edge !== null && step) {
       if (step !== edge) setEdge(null);
@@ -256,36 +286,40 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   });
   const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
     const key = keyOf(event);
-    if (key && actionFor(shortcuts, key) === "loupe") loupe.stop();
+    if (!key || actionFor(shortcuts, key) !== "loupe") return;
+    if (performance.now() - loupeSince.current > TAP_MS) stopLoupe();
   });
   // Aquí Atrás sale del cómic; nunca pasa páginas.
   useSteps({
     onStep: (step) => step < 0 && void close(),
     isTaken: (key) => actionFor(shortcuts, key) !== undefined,
   });
-  const stopLoupe = useEffectEvent(loupe.stop);
+  const left = useEffectEvent(stopLoupe);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onKey(event);
     const released = (event: KeyboardEvent) => onKeyUp(event);
     // Si la ventana pierde el foco, no llegará el aviso de soltar la tecla.
-    const left = () => stopLoupe();
+    const onBlur = () => left();
     window.addEventListener("keydown", listener);
     window.addEventListener("keyup", released);
-    window.addEventListener("blur", left);
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", listener);
       window.removeEventListener("keyup", released);
-      window.removeEventListener("blur", left);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
   const shown = spread.map((index) => index + 1).join("-");
+  const floating = !docked;
+  const showBars = floating || !bare;
   const classes = [
     "reader",
-    !activity.controls && !panel && "controls-hidden",
+    docked && !bare && "with-bars",
+    floating && !activity.controls && !panel && "controls-hidden",
     !activity.pointer && !panel && "pointer-hidden",
     panel && "with-panel",
-    loupe.active && "with-loupe",
+    magnifying && "with-loupe",
     settings.reader.dim > 0 && "dimmed",
   ];
 
@@ -295,7 +329,8 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
       data-theme="glass-dark"
       style={{ "--page-light": 1 - settings.reader.dim / 100 } as CSSProperties}
       onMouseMove={(event) => {
-        loupe.onPointer({ x: event.clientX, y: event.clientY });
+        pointer.current = { x: event.clientX, y: event.clientY };
+        bookLoupe.onPointer(pointer.current);
         activity.onMouseMove(event);
       }}
       onFocus={activity.show}
@@ -313,10 +348,11 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
           sizes={sizes}
           rightToLeft={mode.rightToLeft}
           look={settings.book}
-          animated={effect !== null}
+          animated={leavesTurn(settings.book)}
           lively={motionAllowed()}
           zoom={zoom}
           onTurn={turn}
+          onPress={press}
           onZoom={zoomBy}
           onUnavailable={() => {
             setBookFails(true);
@@ -335,48 +371,42 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
           effect={effect}
           enterAtEnd={enterAtEnd}
           onTurn={turn}
+          onPress={press}
           onZoom={zoomBy}
         />
       )}
 
-      <header className="bar bar-top">
-        <div className="bar-group surface">
-          <BarButton icon={ArrowLeft} label="Volver" onClick={() => void close()} />
-          <h1 title={comic.title}>{comic.title}</h1>
-          {(volumes.previous || volumes.next) && (
-            <div className="volumes" role="group" aria-label="Tomos de la serie">
-              <VolumeButton icon={SkipBack} name="Anterior" volume={volumes.previous} onOpen={openVolume} />
-              <VolumeButton icon={SkipForward} name="Siguiente" volume={volumes.next} onOpen={openVolume} />
-            </div>
-          )}
-        </div>
-        <div className="bar-group surface">
-          <BarButton
-            icon={Bookmark}
-            filled={markedHere.length > 0}
-            label={markedHere.length > 0 ? "Marcada" : "Marcar"}
-            aria-pressed={markedHere.length > 0}
-            onClick={() => void toggleBookmark()}
-          />
-          <BarButton
-            icon={Images}
-            label="Páginas"
-            aria-expanded={panel === "pages"}
-            onClick={() => setPanel(panel === "pages" ? null : "pages")}
-          />
-          <BarButton
-            icon={SlidersHorizontal}
-            label="Ajustes"
-            aria-expanded={panel === "settings"}
-            onClick={() => setPanel(panel === "settings" ? null : "settings")}
-          />
-          <BarButton
-            icon={fullscreen ? Minimize : Maximize}
-            label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-            onClick={toggleFullscreen}
-          />
-        </div>
-      </header>
+      {lens && <Loupe load={load} start={lens} />}
+
+      {showBars && (
+        <Bars
+          docked={docked}
+          title={comic.title}
+          onClose={() => void close()}
+          volumes={volumes}
+          onVolume={(volume) => void openVolume(volume)}
+          shown={shown}
+          page={reached}
+          pageCount={comic.pageCount}
+          onPage={goTo}
+          rightToLeft={mode.rightToLeft}
+          onDirection={changeDirection}
+          view={view}
+          onView={changeView}
+          fit={fit}
+          onFit={changeFit}
+          zoom={zoom}
+          onZoom={zoomBy}
+          onZoomReset={resetZoom}
+          onLoupe={startLoupe}
+          marked={markedHere.length > 0}
+          onMark={() => void toggleBookmark()}
+          panel={panel}
+          onPanel={(tab) => setPanel(panel === tab ? null : tab)}
+          fullscreen={fullscreen}
+          onFullscreen={toggleFullscreen}
+        />
+      )}
       {panel && (
         <Panel
           tab={panel}
@@ -407,47 +437,11 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
           onRestore={restore}
         />
       )}
-      <footer className="bar bar-bottom">
-        <div className="bar-group surface">
-          <input
-            type="range"
-            dir={mode.rightToLeft ? "rtl" : "ltr"}
-            aria-label="Página"
-            aria-valuetext={`Página ${shown} de ${comic.pageCount}`}
-            min={0}
-            max={lastPage}
-            disabled={lastPage === 0}
-            value={reached}
-            onChange={(event) => goTo(Number(event.target.value))}
-          />
-          <output>
-            {shown} / {comic.pageCount}
-          </output>
-          <Choice
-            label="Vista"
-            value={view}
-            options={VIEW_NAMES}
-            onChange={changeView}
-          />
-          <Switch
-            className="bar-switch"
-            label="Manga"
-            checked={mode.rightToLeft}
-            onChange={(rightToLeft) => changeMode({ ...mode, rightToLeft })}
-          />
-          <div className="zoom" role="group" aria-label="Zoom">
-            <button className="button icon-only round" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
-              <ZoomOut />
-            </button>
-            <button className="button" title="Quitar el zoom" onClick={resetZoom}>
-              {Math.round(zoom * 100)} %
-            </button>
-            <button className="button icon-only round" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
-              <ZoomIn />
-            </button>
-          </div>
-        </div>
-      </footer>
+      {hint && (
+        <p key={hint} className="reader-hint surface" role="status">
+          {hint}
+        </p>
+      )}
       {edge !== null && (
         <VolumeCard
           side={edge}
@@ -459,6 +453,26 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
           onRestart={() => goTo(0)}
           onClose={() => setEdge(null)}
         />
+      )}
+      {view === "book" && !explained && !leavesTurn(settings.book) && settings.book.turning === "system" && (
+        <div className="notice reader-message" role="status">
+          <p>Windows tiene las animaciones reducidas, así que las hojas no giran solas. Puedes arrastrarlas.</p>
+          <button
+            className="button primary"
+            onClick={() => saveSettings({ ...settings, book: { ...settings.book, turning: "on" } })}
+          >
+            Girar las hojas
+          </button>
+          <button
+            className="button"
+            onClick={() => {
+              localStorage.setItem(STILL_LEAVES_KEY, "1");
+              setExplained(true);
+            }}
+          >
+            Así está bien
+          </button>
+        </div>
       )}
       {bookNotice && (
         <div className="notice reader-message" role="alert">
@@ -494,38 +508,6 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
   );
 }
 
-interface BarButtonProps extends ComponentProps<"button"> {
-  icon: LucideIcon;
-  label: string;
-  filled?: boolean;
-}
-
-/** Botón de la barra. Con poco ancho solo se ve el icono. */
-function BarButton({ icon: Icon, label, filled = false, ...button }: BarButtonProps) {
-  return (
-    <button className="button" aria-label={label} title={label} {...button}>
-      <Icon fill={filled ? "currentColor" : "none"} />
-      <span className="button-label">{label}</span>
-    </button>
-  );
-}
-
-interface VolumeButtonProps {
-  icon: LucideIcon;
-  name: string;
-  volume: Volume | null;
-  onOpen: (volume: Volume | null) => void;
-}
-
-function VolumeButton({ icon: Icon, name, volume, onOpen }: VolumeButtonProps) {
-  const label = volume ? `${name}: ${volume.comic.title}` : `${name}: no hay`;
-  return (
-    <button className="button icon-only" aria-label={label} title={label} disabled={!volume} onClick={() => onOpen(volume)}>
-      <Icon />
-    </button>
-  );
-}
-
 /** Tamaños de las páginas; solo se piden si hacen falta para formar parejas. */
 function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
   const [sizes, setSizes] = useState<(PageSize | null)[]>([]);
@@ -535,38 +517,4 @@ function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
     engine.pageSizes(openedId).then(setSizes, console.error);
   }, [openedId, needed]);
   return sizes;
-}
-
-/** Muestra los controles y el puntero al haber actividad, y los oculta tras un momento. */
-function useActivity({ controls: when, hideAfter }: ReaderSettings) {
-  const [controls, setControls] = useState(true);
-  const [pointer, setPointer] = useState(true);
-  const timer = useRef<number>(undefined);
-
-  const wake = useCallback(
-    (withControls: boolean, stay = false) => {
-      setPointer(true);
-      if (withControls) setControls(true);
-      window.clearTimeout(timer.current);
-      if (stay) return;
-      timer.current = window.setTimeout(() => {
-        setControls(false);
-        setPointer(false);
-      }, hideAfter * 1000);
-    },
-    [hideAfter],
-  );
-  const show = useCallback(() => wake(true), [wake]);
-  // Al cambiar de ajuste se ven un momento: así se nota qué cambió.
-  useEffect(() => {
-    show();
-    return () => window.clearTimeout(timer.current);
-  }, [show, when]);
-
-  function onMouseMove({ clientY, target, currentTarget }: MouseEvent<HTMLElement>) {
-    const overControls = target instanceof Element && target.closest(".bar") !== null;
-    const nearEdge = clientY < EDGE_PX || clientY > currentTarget.clientHeight - EDGE_PX;
-    wake(when === "move" || nearEdge || overControls, overControls);
-  }
-  return { controls, pointer, show, onMouseMove };
 }

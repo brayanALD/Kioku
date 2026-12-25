@@ -17,12 +17,11 @@ export const FITS = ["screen", "width", "height", "original"] as const;
 export type Fit = (typeof FITS)[number];
 export const useFit = () => usePreference<Fit>("fit", FITS);
 
-/** Movimiento breve al pasar página. "system" desliza si el resto de Kioku se anima. */
+/** Movimiento breve al pasar página en la vista plana. "system" desliza si Kioku se anima. */
 const PAGE_TRANSITIONS = ["system", "on", "fade", "off"] as const;
 export type PageTransition = (typeof PAGE_TRANSITIONS)[number];
 export const usePageTransition = () => usePreference<PageTransition>("pageTransition", PAGE_TRANSITIONS);
 
-/** Efecto al pasar página en la vista plana. En el libro, cualquiera hace girar la hoja. */
 export type TurnEffect = "slide" | "fade" | null;
 
 export function turnEffect(transition: PageTransition): TurnEffect {

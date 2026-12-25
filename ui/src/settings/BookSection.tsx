@@ -1,10 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { turnEffect, usePageTransition } from "../preferences";
 import { BookControls } from "../reader/book/BookControls";
 import { BookView } from "../reader/book/BookView";
 import type { BookLook } from "../reader/book/look";
-import { motionAllowed } from "./store";
+import { leavesTurn, motionAllowed } from "./store";
 import { loadSample, SAMPLE_PAGES } from "./samplePages";
 
 const SPREADS = Array.from({ length: SAMPLE_PAGES / 2 }, (_, index) => [index * 2, index * 2 + 1]);
@@ -20,8 +19,7 @@ export function BookSection({ look, onChange }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(1);
   const [available, setAvailable] = useState(true);
-  const [transition] = usePageTransition();
-  const animated = turnEffect(transition) !== null;
+  const animated = leavesTurn(look);
   const turn = (step: number) => setPosition((current) => Math.min(Math.max(current + step, 0), SPREADS.length - 1));
 
   return (
@@ -29,9 +27,6 @@ export function BookSection({ look, onChange }: Props) {
       <div>
         <h2>Libro</h2>
         <p>Así se verá un cómic en la vista Libro. Arrastra una hoja para pasarla.</p>
-        {!animated && (
-          <p>Ahora las hojas no giran solas. Para verlo, elige "Deslizar" en Lectura, Transición al pasar página.</p>
-        )}
       </div>
       <div className="book-section">
         <div className="book-preview">
@@ -48,6 +43,7 @@ export function BookSection({ look, onChange }: Props) {
               lively={motionAllowed()}
               zoom={1}
               onTurn={turn}
+              onPress={(zone) => zone !== 0 && turn(zone)}
               onZoom={() => undefined}
               onUnavailable={() => setAvailable(false)}
             />

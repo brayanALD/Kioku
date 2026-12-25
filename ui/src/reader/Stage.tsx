@@ -3,7 +3,7 @@ import { pageUrl, type PageSize } from "../engine";
 import type { Fit, TurnEffect } from "../preferences";
 import { animationPace } from "../settings/store";
 import { PageCanvas, type Box } from "../PageCanvas";
-import { useDragScroll, useWheel, type OnTurn, type OnZoom } from "./gestures";
+import { pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "./gestures";
 
 const TURN_MS = { slide: 160, fade: 260 };
 const TURN_PX = 36;
@@ -25,12 +25,13 @@ interface Props {
   /** Al retroceder leyendo, la página anterior se muestra desde su final. */
   enterAtEnd: RefObject<boolean>;
   onTurn: OnTurn;
+  onPress: OnPress;
   onZoom: OnZoom;
 }
 
 /** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
 export function Stage(props: Props) {
-  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, effect, enterAtEnd, onTurn, onZoom } = props;
+  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, effect, enterAtEnd, onTurn, onPress, onZoom } = props;
   const view = useSize(ref);
   // Tamaño original de cada página ya cargada, o "error" si no se pudo mostrar.
   const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
@@ -94,20 +95,13 @@ export function Stage(props: Props) {
   useWheel(ref, onTurn, onZoom);
   const { moved, handlers } = useDragScroll();
 
-  function onClick(event: React.MouseEvent<HTMLDivElement>) {
-    if (moved.current) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const onRight = event.clientX > box.left + box.width / 2;
-    onTurn(onRight === rightToLeft ? -1 : 1);
-  }
-
   const mounted = [...new Set([...spread, ...neighbors.flat()])].sort((a, b) => a - b);
   return (
     <div
       ref={ref}
       className="stage"
       {...handlers}
-      onClick={onClick}
+      {...pressHandlers(moved, onPress)}
     >
       <div className={rightToLeft ? "spread right-to-left" : "spread"}>
         {mounted.map((page) => {
@@ -125,6 +119,7 @@ export function Stage(props: Props) {
           ) : (
             <PageCanvas
               key={page}
+              page={page}
               src={pageUrl(openedId, page)}
               label={`Página ${page + 1}`}
               box={box}

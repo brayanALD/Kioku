@@ -1,9 +1,32 @@
 // Rueda y arrastre, comunes a la vista plana y al libro.
-import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { ZOOM_STEP, type Point } from "./zoom";
 
 const WHEEL_PAUSE_MS = 250;
 export const DRAG_START_PX = 5;
+
+/** Zona pulsada: izquierda (-1), centro (0) o derecha (1). */
+export type Zone = -1 | 0 | 1;
+export type OnPress = (zone: Zone) => void;
+/** Parte del ancho que ocupa cada lado. */
+const SIDE = 0.35;
+
+export function zoneAt(x: number, { left, width }: { left: number; width: number }): Zone {
+  const at = (x - left) / width;
+  return at < SIDE ? -1 : at > 1 - SIDE ? 1 : 0;
+}
+
+const zoneOf = (event: MouseEvent<HTMLElement>) => zoneAt(event.clientX, event.currentTarget.getBoundingClientRect());
+
+/** Pulsar los lados pasa página; el centro, muestra u oculta los controles. */
+export const pressHandlers = (moved: RefObject<boolean>, onPress: OnPress) => ({
+  onMouseMove(event: MouseEvent<HTMLElement>) {
+    event.currentTarget.dataset.zone = String(zoneOf(event));
+  },
+  onClick(event: MouseEvent<HTMLElement>) {
+    if (!moved.current) onPress(zoneOf(event));
+  },
+});
 
 /** Avanza (1) o retrocede (-1) una vista. */
 export type OnTurn = (step: number, atEnd?: boolean) => void;

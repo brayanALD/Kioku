@@ -43,6 +43,7 @@ describe("ajustes", () => {
         flicker: false,
         tilt: 0,
         duration: 500,
+        turning: "off",
       },
     };
     const differ = (a: object, b: object) => {
@@ -55,9 +56,27 @@ describe("ajustes", () => {
   });
 
   it("conservan el tema de la versión anterior", () => {
-    expect(parseSettings(null, "light")).toMatchObject({ theme: "light", followSystem: false });
-    expect(parseSettings(null, "system")).toMatchObject({ followSystem: true });
+    expect(parseSettings(null, { theme: "light" })).toMatchObject({ theme: "light", followSystem: false });
+    expect(parseSettings(null, { theme: "system" })).toMatchObject({ followSystem: true });
     expect(parseSettings(null)).toEqual(defaultSettings());
+  });
+
+  it("al actualizar, los controles dejan de tapar la página y la hoja gira como antes", () => {
+    const saved = (controls: string) => JSON.stringify({ version: 1, reader: { controls }, book: {} });
+    expect(parseSettings(saved("move"), { transition: "on" })).toMatchObject({
+      reader: { controls: "docked" },
+      book: { turning: "on" },
+    });
+    // Leer sin distracciones sí fue una elección.
+    expect(parseSettings(saved("edges"), { transition: "off" })).toMatchObject({
+      reader: { controls: "edges" },
+      book: { turning: "off" },
+    });
+    const floating = JSON.stringify({ version: 2, reader: { controls: "move" } });
+    expect(parseSettings(floating, { transition: "on" })).toMatchObject({
+      reader: { controls: "move" },
+      book: { turning: "system" },
+    });
   });
 
   it("un dato dañado no arrastra a los demás", () => {

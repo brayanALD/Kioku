@@ -1,17 +1,26 @@
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-interface Props {
+interface Item {
   icon: LucideIcon;
   label: string;
+  /** En una lista de opciones, si es la elegida. */
+  checked?: boolean;
+  onSelect: () => void;
+}
+
+interface Props {
+  icon?: LucideIcon;
+  label: string;
+  title?: string;
   primary?: boolean;
   disabled?: boolean;
   className?: string;
-  items: { icon: LucideIcon; label: string; onSelect: () => void }[];
+  items: Item[];
 }
 
 /** Botón que despliega unas pocas acciones. Se cierra al elegir, al salir o con Esc. */
-export function Menu({ icon: Icon, label, primary = false, disabled = false, className = "", items }: Props) {
+export function Menu({ icon: Icon, label, title = label, primary = false, disabled = false, className = "", items }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,20 +49,22 @@ export function Menu({ icon: Icon, label, primary = false, disabled = false, cla
         type="button"
         className={primary ? "button primary" : "button"}
         disabled={disabled}
-        title={label}
+        title={title}
+        aria-label={title === label ? undefined : `${title}: ${label}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Icon />
+        {Icon && <Icon />}
         <span>{label}</span>
       </button>
       {open && (
         <div className="menu-items">
-          {items.map(({ icon: ItemIcon, label: name, onSelect }, index) => (
+          {items.map(({ icon: ItemIcon, label: name, checked, onSelect }, index) => (
             <button
               key={name}
               type="button"
-              autoFocus={index === 0}
+              autoFocus={checked ?? index === 0}
+              aria-pressed={checked}
               onClick={() => {
                 setOpen(false);
                 onSelect();
@@ -61,6 +72,7 @@ export function Menu({ icon: Icon, label, primary = false, disabled = false, cla
             >
               <ItemIcon />
               {name}
+              {checked && <Check className="menu-check" />}
             </button>
           ))}
         </div>

@@ -200,13 +200,14 @@ function Reading({ reader, onChange }: ReadingProps) {
         />
       </div>
       <div className="settings-field">
-        <h3>Transición al pasar página</h3>
+        <h3>Efecto al pasar página</h3>
         <Choice
-          label="Transición al pasar página"
+          label="Efecto al pasar página"
           value={transition}
           options={TRANSITION_OPTIONS}
           onChange={setTransition}
         />
+        <p>Para las vistas de una y dos páginas. El giro de las hojas se elige en Libro.</p>
       </div>
       <Slider
         label="Atenuar las páginas para leer de noche"

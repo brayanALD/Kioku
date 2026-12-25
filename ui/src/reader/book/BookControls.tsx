@@ -1,6 +1,8 @@
 import { Blinds, Flame, Lamp, RotateCcw, Sun } from "lucide-react";
+import { Choice } from "../../controls/Choice";
 import { Slider } from "../../controls/Slider";
 import { Switch } from "../../controls/Switch";
+import { motionAllowed } from "../../settings/store";
 import { defaultLook, LOOK_RANGES, type BookLook } from "./look";
 
 const LIGHT_OPTIONS = [
@@ -77,6 +79,19 @@ export function BookControls({ look, onChange }: Props) {
       </section>
       <section>
         <h3>Movimiento</h3>
+        <Choice
+          label="Girar la hoja al pasar página"
+          value={look.turning}
+          options={[
+            ["on", "Girar siempre"],
+            ["system", "Según Windows"],
+            ["off", "No girar"],
+          ]}
+          onChange={(turning) => set({ turning })}
+        />
+        {look.turning === "system" && !motionAllowed() && (
+          <p>Windows tiene las animaciones reducidas: ahora la hoja no gira sola. Siempre puedes arrastrarla.</p>
+        )}
         <Slider
           label="Duración al pasar la hoja"
           value={look.duration / 1000}

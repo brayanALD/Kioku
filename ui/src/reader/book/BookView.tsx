@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { PageSize } from "../../engine";
-import { DRAG_START_PX, useDragScroll, useWheel, type OnTurn, type OnZoom } from "../gestures";
+import { DRAG_START_PX, pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "../gestures";
 import type { BookLook } from "./look";
 import { openings, usualHeight } from "./pages";
 import { BookStage, type BookState } from "./stage";
@@ -26,6 +26,7 @@ interface Props {
   lively: boolean;
   zoom: number;
   onTurn: OnTurn;
+  onPress: OnPress;
   onZoom: OnZoom;
   /** Este equipo no puede dibujar el libro. */
   onUnavailable: () => void;
@@ -33,7 +34,7 @@ interface Props {
 
 /** El cómic como un libro abierto. Recibe y avisa de lo mismo que la vista plana. */
 export function BookView(props: Props) {
-  const { ref, load, spreads, position, sizes, rightToLeft, look, animated, lively, zoom, onTurn, onZoom } = props;
+  const { ref, load, spreads, position, sizes, rightToLeft, look, animated, lively, zoom, onTurn, onPress, onZoom } = props;
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<BookStage | null>(null);
   const [ready, setReady] = useState(false);
@@ -129,13 +130,6 @@ export function BookView(props: Props) {
     if (stage.current.release() !== position) onTurn(held.step);
   }
 
-  function onClick(event: React.MouseEvent<HTMLDivElement>) {
-    if (scroll.moved.current) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const onRight = event.clientX > box.left + box.width / 2;
-    onTurn(onRight === rightToLeft ? -1 : 1);
-  }
-
   const shown = spreads[position] ?? [];
   const damaged = shown.filter((page) => failed.has(page));
   const names = shown.map((page) => page + 1).join(" y ");
@@ -150,7 +144,7 @@ export function BookView(props: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onClick={onClick}
+        {...pressHandlers(scroll.moved, onPress)}
       >
         <div className="spread book-space" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} />
       </div>

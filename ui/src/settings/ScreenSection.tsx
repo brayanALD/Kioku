@@ -53,15 +53,19 @@ export function ScreenSection({ reader, onChange }: Props) {
           label="Controles del lector"
           value={reader.controls}
           options={[
-            ["move", "Al mover el ratón"],
-            ["edges", "Solo al acercarlo a los bordes"],
+            ["docked", "Con su propio sitio"],
+            ["move", "Flotan al mover el ratón"],
+            ["edges", "Solo junto a los bordes"],
           ]}
           onChange={(controls) => set({ controls })}
         />
-        <p>La segunda opción sirve para leer sin distracciones. En el lector se cambia con su atajo.</p>
+        <p>
+          Con su propio sitio nunca tapan la página; a pantalla completa, flotan. La última opción sirve para leer sin
+          distracciones. En el lector, un clic en el centro los muestra o los oculta.
+        </p>
       </div>
       <Slider
-        label="Ocultarlos tras"
+        label="Si flotan, ocultarlos tras"
         value={reader.hideAfter}
         range={HIDE_AFTER}
         step={0.5}

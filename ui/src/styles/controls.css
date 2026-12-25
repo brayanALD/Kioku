@@ -332,6 +332,11 @@ input[type="range"]:disabled {
   cursor: pointer;
 }
 
+.menu-items .menu-check {
+  margin-left: auto;
+  color: var(--accent);
+}
+
 .menu-items button:hover {
   background: var(--sunken);
 }

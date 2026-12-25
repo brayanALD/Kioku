@@ -11,8 +11,11 @@ export type Relief = (typeof RELIEFS)[number];
 export const MOTIONS = ["system", "on", "off"] as const;
 export type Motion = (typeof MOTIONS)[number];
 
-/** Cuándo aparecen los controles del lector. "edges" es leer sin distracciones. */
-export const CONTROLS = ["move", "edges"] as const;
+/**
+ * Controles del lector: con sitio propio, flotando al mover el ratón o solo junto a los
+ * bordes. A pantalla completa, los primeros también flotan.
+ */
+export const CONTROLS = ["docked", "move", "edges"] as const;
 export type Controls = (typeof CONTROLS)[number];
 
 /** Segundos de quietud antes de ocultar los controles. */
@@ -68,7 +71,7 @@ export interface Settings {
 }
 
 /** Aumenta si cambia el significado de algo ya guardado. */
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 2;
 const MAX_SAVED_MESHES = 30;
 export const MAX_NAME_LENGTH = 40;
 
@@ -83,7 +86,7 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
-    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
+    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5 },
     book: defaultLook(),
   };
 }
@@ -96,14 +99,14 @@ const boolean = (value: unknown, fallback: boolean) => (typeof value === "boolea
 
 /**
  * Lee los ajustes guardados. Un dato ausente o dañado toma su valor inicial, sin
- * perder los demás. `oldTheme` es el tema de las versiones anteriores a 1.0.
+ * perder los demás. `old` es lo que las versiones anteriores guardaban por separado.
  */
-export function parseSettings(text: string | null, oldTheme: string | null = null): Settings {
+export function parseSettings(text: string | null, old: { theme?: string | null; transition?: string | null } = {}): Settings {
   const initial = defaultSettings();
   if (text === null) {
-    return oldTheme === "light" || oldTheme === "dark" ? { ...initial, theme: oldTheme, followSystem: false } : initial;
+    return old.theme === "light" || old.theme === "dark" ? { ...initial, theme: old.theme, followSystem: false } : initial;
   }
-  let data: Partial<Record<keyof Settings, unknown>>;
+  let data: Partial<Record<keyof Settings | "version", unknown>>;
   try {
     data = JSON.parse(text) ?? {};
   } catch {
@@ -111,6 +114,15 @@ export function parseSettings(text: string | null, oldTheme: string | null = nul
   }
   if (typeof data !== "object") return initial;
   const meshes = (data.mesh ?? {}) as Partial<Record<Tone, unknown>>;
+  const reader = parseReader(data.reader, initial.reader);
+  const book = parseLook(data.book);
+  if (typeof data.version === "number" && data.version < 2) {
+    // Flotar era lo único que había y tapaba la página: no fue una elección.
+    if (reader.controls === "move") reader.controls = "docked";
+    // La hoja giraba según la transición de la vista plana.
+    if (old.transition === "on" || old.transition === "fade") book.turning = "on";
+    if (old.transition === "off") book.turning = "off";
+  }
   return {
     theme: oneOf(THEMES, data.theme, initial.theme),
     followSystem: boolean(data.followSystem, initial.followSystem),
@@ -121,8 +133,8 @@ export function parseSettings(text: string | null, oldTheme: string | null = nul
     meshMotion: boolean(data.meshMotion, initial.meshMotion),
     mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
     savedMeshes: parseSavedMeshes(data.savedMeshes),
-    reader: parseReader(data.reader, initial.reader),
-    book: parseLook(data.book),
+    reader,
+    book,
   };
 }
 

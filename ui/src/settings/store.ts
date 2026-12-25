@@ -1,11 +1,15 @@
 import { useSyncExternalStore } from "react";
+import type { BookLook } from "../reader/book/look";
 import { applyAppearance } from "../theme/apply";
 import { PACE, parseSettings, serializeSettings, type Settings } from "./settings";
 
 const STORAGE_KEY = "kioku.settings";
 const OLD_THEME_KEY = "kioku.theme";
 
-let current = parseSettings(localStorage.getItem(STORAGE_KEY), localStorage.getItem(OLD_THEME_KEY));
+let current = parseSettings(localStorage.getItem(STORAGE_KEY), {
+  theme: localStorage.getItem(OLD_THEME_KEY),
+  transition: localStorage.getItem("kioku.pageTransition"),
+});
 let preview: Settings | null = null;
 const listeners = new Set<() => void>();
 
@@ -49,6 +53,10 @@ export function useSettings(): Settings {
 
 /** Multiplicador de la duración de las animaciones. */
 export const animationPace = () => PACE[current.speed];
+
+/** Indica si las hojas del libro giran solas al pasar página. */
+export const leavesTurn = ({ turning }: Pick<BookLook, "turning">): boolean =>
+  turning === "on" || (turning === "system" && motionAllowed());
 
 /** Indica si toca animar, según el ajuste y la preferencia de Windows. */
 export function motionAllowed(): boolean {

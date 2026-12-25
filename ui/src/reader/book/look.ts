@@ -3,6 +3,10 @@
 export const LIGHTS = ["neutral", "lamp", "candle", "window"] as const;
 export type Light = (typeof LIGHTS)[number];
 
+/** Si las hojas giran solas al pasar página: lo que pida Windows, siempre o nunca. */
+export const TURNINGS = ["system", "on", "off"] as const;
+export type Turning = (typeof TURNINGS)[number];
+
 export interface BookLook {
   light: Light;
   /** Brillo general, en %. Con 100 y luz neutra, los colores son los del archivo. */
@@ -26,6 +30,7 @@ export interface BookLook {
   tilt: number;
   /** Lo que tarda en girar una hoja, en milisegundos. */
   duration: number;
+  turning: Turning;
 }
 
 export const LOOK_RANGES = {
@@ -53,6 +58,7 @@ export const defaultLook = (): BookLook => ({
   flicker: true,
   tilt: 8,
   duration: 800,
+  turning: "system",
 });
 
 /** Lee un aspecto guardado; lo ausente o dañado toma su valor inicial. */
@@ -65,6 +71,7 @@ export function parseLook(saved: unknown): BookLook {
     if (typeof value === "number" && Number.isFinite(value)) look[name] = Math.min(Math.max(value, min), max);
   }
   look.light = LIGHTS.find((light) => light === data.light) ?? look.light;
+  look.turning = TURNINGS.find((turning) => turning === data.turning) ?? look.turning;
   if (typeof data.thickness === "boolean") look.thickness = data.thickness;
   if (typeof data.flicker === "boolean") look.flicker = data.flicker;
   return look;

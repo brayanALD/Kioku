@@ -10,6 +10,8 @@ export interface Box {
 }
 
 interface Props {
+  /** Número de página, para reconocer su dibujo desde fuera. */
+  page?: number;
   src: string;
   label: string;
   className?: string;
@@ -99,6 +101,7 @@ export function PageCanvas(props: Props) {
   return (
     <canvas
       ref={canvas}
+      data-page={props.page}
       className={visible ? className : `${className} waiting`}
       style={visible ? box : undefined}
       role={label ? "img" : undefined}

@@ -15,7 +15,7 @@ export const ACTIONS = {
   zoomIn: "Acercar",
   zoomOut: "Alejar",
   zoomReset: "Quitar el zoom",
-  loupe: "Lupa, mientras se mantiene",
+  loupe: "Lupa: mantener pulsada, o pulsar para fijarla",
   fit: "Cambiar el ajuste de página",
   doublePage: "Una o dos páginas",
   book: "Modo libro",

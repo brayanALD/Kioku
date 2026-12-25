@@ -1,7 +1,7 @@
 import { Layers, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { PageView } from "../engine";
-import { FITS, turnEffect, type Fit, type PageTransition } from "../preferences";
+import { FITS, type Fit, type PageTransition } from "../preferences";
 import { BookControls } from "./book/BookControls";
 import type { BookLook } from "./book/look";
 import { Choice } from "../controls/Choice";
@@ -29,7 +29,7 @@ export const VIEW_NAMES = [
 ] as const satisfies readonly (readonly [PageView, string])[];
 
 export const TRANSITION_OPTIONS = [
-  ["system", "Como el resto"],
+  ["system", "Según Windows"],
   ["on", "Deslizar"],
   ["fade", "Fundir"],
   ["off", "Ninguna"],
@@ -133,17 +133,16 @@ function Settings(props: Props) {
           />
         </Field>
       )}
-      <Field title="Transición al pasar página">
-        <Choice
-          label="Transición al pasar página"
-          value={transition}
-          options={TRANSITION_OPTIONS}
-          onChange={onTransition}
-        />
-        {view === "book" && !turnEffect(transition) && (
-          <p>La hoja no gira sola. Elige "Deslizar" para verla girar, o arrástrala.</p>
-        )}
-      </Field>
+      {view !== "book" && (
+        <Field title="Efecto al pasar página">
+          <Choice
+            label="Efecto al pasar página"
+            value={transition}
+            options={TRANSITION_OPTIONS}
+            onChange={onTransition}
+          />
+        </Field>
+      )}
       <Field title="Leer de noche">
         <Slider label="Atenuar las páginas" value={dim} range={DIM} step={5} unit="%" onChange={onDim} />
       </Field>

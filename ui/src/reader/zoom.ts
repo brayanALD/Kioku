@@ -55,8 +55,8 @@ export function useZoom(stage: RefObject<HTMLDivElement | null>) {
 
 const LOUPE_ZOOM = 2.4;
 
-/** Lupa: amplía mientras se mantiene la tecla y sigue al puntero por toda la página. */
-export function useLoupe(stage: RefObject<HTMLDivElement | null>, zoom: number, zoomTo: (zoom: number) => void) {
+/** Lupa del libro: lo amplía entero y sigue al puntero. En la vista plana hay una lente. */
+export function useBookLoupe(stage: RefObject<HTMLDivElement | null>, zoom: number, zoomTo: (zoom: number) => void) {
   const pointer = useRef<Point | null>(null);
   const before = useRef<{ zoom: number; left: number; top: number } | null>(null);
   const [active, setActive] = useState(false);
@@ -74,8 +74,9 @@ export function useLoupe(stage: RefObject<HTMLDivElement | null>, zoom: number, 
     });
   }
 
-  function start() {
+  function start(point: Point) {
     if (active || !stage.current) return;
+    pointer.current = point;
     before.current = { zoom, left: stage.current.scrollLeft, top: stage.current.scrollTop };
     setActive(true);
     zoomTo(zoom * LOUPE_ZOOM);
