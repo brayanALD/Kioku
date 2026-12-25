@@ -11,6 +11,10 @@ use tauri::http::{Response, StatusCode, header};
 use crate::{covers, state::AppState};
 
 pub const SCHEME: &str = "comic";
+/// Avisa de que la imagen es una foto girada: hay que enderezarla antes de recortarla.
+const TURNED: &str = "x-turned";
+/// Bytes de una imagen en los que se busca cómo está girada.
+const START: usize = 64 * 1024;
 
 pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
     let image = match parse(path) {
@@ -26,7 +30,16 @@ pub fn respond(state: &AppState, path: &str) -> Response<Vec<u8>> {
         None => None,
     };
     match image {
-        Some(Ok(image)) => build(StatusCode::OK, image.mime, image.bytes),
+        Some(Ok(image)) => {
+            let start = &image.bytes[..image.bytes.len().min(START)];
+            let turned = comic_imaging::is_turned(start);
+            let mut response = build(StatusCode::OK, image.mime, image.bytes);
+            if turned {
+                let yes = header::HeaderValue::from_static("1");
+                response.headers_mut().insert(TURNED, yes);
+            }
+            response
+        }
         Some(Err(error)) => build(
             StatusCode::UNPROCESSABLE_ENTITY,
             "text/plain; charset=utf-8",
@@ -80,6 +93,10 @@ fn build(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_ORIGIN,
         header::HeaderValue::from_static("*"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        header::HeaderValue::from_static(TURNED),
     );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,

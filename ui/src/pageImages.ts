@@ -27,7 +27,7 @@ export type LoadPage = (page: number, urgent: boolean, signal: AbortSignal) => P
 export async function loadPage(src: string, urgent: boolean, signal: AbortSignal, trim = false): Promise<PageImage> {
   const response = await fetch(src, { signal });
   if (!response.ok) throw new Error(`Página no disponible (${response.status})`);
-  return openPage(await response.blob(), urgent, trim);
+  return openPage(await response.blob(), urgent, trim, response.headers.has("x-turned"));
 }
 
 let lastId = 0;
@@ -35,8 +35,8 @@ let lastId = 0;
 let held = 0;
 let opened = 0;
 
-/** Prepara una imagen que ya se tiene. */
-export async function openPage(file: Blob, urgent: boolean, trim = false): Promise<PageImage> {
+/** Prepara una imagen que ya se tiene. `turned`: es una foto guardada girada. */
+export async function openPage(file: Blob, urgent: boolean, trim = false, turned = false): Promise<PageImage> {
   const id = ++lastId;
   held += 1;
   opened += 1;
@@ -49,7 +49,7 @@ export async function openPage(file: Blob, urgent: boolean, trim = false): Promi
     if (worker) tell({ kind: "release", id });
     renewWorker();
   };
-  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file, trim })).catch((reason) => {
+  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file, turned, trim })).catch((reason) => {
     release();
     throw reason;
   });
@@ -66,13 +66,13 @@ export async function openPage(file: Blob, urgent: boolean, trim = false): Promi
     size,
     drawn,
     async panels(rightToLeft) {
-      const found = await inTurn(true, () => ask({ kind: "panels", id, file, area: [x, y, ...size], keep: !released, rightToLeft }));
+      const found = await inTurn(true, () => ask({ kind: "panels", id, file, turned, area: [x, y, ...size], keep: !released, rightToLeft }));
       return "panels" in found ? found.panels : [];
     },
     async resize(width, height, soon, [from, to] = [0, size[1]]) {
       const area: Pixels = [x, y + from, size[0], to - from];
       const resized = await inTurn(soon, () =>
-        ask({ kind: "resize", id, file, area, keep: !released, width, height, quality: "high" }),
+        ask({ kind: "resize", id, file, turned, area, keep: !released, width, height, quality: "high" }),
       );
       if (!("bitmap" in resized)) throw new Error("La imagen no se pudo reducir");
       return resized.bitmap;

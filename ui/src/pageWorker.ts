@@ -5,15 +5,20 @@ import { WHOLE, withoutMargins, type Area, type Sample } from "./pageShape";
 
 export type Order =
   /** Con `trim` se buscan los márgenes vacíos, para no dibujarlos. */
-  | { kind: "open"; id: number; file: Blob; trim: boolean }
+  | (Page & { kind: "open"; trim: boolean })
   /** `area` es la parte de la imagen que se quiere, en puntos. */
   | (Work & { kind: "resize"; width: number; height: number; quality: ResizeQuality })
   | (Work & { kind: "panels"; rightToLeft: boolean })
   | { kind: "release"; id: number };
 
-interface Work {
+interface Page {
   id: number;
   file: Blob;
+  /** Es una foto guardada girada. */
+  turned: boolean;
+}
+
+interface Work extends Page {
   area: Pixels;
   /** La página sigue en uso: conviene guardar su original para los próximos encargos. */
   keep: boolean;
@@ -42,14 +47,25 @@ function sampleOf(image: ImageBitmap, [x, y, width, height]: Pixels): Sample {
   return { data: context.getImageData(0, 0, size.width, size.height).data, ...size };
 }
 
+/**
+ * El navegador endereza las fotos giradas, pero sobre la marcha: al recortarlas o al pasarlas a
+ * la pantalla se le olvida. Copiarlas lo deja hecho.
+ */
+async function decode({ file, turned }: Page): Promise<ImageBitmap> {
+  const image = await createImageBitmap(file);
+  if (!turned) return image;
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  canvas.getContext("2d")?.drawImage(image, 0, 0);
+  image.close();
+  return canvas.transferToImageBitmap();
+}
+
 /** Original de una página. Si el hilo se renovó mientras estaba en uso, se vuelve a leer. */
-async function originalOf(
-  { id, file }: { id: number; file: Blob },
-  keep: boolean,
-): Promise<{ image: ImageBitmap; done: () => void }> {
+async function originalOf(page: Page, keep: boolean): Promise<{ image: ImageBitmap; done: () => void }> {
+  const { id } = page;
   const known = originals.get(id);
   if (known) return { image: known, done: () => undefined };
-  const image = await createImageBitmap(file);
+  const image = await decode(page);
   if (!keep) return { image, done: () => image.close() };
   originals.get(id)?.close();
   originals.set(id, image);
