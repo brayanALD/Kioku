@@ -51,8 +51,8 @@ Kioku está pensado también para macOS y Linux, pero allí aún no se ha probad
 
 ## Cómo funciona la biblioteca
 
-- **Importar:** elige una carpeta y Kioku busca los cómics también en sus subcarpetas. Los
-  archivos se quedan donde están.
+- **Importar:** elige una carpeta, o arrástrala hasta la ventana, y Kioku busca los cómics también en
+  sus subcarpetas. Con archivos sueltos es igual. Los originales se quedan donde están.
 - **Carpetas de imágenes:** una carpeta cuenta como cómic si contiene al menos tres imágenes,
   son mayoría entre sus archivos y no hay otros cómics en ella.
 - **Novedades:** Kioku recuerda las carpetas que importas. **Importar → Buscar novedades** añade lo
@@ -139,6 +139,15 @@ Puedes volver a otro orden sin perder el tuyo.
 En modo manga, `←` avanza. El sentido y la vista son de cada cómic; en Ajustes puedes
 aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos, y cada botón enseña la
 suya al señalarlo.
+
+Un cómic queda **leído** al llegar a su final pasando páginas. Si saltas al final para mirarlo, solo
+cuenta si te quedas unos segundos.
+
+### Manga
+
+Si un cómic parece manga por su carpeta, su nombre o su género, Kioku lo dice en la biblioteca y te
+ofrece leerlo de derecha a izquierda. No cambia nada por su cuenta. Un filtro, **Sentido → Parecen
+manga**, enseña cuáles son.
 
 ### Webtoon
 

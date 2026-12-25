@@ -509,3 +509,35 @@ Pruebas automáticas: 118 de Rust y 165 de la interfaz.
 Límites: lo ha medido quien ha escrito los cambios, y Folio corre dentro de Chrome. Falta que lo use una
 persona con calma. Sin probar: una memoria USB que se desconecta con un PDF abierto, los botones laterales
 de un ratón de verdad, una carpeta de red, un lector de pantalla y varios monitores.
+
+## 17. Tras la tercera auditoría
+
+Una auditoría con 217 cómics reales y 24 archivos raros encontró cinco problemas de gravedad media. Están
+corregidos, cada uno en su commit y comprobado en la ventana con esos mismos cómics.
+
+| Problema | Qué hace ahora |
+|---|---|
+| El manga sin datos se abría al revés, sin avisar | Lo reconoce por la carpeta más cercana, el nombre, el género o la escritura japonesa, y lo **propone**: un clic, y vuelta atrás. En la colección real encuentra los 98 y ningún cómic occidental |
+| Los tomos gruesos perdían la tapa y el canto | Se ven con 24, 368 y 1.449 páginas. Cada capa sobresale lo que le quita la distancia |
+| Con la portada doble no había tapa ni apertura | La portada es solo la tapa, también si la cubierta trae solapas. Vale igual en la cuadrícula, el Bento, la estantería y el libro |
+| Mirar el final marcaba como leído | Cuenta al llegar pasando páginas, al querer seguir o al quedarse cinco segundos |
+| Las fotos con orientación salían tumbadas | Se ven derechas en todas las vistas, el índice y la portada |
+| Soltar archivos no hacía nada | Se añaden, mezclando archivos y carpetas. Con un cómic abierto, el que se suelta se lee |
+
+Decisiones:
+
+- **Proponer, no decidir.** El sentido sigue siendo de cada cómic y nunca se hereda de la carpeta. Una que
+  se llama «Cómics y mangas» no dice nada, y manda la más cercana.
+- **Rust guarda lo que se suelta.** La interfaz solo sabe cuántas cosas son. Se comprobó arrastrando desde el
+  Explorador que el original no se mueve ni cambia.
+- **La portada ya recortada se guarda.** Así todas las vistas enseñan lo mismo sin saber nada de cubiertas.
+- **El navegador endereza las fotos a medias:** al recortarlas lo olvida. Se copian una vez, solo las giradas.
+
+Pasar hojas de un tomo de 368 páginas, alternando la interfaz de antes y la de ahora: mediana 13,9 ms y p95
+42 en las dos. El arranque, con el equipo recién salido de compilar, 1,4–1,7 s (límite: 2,5).
+
+Pruebas automáticas: 123 de Rust y 171 de la interfaz. Los 218 archivos reales siguen iguales.
+
+Límites: si la cubierta está cortada de otra forma, la tapa puede salir mal encuadrada; de los 19 Gantz
+con cubierta desplegada le pasa a uno, el volumen 19. Una portada tumbada que ya se guardó en vertical no se
+rehace sola: basta con borrar las portadas en Configuración.

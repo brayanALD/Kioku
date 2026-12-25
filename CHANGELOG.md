@@ -55,6 +55,14 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Los avisos del lector no quedan debajo del panel, y la barra de páginas ya no se queda en nada.
 - «Restaurar la apariencia» ya no apaga la búsqueda de novedades al abrir.
 - Buscar entre miles de cómics cuesta la mitad, y leer mucho rato ocupa bastante menos memoria.
+- Kioku reconoce los cómics que parecen manga y propone leerlos de derecha a izquierda, con un clic y
+  vuelta atrás. No cambia ninguno por su cuenta.
+- Se pueden soltar archivos y carpetas en la ventana para añadirlos; con un cómic abierto, el que se
+  suelta se lee.
+- Mirar un momento el final de un cómic ya no lo marca como leído.
+- Las fotos tomadas con la cámara girada se ven derechas, también en su portada.
+- En los tomos gruesos se ven la tapa y el canto de las hojas.
+- De una portada doble se enseña la tapa, y el libro se abre y se cierra por ella.
 
 ## 0.10.0
 

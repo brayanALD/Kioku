@@ -43,13 +43,16 @@ de forma sencilla y en español.
 - El trabajo pesado no se ejecuta en el hilo de la ventana, y `Turns` limita cuánto hay a
   la vez.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
-  lo recibido al arrancar o lo ya guardado.
+  lo recibido al arrancar, lo soltado en la ventana (`dropping.rs`) o lo ya guardado.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
   (`crates/library/src/schema.rs`); no edites los anteriores. Antes de actualizar se guarda una
   copia junto a la original.
 - El modo de lectura es de cada cómic: manda lo elegido, luego lo que dice su archivo y al
   final lo general. Nunca se hereda de la carpeta ni de otro cómic.
-- «Leído» se guarda (`finished`); no se deduce de la página en la que se quedó.
+- Lo que parece manga por su carpeta o su nombre (`ui/src/library/manga.ts`) solo se propone: quien
+  decide es la persona.
+- «Leído» se guarda (`finished`); no se deduce de la página en la que se quedó. Es llegar al final
+  leyendo, o quedarse allí un rato si se llegó de un salto (`createEnding`, `progress.ts`).
 - Lo que guarde de la persona una columna nueva va también en la copia (`backup.rs`); una prueba
   lo recuerda. La copia se lee como un archivo ajeno: se comprueba todo, y no se llama a una carpeta
   de red sin avisar antes.
@@ -60,7 +63,10 @@ de forma sencilla y en español.
   Se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
   el nombre (`crates/core/src/naming.rs`). Importar nunca pisa una corrección.
-- Las portadas son caché: se pueden borrar y se vuelven a crear.
+- Las portadas son caché: se pueden borrar y se vuelven a crear. De una cubierta desplegada se
+  guarda solo la tapa (`front_of`), que en un manga está a la izquierda del lomo.
+- Las medidas de una imagen son las que se ven: `dimensions` cuenta con la orientación que anotan las
+  cámaras, igual que la ventana al dibujarla.
 - Las páginas se descomprimen y reducen en otro hilo (`ui/src/pageWorker.ts`), a través de
   `pageImages.ts`. En el de la ventana, cada una causaría un tirón. Ese hilo se renueva cada
   cierto número de páginas: si no, retendría los archivos ya leídos.
@@ -77,6 +83,8 @@ de forma sencilla y en español.
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
   de hoja (`turn.ts`), texturas, dibujo, detalle en movimiento (`detail.ts`) y `stage.ts`, que los une. Solo `BookView.tsx` y
   `BookControls.tsx` conocen React. Recibe y avisa de lo mismo que `Stage`.
+- El grosor, el canto y la tapa salen de `binding.ts`: lo que está más abajo se ve más pequeño, y sin
+  compensarlo las páginas de un tomo grueso lo taparían.
 - El libro dibuja solo cuando algo cambia (salvo las luces vivas, que se detienen sin actividad) y guarda como mucho ocho páginas. Las imágenes se
   envían a la tarjeta gráfica cuando no hay movimiento.
 - Con luz neutra, una página plana debe verse con los colores exactos del archivo.
