@@ -12,10 +12,12 @@ describe("modo inicial", () => {
   });
 
   test("un cómic nuevo usa lo preferido, y un manga sigue siendo manga", () => {
-    const fresh = { rightToLeft: false, view: null, firstAlone: true };
+    const fresh = { rightToLeft: null, view: null, firstAlone: true };
     expect(startMode(fresh, preferred)).toEqual({ rightToLeft: true, view: "book", firstAlone: true });
     const manga = { ...fresh, rightToLeft: true };
     expect(startMode(manga, { view: "single", rightToLeft: false })).toEqual({ ...manga, view: "single" });
+    // Decidir solo el sentido, como al cambiar varios a la vez, también manda.
+    expect(startMode({ ...fresh, rightToLeft: false }, preferred)).toMatchObject({ rightToLeft: false, view: "book" });
   });
 });
 

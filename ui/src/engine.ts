@@ -7,8 +7,8 @@ export type PageView = "single" | "double" | "book";
 
 /** Modo de lectura, propio de cada cómic. */
 export interface ReadingMode {
-  /** Modo manga: se avanza hacia la izquierda. */
-  rightToLeft: boolean;
+  /** Modo manga: se avanza hacia la izquierda. `null` si nadie lo ha decidido. */
+  rightToLeft: boolean | null;
   /** `null` si aún no se ha elegido para este cómic. */
   view: PageView | null;
   /** Por parejas, la primera va sola. */
@@ -43,6 +43,9 @@ export interface ComicDetails {
   genre: string;
 }
 
+/** Datos que varios cómics pueden tener iguales. */
+export type SharedDetails = Partial<Pick<ComicDetails, "series" | "author" | "publisher" | "genre">>;
+
 /** Ficha de la biblioteca. Un `id` mayor significa añadido más tarde. */
 export interface Comic {
   id: number;
@@ -60,6 +63,8 @@ export interface Comic {
   readAt: number | null;
   /** Se terminó alguna vez, aunque ahora se esté releyendo. */
   finished: boolean;
+  /** Se lee de derecha a izquierda. */
+  manga: boolean;
   favorite: boolean;
 }
 
@@ -140,17 +145,20 @@ export const engine = {
   locateComic: (id: number) => invoke<Located | null>("locate_comic", { id }),
   /** Acepta el archivo elegido aunque su contenido sea otro. */
   useLocatedComic: (id: number) => invoke<void>("use_located_comic", { id }),
-  removeComic: (id: number) => invoke<void>("remove_comic", { id }),
+  removeComics: (comics: number[]) => invoke<void>("remove_comics", { comics }),
   editDetails: (id: number, details: ComicDetails) => invoke<void>("edit_details", { id, details }),
   detectDetails: (id: number) => invoke<void>("detect_details", { id }),
-  setFavorite: (id: number, favorite: boolean) => invoke<void>("set_favorite", { id, favorite }),
-  setRead: (id: number, read: boolean) => invoke<void>("set_read", { id, read }),
+  /** Corrige lo que comparten varios cómics. Los datos ausentes no cambian. */
+  editSharedDetails: (comics: number[], change: SharedDetails) => invoke<void>("edit_shared_details", { comics, change }),
+  setFavorite: (comics: number[], favorite: boolean) => invoke<void>("set_favorite", { comics, favorite }),
+  setRead: (comics: number[], read: boolean) => invoke<void>("set_read", { comics, read }),
+  setDirection: (comics: number[], rightToLeft: boolean) => invoke<void>("set_direction", { comics, rightToLeft }),
   collections: () => invoke<Collection[]>("collections"),
   createCollection: (name: string, comics: number[]) => invoke<number>("create_collection", { name, comics }),
   renameCollection: (id: number, name: string) => invoke<void>("rename_collection", { id, name }),
   deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
   addToCollection: (id: number, comics: number[]) => invoke<void>("add_to_collection", { id, comics }),
-  removeFromCollection: (id: number, comic: number) => invoke<void>("remove_from_collection", { id, comic }),
+  removeFromCollection: (id: number, comics: number[]) => invoke<void>("remove_from_collection", { id, comics }),
   layouts: () => invoke<SavedLayout[]>("layouts"),
   /** Reemplaza la distribución `id`, o crea una si es `null`. Devuelve su número. */
   saveLayout: (id: number | null, layout: Layout) => invoke<number>("save_layout", { id, layout }),

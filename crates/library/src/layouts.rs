@@ -259,7 +259,7 @@ mod tests {
         ];
         library.save_layout(None, &layout("A", tiles)).unwrap();
 
-        library.remove(comic).unwrap();
+        library.remove(&[comic]).unwrap();
         library.delete_collection(collection).unwrap();
         assert_eq!(library.layouts().unwrap()[0].1.tiles, [series]);
     }

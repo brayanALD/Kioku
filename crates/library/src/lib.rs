@@ -12,9 +12,10 @@ mod schema;
 use std::path::{Path, PathBuf};
 
 use comic_core::Details;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, params_from_iter};
 
 pub use collections::Collection;
+pub use details::DetailsChange;
 pub use fingerprint::{fingerprint, folder_fingerprint};
 pub use layouts::{Layout, Tile, TileSize, TileTarget};
 pub use reading::{PageView, ReadingMode};
@@ -73,6 +74,8 @@ pub struct Comic {
     pub read_at: Option<i64>,
     /// Se llegó al final alguna vez, o se marcó como leído. Releerlo no lo cambia.
     pub finished: bool,
+    /// Se lee de derecha a izquierda, porque se eligió o porque lo dice su archivo.
+    pub manga: bool,
     pub details: Details,
     /// Sus datos se corrigieron a mano.
     pub edited: bool,
@@ -92,8 +95,8 @@ pub struct Library {
     connection: Connection,
 }
 
-const COLUMNS: &str =
-    "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished";
+const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished, \
+     COALESCE(right_to_left, detected_rtl)";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -208,19 +211,31 @@ impl Library {
         self.find("id = ?1", id)
     }
 
-    /// Olvida un cómic y su progreso. El archivo no se toca.
-    pub fn remove(&self, id: i64) -> Result<(), LibraryError> {
-        self.connection
-            .execute("DELETE FROM comics WHERE id = ?1", [id])?;
+    /// Olvida unos cómics y su progreso. Los archivos no se tocan.
+    pub fn remove(&self, ids: &[i64]) -> Result<(), LibraryError> {
+        self.for_each(ids, "DELETE FROM comics WHERE id = ?1", &[])
+    }
+
+    /// Hace lo mismo con varios cómics: con todos o, si algo falla, con ninguno.
+    /// `?1` es el cómic y `extra`, lo que sigue.
+    fn for_each(
+        &self,
+        ids: &[i64],
+        statement: &str,
+        extra: &[&dyn ToSql],
+    ) -> Result<(), LibraryError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut statement = self.connection.prepare_cached(statement)?;
+        for id in ids {
+            let values = std::iter::once(id as &dyn ToSql).chain(extra.iter().copied());
+            statement.execute(params_from_iter(values))?;
+        }
+        transaction.commit()?;
         Ok(())
     }
 
     /// `condition` es siempre un texto fijo de este módulo, nunca datos externos.
-    fn find(
-        &self,
-        condition: &str,
-        value: impl rusqlite::ToSql,
-    ) -> Result<Option<Comic>, LibraryError> {
+    fn find(&self, condition: &str, value: impl ToSql) -> Result<Option<Comic>, LibraryError> {
         let mut statement = self.connection.prepare_cached(&format!(
             "SELECT {COLUMNS}, {DETAILS} FROM comics WHERE {condition}"
         ))?;
@@ -244,7 +259,8 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         edited: row.get(7)?,
         favorite: row.get(8)?,
         finished: row.get(9)?,
-        details: read_details(row, 10)?,
+        manga: row.get(10)?,
+        details: read_details(row, 11)?,
     })
 }
 
@@ -292,9 +308,9 @@ mod tests {
         library.save_progress(id, 9).unwrap();
         library.save_progress(id, 3).unwrap();
         assert!(finished());
-        library.set_read(id, false).unwrap();
+        library.set_read(&[id], false).unwrap();
         assert!(!finished());
-        library.set_read(id, true).unwrap();
+        library.set_read(&[id], true).unwrap();
         assert!(finished());
     }
 
@@ -354,7 +370,7 @@ mod tests {
         assert_eq!(outcome, AddOutcome::AlreadyKnown);
         assert_eq!((changed.page, changed.page_count), (7, 8));
 
-        library.remove(comic.id).unwrap();
+        library.remove(&[comic.id]).unwrap();
         assert!(library.comics().unwrap().is_empty());
     }
 }

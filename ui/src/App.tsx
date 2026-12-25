@@ -100,7 +100,7 @@ export function App() {
 
   function closeReader() {
     setOpened(null);
-    if (guest && !guest.stays) void library.change(engine.removeComic(guest.id));
+    if (guest && !guest.stays) void library.change(engine.removeComics([guest.id]));
     setGuest(null);
     if (navigation.reading) navigation.move(-1);
   }

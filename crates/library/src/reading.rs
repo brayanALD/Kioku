@@ -32,8 +32,9 @@ impl PageView {
 /// Cómo se muestran las páginas de un cómic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadingMode {
-    /// Modo manga: se avanza hacia la izquierda.
-    pub right_to_left: bool,
+    /// `Some(true)` es el modo manga: se avanza hacia la izquierda. `None` si nadie lo ha
+    /// decidido ni el archivo lo dice: la interfaz usa el sentido preferido.
+    pub right_to_left: Option<bool>,
     /// `None` si aún no se ha elegido: la interfaz usa la vista preferida.
     pub view: Option<PageView>,
     /// Por parejas, la primera va sola, como la portada de un tomo impreso.
@@ -43,7 +44,7 @@ pub struct ReadingMode {
 impl Default for ReadingMode {
     fn default() -> Self {
         Self {
-            right_to_left: false,
+            right_to_left: None,
             view: None,
             first_alone: true,
         }
@@ -70,21 +71,26 @@ impl Library {
 
     /// Guarda el modo elegido para uno o varios cómics, como los de una serie.
     pub fn set_reading_mode(&self, ids: &[i64], mode: ReadingMode) -> Result<(), LibraryError> {
-        let transaction = self.connection.unchecked_transaction()?;
-        let mut statement = self.connection.prepare_cached(
+        self.for_each(
+            ids,
             "UPDATE comics SET right_to_left = ?2, page_view = ?3, first_alone = ?4
              WHERE id = ?1",
-        )?;
-        for id in ids {
-            statement.execute(params![
-                id,
-                mode.right_to_left,
-                mode.view.map(PageView::name),
-                mode.first_alone
-            ])?;
-        }
-        transaction.commit()?;
-        Ok(())
+            &[
+                &mode.right_to_left,
+                &mode.view.map(PageView::name),
+                &mode.first_alone,
+            ],
+        )
+    }
+
+    /// Cambia solo el sentido de varios cómics. Los que aún no tenían vista siguen sin ella.
+    pub fn set_direction(&self, ids: &[i64], right_to_left: bool) -> Result<(), LibraryError> {
+        self.for_each(
+            ids,
+            "UPDATE comics SET right_to_left = ?2, first_alone = COALESCE(first_alone, 1)
+             WHERE id = ?1",
+            &[&right_to_left],
+        )
     }
 
     /// Anota si el archivo dice que es un manga. No cambia lo que alguien haya elegido.
@@ -123,14 +129,15 @@ impl Library {
 fn read_mode(row: &Row) -> rusqlite::Result<ReadingMode> {
     // Sin sentido guardado, nadie ha elegido nada para este cómic.
     let Some(right_to_left) = row.get(0)? else {
+        let detected: bool = row.get(3)?;
         return Ok(ReadingMode {
-            right_to_left: row.get(3)?,
+            right_to_left: detected.then_some(true),
             ..ReadingMode::default()
         });
     };
     let view: Option<String> = row.get(1)?;
     Ok(ReadingMode {
-        right_to_left,
+        right_to_left: Some(right_to_left),
         view: view.as_deref().and_then(PageView::from_name),
         first_alone: row.get(2)?,
     })
@@ -156,13 +163,13 @@ mod tests {
         let mode = |id| library.reading_mode(id).unwrap();
         library.set_detected_manga(manga, true).unwrap();
         library.save_progress(manga, 1).unwrap();
-        assert!(mode(manga).right_to_left);
+        assert_eq!(mode(manga).right_to_left, Some(true));
         assert_eq!(mode(pdf), ReadingMode::default());
         assert_eq!(mode(cbt), ReadingMode::default());
 
         // Elegir algo en uno, aunque sea lo último leído, tampoco toca a los demás.
         let chosen = ReadingMode {
-            right_to_left: true,
+            right_to_left: Some(true),
             view: Some(PageView::Book),
             first_alone: false,
         };
@@ -173,12 +180,38 @@ mod tests {
     }
 
     #[test]
+    fn the_direction_of_several_comics_changes_without_touching_their_view() {
+        let dir = TempDir::new().unwrap();
+        let library = Library::open(&dir.path().join("kioku.db")).unwrap();
+        let add = |path: &str| library.add(Path::new(path), path, 10).unwrap().0.id;
+        let (fresh, book) = (add("C:/1.cbz"), add("C:/2.cbz"));
+        let mode = ReadingMode {
+            right_to_left: Some(false),
+            view: Some(PageView::Book),
+            first_alone: false,
+        };
+        library.set_reading_mode(&[book], mode).unwrap();
+        library.set_direction(&[fresh, book], true).unwrap();
+        let right_to_left = |mode| ReadingMode {
+            right_to_left: Some(true),
+            ..mode
+        };
+        assert_eq!(
+            library.reading_mode(fresh).unwrap(),
+            right_to_left(ReadingMode::default())
+        );
+        assert_eq!(library.reading_mode(book).unwrap(), right_to_left(mode));
+        assert!(library.comics().unwrap().iter().all(|comic| comic.manga));
+    }
+
+    #[test]
     fn what_a_person_chooses_wins_over_what_the_file_says() {
         let dir = TempDir::new().unwrap();
         let library = Library::open(&dir.path().join("kioku.db")).unwrap();
         let add = |path: &str| library.add(Path::new(path), path, 10).unwrap().0.id;
         let (first, second) = (add("C:/1.cbz"), add("C:/2.cbz"));
         let western = ReadingMode {
+            right_to_left: Some(false),
             view: Some(PageView::Single),
             ..ReadingMode::default()
         };
@@ -206,7 +239,7 @@ mod tests {
         library.add(path, "b", 8).unwrap();
         assert_eq!(library.bookmarks(id).unwrap(), [7]);
 
-        library.remove(id).unwrap();
+        library.remove(&[id]).unwrap();
         let left: i64 = library
             .connection
             .query_row("SELECT COUNT(*) FROM bookmarks", [], |row| row.get(0))

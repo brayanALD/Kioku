@@ -13,27 +13,29 @@ pub struct Collection {
 }
 
 impl Library {
-    pub fn set_favorite(&self, id: i64, favorite: bool) -> Result<(), LibraryError> {
-        self.connection.execute(
+    pub fn set_favorite(&self, ids: &[i64], favorite: bool) -> Result<(), LibraryError> {
+        self.for_each(
+            ids,
             "UPDATE comics SET favorite = ?2 WHERE id = ?1",
-            params![id, favorite],
-        )?;
-        Ok(())
+            &[&favorite],
+        )
     }
 
-    /// Marca un cómic como leído, o como no empezado.
+    /// Marca cómics como leídos, o como no empezados.
     ///
-    /// Marcarlo a mano no es una lectura: con orden 0 no aparece entre las
-    /// recientes si nunca se abrió.
-    pub fn set_read(&self, id: i64, read: bool) -> Result<(), LibraryError> {
+    /// Marcarlos a mano no es una lectura: con orden 0 no aparecen entre las
+    /// recientes si nunca se abrieron.
+    pub fn set_read(&self, ids: &[i64], read: bool) -> Result<(), LibraryError> {
         let change = if read {
             "page = page_count - 1, read_order = COALESCE(read_order, 0), finished = 1"
         } else {
             "page = 0, read_order = NULL, read_at = NULL, finished = 0"
         };
-        self.connection
-            .execute(&format!("UPDATE comics SET {change} WHERE id = ?1"), [id])?;
-        Ok(())
+        self.for_each(
+            ids,
+            &format!("UPDATE comics SET {change} WHERE id = ?1"),
+            &[],
+        )
     }
 
     pub fn collections(&self) -> Result<Vec<Collection>, LibraryError> {
@@ -97,12 +99,12 @@ impl Library {
         Ok(())
     }
 
-    pub fn remove_from_collection(&self, id: i64, comic: i64) -> Result<(), LibraryError> {
-        self.connection.execute(
-            "DELETE FROM collection_comics WHERE collection_id = ?1 AND comic_id = ?2",
-            [id, comic],
-        )?;
-        Ok(())
+    pub fn remove_from_collection(&self, id: i64, comics: &[i64]) -> Result<(), LibraryError> {
+        self.for_each(
+            comics,
+            "DELETE FROM collection_comics WHERE comic_id = ?1 AND collection_id = ?2",
+            &[&id],
+        )
     }
 
     fn insert_into_collection(&self, id: i64, comics: &[i64]) -> Result<(), LibraryError> {
@@ -161,8 +163,8 @@ mod tests {
             }]
         );
 
-        library.remove_from_collection(id, a).unwrap();
-        library.remove(b).unwrap();
+        library.remove_from_collection(id, &[a]).unwrap();
+        library.remove(&[b]).unwrap();
         assert!(library.collections().unwrap()[0].comics.is_empty());
 
         library.delete_collection(id).unwrap();
@@ -197,16 +199,15 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let (library, [a, b]) = library(&dir);
         let read = |id| library.comic(id).unwrap().unwrap();
-        library.set_favorite(a, true).unwrap();
+        library.set_favorite(&[a], true).unwrap();
         assert!(read(a).favorite && !read(b).favorite);
 
         library.save_progress(a, 3).unwrap();
-        library.set_read(a, true).unwrap();
-        library.set_read(b, true).unwrap();
+        library.set_read(&[a, b], true).unwrap();
         assert_eq!((read(a).page, read(a).read_order), (9, Some(1)));
         assert_eq!((read(b).page, read(b).read_order), (9, Some(0)));
 
-        library.set_read(a, false).unwrap();
+        library.set_read(&[a], false).unwrap();
         assert_eq!((read(a).page, read(a).read_order), (0, None));
         assert_eq!(read(a).read_at, None);
     }

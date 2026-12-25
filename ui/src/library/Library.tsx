@@ -301,7 +301,7 @@ export function Library(props: Props) {
             }}
             onRemove={() => {
               onDismissError();
-              void change(engine.removeComic(lostComic.id));
+              void change(engine.removeComics([lostComic.id]));
             }}
             onClose={onDismissError}
           />
@@ -437,12 +437,12 @@ export function Library(props: Props) {
           comic={selected}
           collections={collections}
           onOpen={() => onOpen(selected.id)}
-          onFavorite={(favorite) => void change(engine.setFavorite(selected.id, favorite))}
-          onRead={(read) => void change(engine.setRead(selected.id, read))}
+          onFavorite={(favorite) => void change(engine.setFavorite([selected.id], favorite))}
+          onRead={(read) => void change(engine.setRead([selected.id], read))}
           onExplore={(field, value) => goTo({ kind: "group", field, value })}
           onCollection={(id, included) =>
             void change(
-              included ? engine.addToCollection(id, [selected.id]) : engine.removeFromCollection(id, selected.id),
+              included ? engine.addToCollection(id, [selected.id]) : engine.removeFromCollection(id, [selected.id]),
             )
           }
           onNewCollection={() => setNaming({ kind: "create", comics: [selected.id] })}
@@ -450,7 +450,7 @@ export function Library(props: Props) {
           onDetect={() => void change(engine.detectDetails(selected.id))}
           onRemove={() => {
             setSelectedId(null);
-            void change(engine.removeComic(selected.id));
+            void change(engine.removeComics([selected.id]));
           }}
           onClose={() => setSelectedId(null)}
         />

@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(comic.details.label(&path), "Akira #5");
         assert_eq!(comic.details.author, "Otomo");
         let mode = state.library().unwrap().reading_mode(comic.id).unwrap();
-        assert!(mode.right_to_left);
+        assert_eq!(mode.right_to_left, Some(true));
 
         let corrected = Details {
             series: "AKIRA".into(),
@@ -300,7 +300,7 @@ mod tests {
         let backwards = |path: &Path| {
             let book = state.open_book(path).unwrap();
             state.save_progress(book.id, 1).unwrap();
-            state.reading_data(&book).0.right_to_left
+            state.reading_data(&book).0.right_to_left == Some(true)
         };
         assert!(backwards(&manga));
         assert!(!backwards(&western[0]));
@@ -308,13 +308,17 @@ mod tests {
         // Cambiar uno no cambia a su vecino, y volver a importar no deshace la elección.
         let book = state.open_book(&western[0]).unwrap();
         let mode = comic_library::ReadingMode {
-            right_to_left: true,
+            right_to_left: Some(true),
             ..Default::default()
         };
         state.save_mode(book.id, mode).unwrap();
         assert!(!backwards(&western[1]));
         let book = state.open_book(&manga).unwrap();
-        state.save_mode(book.id, Default::default()).unwrap();
+        let western = comic_library::ReadingMode {
+            right_to_left: Some(false),
+            ..Default::default()
+        };
+        state.save_mode(book.id, western).unwrap();
         import_folder(&state, &permit, &downloads, |_| {}).unwrap();
         assert!(!backwards(&manga));
     }

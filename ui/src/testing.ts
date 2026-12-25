@@ -17,6 +17,7 @@ export const comic = (id: number, series = "", { details, ...extra }: Extra = {}
   readOrder: null,
   readAt: null,
   finished: false,
+  manga: false,
   favorite: false,
   ...extra,
 });

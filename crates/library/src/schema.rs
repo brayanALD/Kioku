@@ -190,7 +190,7 @@ mod tests {
         let library = Library::open(&file).unwrap();
         let mode = |id| library.reading_mode(id).unwrap();
         assert_eq!(mode(1).view, Some(PageView::Double));
-        assert!(mode(1).right_to_left && !mode(1).first_alone);
+        assert!(mode(1).right_to_left == Some(true) && !mode(1).first_alone);
         assert_eq!(mode(2).view, Some(PageView::Single));
         assert_eq!(mode(3).view, None);
     }
@@ -221,8 +221,8 @@ mod tests {
             .collect();
         assert_eq!(finished, [true, false, false]);
         let manga = |id| library.reading_mode(id).unwrap().right_to_left;
-        assert!(manga(1), "lo que ya estaba guardado se conserva");
-        assert!(!manga(2) && !manga(3));
+        assert_eq!(manga(1), Some(true), "lo ya guardado se conserva");
+        assert_eq!((manga(2), manga(3)), (None, None));
     }
 
     #[test]

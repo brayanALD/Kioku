@@ -10,7 +10,9 @@ use std::{
 };
 
 use comic_core::{ComicFormat, Details};
-use comic_library::{Collection, Comic, Library, LibraryError, PageView, ReadingMode};
+use comic_library::{
+    Collection, Comic, DetailsChange, Library, LibraryError, PageView, ReadingMode,
+};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -42,7 +44,8 @@ pub struct OpenedComic {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Mode {
-    right_to_left: bool,
+    /// `null` si nadie lo ha decidido.
+    right_to_left: Option<bool>,
     /// `null` si aún no se ha elegido.
     view: Option<View>,
     first_alone: bool,
@@ -143,6 +146,8 @@ pub struct ComicSummary {
     read_at: Option<i64>,
     /// Se terminó alguna vez, aunque ahora se esté releyendo.
     finished: bool,
+    /// Se lee de derecha a izquierda.
+    manga: bool,
     favorite: bool,
 }
 
@@ -176,6 +181,7 @@ impl From<Comic> for ComicSummary {
             read_order: comic.read_order,
             read_at: comic.read_at,
             finished: comic.finished,
+            manga: comic.manga,
             favorite: comic.favorite,
         }
     }
@@ -236,10 +242,10 @@ pub fn use_located_comic(state: State<'_, AppState>, id: i64) -> Result<(), Stri
     state.use_located(id)
 }
 
-/// Quita la ficha y el progreso. El archivo del cómic no se toca.
+/// Quita las fichas y su progreso. Los archivos no se tocan.
 #[tauri::command(async)]
-pub fn remove_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
-    with_library(&state, |library| library.remove(id))
+pub fn remove_comics(state: State<'_, AppState>, comics: Vec<i64>) -> Result<(), String> {
+    with_library(&state, |library| library.remove(&comics))
 }
 
 #[tauri::command(async)]
@@ -258,13 +264,55 @@ pub fn detect_details(state: State<'_, AppState>, id: i64) -> Result<(), String>
 }
 
 #[tauri::command(async)]
-pub fn set_favorite(state: State<'_, AppState>, id: i64, favorite: bool) -> Result<(), String> {
-    with_library(&state, |library| library.set_favorite(id, favorite))
+pub fn set_favorite(
+    state: State<'_, AppState>,
+    comics: Vec<i64>,
+    favorite: bool,
+) -> Result<(), String> {
+    with_library(&state, |library| library.set_favorite(&comics, favorite))
 }
 
 #[tauri::command(async)]
-pub fn set_read(state: State<'_, AppState>, id: i64, read: bool) -> Result<(), String> {
-    with_library(&state, |library| library.set_read(id, read))
+pub fn set_read(state: State<'_, AppState>, comics: Vec<i64>, read: bool) -> Result<(), String> {
+    with_library(&state, |library| library.set_read(&comics, read))
+}
+
+#[tauri::command(async)]
+pub fn set_direction(
+    state: State<'_, AppState>,
+    comics: Vec<i64>,
+    right_to_left: bool,
+) -> Result<(), String> {
+    with_library(&state, |library| {
+        library.set_direction(&comics, right_to_left)
+    })
+}
+
+/// Datos que varios cómics pueden compartir; los ausentes no cambian.
+#[derive(Deserialize)]
+pub struct SharedDetails {
+    series: Option<String>,
+    author: Option<String>,
+    publisher: Option<String>,
+    genre: Option<String>,
+}
+
+#[tauri::command(async)]
+pub fn edit_shared_details(
+    state: State<'_, AppState>,
+    comics: Vec<i64>,
+    change: SharedDetails,
+) -> Result<(), String> {
+    let clean = |text: Option<String>| text.map(|text| text.trim().to_owned());
+    let change = DetailsChange {
+        series: clean(change.series),
+        author: clean(change.author),
+        publisher: clean(change.publisher),
+        genre: clean(change.genre),
+    };
+    with_library(&state, |library| {
+        library.edit_shared_details(&comics, &change)
+    })
 }
 
 #[tauri::command(async)]
@@ -309,9 +357,11 @@ pub fn add_to_collection(
 pub fn remove_from_collection(
     state: State<'_, AppState>,
     id: i64,
-    comic: i64,
+    comics: Vec<i64>,
 ) -> Result<(), String> {
-    with_library(&state, |library| library.remove_from_collection(id, comic))
+    with_library(&state, |library| {
+        library.remove_from_collection(id, &comics)
+    })
 }
 
 /// Hace algo con la biblioteca y convierte sus errores en mensajes.
