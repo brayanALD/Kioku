@@ -41,7 +41,7 @@ fn read_pdf(path: Option<PathBuf>) -> ExitCode {
         return ExitCode::FAILURE;
     };
     // Sin límite, un PDF malicioso podría dejar el equipo sin memoria.
-    match memory::limit_this_process().and_then(|()| serve_pdf(&path)) {
+    match memory::limit_this_process().and_then(|()| serve_pdf(&path, memory::map_file)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
     }

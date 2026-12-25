@@ -1,12 +1,17 @@
 use std::io;
 
+use comic_core::io_reason;
+
 /// Fallos al abrir o leer un cómic, con mensajes listos para mostrar.
 #[derive(Debug, thiserror::Error)]
 pub enum ComicError {
     #[error("No se encontró el archivo. Puede que se haya movido o borrado.")]
     NotFound,
-    #[error("No se pudo leer el archivo: {0}")]
+    #[error("No se pudo leer el archivo: {}.", io_reason(.0))]
     Io(io::Error),
+    /// Error de lectura ya explicado por el proceso que lee los PDF.
+    #[error("No se pudo leer el archivo: {0}.")]
+    Unreadable(String),
     #[error("El archivo no es un cómic reconocible o está dañado.")]
     Unrecognized,
     #[error("Kioku todavía no puede abrir archivos {0}.")]
@@ -21,7 +26,7 @@ pub enum ComicError {
     NoPages,
     #[error("El archivo contiene demasiados elementos.")]
     TooManyEntries,
-    #[error("El archivo supera el tamaño máximo permitido (1 GB).")]
+    #[error("El archivo supera el tamaño máximo permitido (16 GB).")]
     FileTooLarge,
     #[error("La página supera el tamaño máximo permitido.")]
     PageTooLarge,

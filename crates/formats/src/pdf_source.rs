@@ -1,10 +1,15 @@
-use std::{fs::File, io::Read, path::Path};
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Read},
+    path::Path,
+    sync::Arc,
+};
 
 use hayro::{
     PixmapSettings, RenderCache, RenderSettings,
     hayro_interpret::InterpreterSettings,
     hayro_syntax::{
-        Filter, LoadPdfError, Pdf,
+        Filter, LoadPdfError, Pdf, PdfData,
         content::ops::TypedInstruction,
         object::{Dict, Name, Stream},
         page::{Page, Rotation},
@@ -19,8 +24,9 @@ use crate::{
     image::detect_mime,
 };
 
-/// El archivo se mantiene en memoria mientras está abierto.
-const MAX_FILE_BYTES: u64 = 1024 * 1024 * 1024;
+const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+/// Si no se puede proyectar, el archivo entero ocupa memoria mientras está abierto.
+const MAX_LOADED_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_PAGES: usize = 50_000;
 /// Una imagen mayor podría agotar la memoria al descomprimirse.
 const MAX_IMAGE_PIXELS: u64 = 120_000_000;
@@ -37,17 +43,62 @@ pub(crate) struct PdfSource {
     pdf: Pdf,
 }
 
+/// Cómo proyectar un archivo: Windows trae del disco solo las partes que se usan, en vez
+/// de ocupar tanta memoria como pesa.
+///
+/// Quien la da garantiza que un fallo del disco no cierra la aplicación.
+pub type MapFile<T> = fn(&File) -> io::Result<T>;
+
 impl PdfSource {
+    /// Abre un PDF cargándolo entero en memoria.
     pub(crate) fn open(path: &Path) -> Result<Self, ComicError> {
-        let mut file = File::open(path)?;
+        Self::load(path)
+    }
+
+    /// Abre un PDF proyectado. Si no es posible, por ejemplo porque otro programa lo
+    /// está modificando, lo carga entero.
+    pub(crate) fn open_mapped<T>(path: &Path, map: MapFile<T>) -> Result<Self, ComicError>
+    where
+        T: AsRef<[u8]> + Send + Sync + 'static,
+    {
+        let Ok(file) = open_protected(path) else {
+            return Self::load(path);
+        };
         if file.metadata()?.len() > MAX_FILE_BYTES {
             return Err(ComicError::FileTooLarge);
         }
-        let mut bytes = Vec::new();
-        file.by_ref().take(MAX_FILE_BYTES).read_to_end(&mut bytes)?;
+        match map(&file) {
+            // El archivo sigue abierto mientras se lee: así nadie puede cambiarlo.
+            Ok(content) => Self::parse(Arc::new(Mapped {
+                content,
+                _file: file,
+            })),
+            Err(_) => Self::load(path),
+        }
+    }
 
+    fn load(path: &Path) -> Result<Self, ComicError> {
+        let mut file = File::open(path)?;
+        let size = file.metadata()?.len();
+        if size > MAX_FILE_BYTES {
+            return Err(ComicError::FileTooLarge);
+        }
+        if size > MAX_LOADED_BYTES {
+            return Err(ComicError::Io(io::ErrorKind::OutOfMemory.into()));
+        }
+        // Con el tamaño exacto. Un búfer que crece solo se duplica, y mientras se copia
+        // llega a necesitar el triple de lo que pesa el archivo.
+        let mut bytes = Vec::new();
+        bytes
+            .try_reserve_exact(size as usize)
+            .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
+        file.by_ref().take(size).read_to_end(&mut bytes)?;
+        Self::parse(bytes)
+    }
+
+    fn parse(content: impl Into<PdfData>) -> Result<Self, ComicError> {
         let pdf = guard(|| {
-            let pdf = Pdf::new(bytes).map_err(|error| match error {
+            let pdf = Pdf::new(content).map_err(|error| match error {
                 LoadPdfError::Decryption(_) => ComicError::Encrypted,
                 LoadPdfError::Invalid => ComicError::Damaged,
             })?;
@@ -66,6 +117,33 @@ impl PdfSource {
             .get(index)
             .ok_or(ComicError::PageOutOfRange)
     }
+}
+
+/// Archivo proyectado y el permiso que impide modificarlo mientras tanto.
+struct Mapped<T> {
+    content: T,
+    _file: File,
+}
+
+impl<T: AsRef<[u8]>> AsRef<[u8]> for Mapped<T> {
+    fn as_ref(&self) -> &[u8] {
+        self.content.as_ref()
+    }
+}
+
+/// Abre un archivo sin dejar que otros programas escriban en él. Falla si alguno ya lo
+/// tiene abierto para escribir.
+fn open_protected(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_DELETE: u32 = 4;
+        options.share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
+    }
+    options.open(path)
 }
 
 impl ComicSource for PdfSource {

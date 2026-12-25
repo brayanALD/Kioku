@@ -3,7 +3,7 @@
 //! No usa el sistema de pruebas habitual porque escribe en la salida estándar,
 //! que aquí lleva las respuestas.
 
-use std::{env, fs, path::Path, process, thread, time::Duration};
+use std::{env, fs, io::Read, path::Path, process, thread, time::Duration};
 
 use comic_formats::{ComicError, PDF_WORKER_ARGUMENT, open_isolating_pdf, serve_pdf};
 use tempfile::TempDir;
@@ -24,11 +24,17 @@ fn main() {
                 process::exit(1);
             });
         }
-        serve_pdf(Path::new(path)).unwrap();
+        serve_pdf(Path::new(path), |mut file| {
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).map(|_| bytes)
+        })
+        .unwrap();
         return;
     }
     reads_pages_and_errors_from_the_other_process();
     survives_the_death_of_the_other_process();
+    a_page_returns_when_its_drive_is_connected_again();
+    a_file_that_another_program_is_writing_is_still_read();
     println!("lectura aislada de PDF ... ok");
 }
 
@@ -84,6 +90,10 @@ fn reads_pages_and_errors_from_the_other_process() {
         Err(ComicError::PageOutOfRange)
     ));
 
+    // Mientras se lee, nadie puede cambiarlo.
+    #[cfg(windows)]
+    assert!(fs::write(&path, b"otra cosa").is_err());
+    drop(comic);
     fs::write(&path, b"%PDF-1.7\nbasura").unwrap();
     assert!(matches!(
         open_isolating_pdf(&path, Some(&program)),
@@ -102,5 +112,30 @@ fn survives_the_death_of_the_other_process() {
     for _ in 0..2 {
         assert!(matches!(comic.read_page(1), Err(ComicError::TooDemanding)));
     }
+    assert_eq!(comic.read_page(0).unwrap().bytes, JPEG);
+}
+
+/// Como al desconectar una memoria USB: el proceso muere y el archivo no está.
+fn a_page_returns_when_its_drive_is_connected_again() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join(DYING);
+    let away = dir.path().join("desconectado.pdf");
+    fs::write(&path, pdf()).unwrap();
+    let mut comic = open_isolating_pdf(&path, Some(&env::current_exe().unwrap())).unwrap();
+    fs::rename(&path, &away).unwrap();
+    thread::sleep(LIFETIME * 2);
+    for _ in 0..2 {
+        assert!(matches!(comic.read_page(0), Err(ComicError::NotFound)));
+    }
+    fs::rename(&away, &path).unwrap();
+    assert_eq!(comic.read_page(0).unwrap().bytes, JPEG);
+}
+
+fn a_file_that_another_program_is_writing_is_still_read() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("en uso.pdf");
+    fs::write(&path, pdf()).unwrap();
+    let _writer = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    let mut comic = open_isolating_pdf(&path, Some(&env::current_exe().unwrap())).unwrap();
     assert_eq!(comic.read_page(0).unwrap().bytes, JPEG);
 }

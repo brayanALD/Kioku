@@ -24,7 +24,7 @@ use details::{DETAILS, read_details};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
-    #[error("No se pudo acceder a los datos de la biblioteca: {0}")]
+    #[error("No se pudo acceder a los datos de la biblioteca: {}.", database_reason(.0))]
     Database(#[from] rusqlite::Error),
     #[error("Los datos de la biblioteca son de una versión más reciente de Kioku.")]
     NewerSchema,
@@ -34,6 +34,25 @@ pub enum LibraryError {
     EmptyName,
     #[error("Ese nombre ya está en uso.")]
     RepeatedName,
+}
+
+/// Explica en español por qué falló SQLite.
+fn database_reason(error: &rusqlite::Error) -> String {
+    use rusqlite::ErrorCode::{
+        CannotOpen, DatabaseBusy, DatabaseCorrupt, DatabaseLocked, DiskFull, NotADatabase,
+        PermissionDenied, ReadOnly, SystemIoFailure,
+    };
+    let reason = match error.sqlite_error_code() {
+        Some(DatabaseBusy | DatabaseLocked) => "otro programa los está usando",
+        Some(DatabaseCorrupt | NotADatabase) => "el archivo kioku.db está dañado",
+        Some(DiskFull) => "no queda espacio en el disco",
+        Some(CannotOpen | PermissionDenied) => "Windows no permite abrirlos",
+        Some(ReadOnly) => "son de solo lectura",
+        Some(SystemIoFailure) => "el disco falla",
+        // Sin nombre propio, el texto original sirve para investigarlo.
+        _ => return error.to_string(),
+    };
+    reason.into()
 }
 
 /// Cómic guardado en la biblioteca. `page` empieza en 0.

@@ -21,12 +21,15 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-instance = "2.5.5"
 thiserror.workspace = true
+# Para leer PDF grandes sin cargarlos enteros. Ya la usan otras dependencias.
+memmap2 = "0.9.12"
 
 # Para limitar la memoria del proceso que lee los PDF. Es la misma que usa Tauri.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
 ] }

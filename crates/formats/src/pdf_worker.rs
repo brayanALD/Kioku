@@ -16,7 +16,13 @@ use std::{
     time::Duration,
 };
 
-use crate::{ComicError, ComicSource, PageImage, pdf_source::PdfSource, read::MAX_PAGE_BYTES};
+use comic_core::io_reason;
+
+use crate::{
+    ComicError, ComicSource, PageImage,
+    pdf_source::{MapFile, PdfSource},
+    read::MAX_PAGE_BYTES,
+};
 
 /// Argumento con el que el programa actúa como lector de PDF.
 pub const PDF_WORKER_ARGUMENT: &str = "--leer-pdf";
@@ -31,9 +37,15 @@ const WHOLE_PAGE: u64 = u64::MAX;
 type Reply = Result<PageImage, ComicError>;
 
 /// Atiende peticiones hasta que Kioku cierra la entrada.
-pub fn serve_pdf(path: &Path) -> io::Result<()> {
+///
+/// El archivo se proyecta con `map`. Si se desconecta su unidad, Windows cierra este
+/// proceso, y solo este.
+pub fn serve_pdf<T>(path: &Path, map: MapFile<T>) -> io::Result<()>
+where
+    T: AsRef<[u8]> + Send + Sync + 'static,
+{
     let (mut input, mut output) = (io::stdin().lock(), io::stdout().lock());
-    let mut source = match PdfSource::open(path) {
+    let mut source = match PdfSource::open_mapped(path, map) {
         Ok(source) => source,
         Err(error) => return write_error(&mut output, &error),
     };
@@ -94,11 +106,14 @@ impl IsolatedPdf {
             None => Worker::start(&self.program, &self.path)?.0,
         };
         let reply = worker.ask(index, limit);
-        if matches!(reply, Err(ComicError::TooDemanding)) {
-            self.rejected.insert(index);
-        } else {
+        if !matches!(reply, Err(ComicError::TooDemanding)) {
             self.worker = Some(worker);
+            return reply;
         }
+        // Si el archivo ya no está, la página no tiene la culpa: al volver a conectar
+        // su unidad se podrá leer.
+        std::fs::metadata(&self.path)?;
+        self.rejected.insert(index);
         reply
     }
 }
@@ -214,7 +229,7 @@ fn write_ok(output: &mut impl Write, mime: u8, bytes: &[u8]) -> io::Result<()> {
 
 fn write_error(output: &mut impl Write, error: &ComicError) -> io::Result<()> {
     let detail = match error {
-        ComicError::Io(error) => error.to_string(),
+        ComicError::Io(error) => io_reason(error),
         _ => String::new(),
     };
     write_reply(output, code_of(error), 0, detail.as_bytes())
@@ -264,9 +279,7 @@ fn code_of(error: &ComicError) -> u8 {
 
 fn error_of(code: u8, detail: &[u8]) -> ComicError {
     match code {
-        1 => ComicError::Io(io::Error::other(
-            String::from_utf8_lossy(detail).into_owned(),
-        )),
+        1 => ComicError::Unreadable(String::from_utf8_lossy(detail).into_owned()),
         2 => ComicError::NotFound,
         3 => ComicError::Encrypted,
         4 => ComicError::NoPages,
@@ -288,7 +301,11 @@ mod tests {
         let mut wire = Vec::new();
         write_ok(&mut wire, 1, b"imagen").unwrap();
         write_error(&mut wire, &ComicError::Encrypted).unwrap();
-        write_error(&mut wire, &io::Error::other("disco").into()).unwrap();
+        write_error(
+            &mut wire,
+            &io::Error::from(io::ErrorKind::OutOfMemory).into(),
+        )
+        .unwrap();
         let mut wire = wire.as_slice();
         let page = read_reply(&mut wire).unwrap().unwrap();
         assert_eq!(
@@ -301,7 +318,7 @@ mod tests {
         ));
         assert!(matches!(
             read_reply(&mut wire).unwrap(),
-            Err(ComicError::Io(error)) if error.to_string() == "disco"
+            Err(ComicError::Unreadable(reason)) if reason == "no hay memoria suficiente"
         ));
         assert!(read_reply(&mut wire).is_err());
     }

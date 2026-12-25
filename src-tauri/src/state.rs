@@ -9,7 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use comic_core::Details;
+use comic_core::{Details, io_reason};
 use comic_formats::{ComicError, ComicSource, PageImage};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
@@ -143,7 +143,12 @@ impl Drop for ImportPermit<'_> {
 impl AppState {
     pub fn new(data_dir: &Path, cache_dir: &Path, startup_file: Option<PathBuf>) -> Self {
         let library = fs::create_dir_all(data_dir)
-            .map_err(|error| format!("No se pudo crear la carpeta de datos: {error}"))
+            .map_err(|error| {
+                format!(
+                    "No se pudo crear la carpeta de datos: {}.",
+                    io_reason(&error)
+                )
+            })
             .and_then(|()| {
                 Library::open(&data_dir.join("kioku.db")).map_err(|error| error.to_string())
             })
@@ -319,7 +324,7 @@ impl NewComic {
         } else {
             fingerprint(path)
         }
-        .map_err(|error| format!("No se pudo leer el cómic: {error}"))?;
+        .map_err(|error| format!("No se pudo leer el cómic: {}.", io_reason(&error)))?;
         Ok(Self {
             page_count: source.page_count(),
             fingerprint,
@@ -338,7 +343,8 @@ pub fn open_source(path: &Path) -> Result<Box<dyn ComicSource>, ComicError> {
 }
 
 pub fn absolute(path: &Path) -> Result<PathBuf, String> {
-    std::path::absolute(path).map_err(|error| format!("La ruta no es válida: {error}"))
+    std::path::absolute(path)
+        .map_err(|error| format!("La ruta no es válida: {}.", io_reason(&error)))
 }
 
 /// Identificador distinto en cada apertura, también entre sesiones.

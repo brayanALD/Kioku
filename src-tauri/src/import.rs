@@ -11,6 +11,7 @@ use std::{
     thread,
 };
 
+use comic_core::io_reason;
 use comic_formats::ComicError;
 use comic_library::{AddOutcome, ScanResult, scan_folder};
 use serde::Serialize;
@@ -58,7 +59,7 @@ pub fn import_folder(
         .failed
         .extend(unreadable.into_iter().map(|(path, error)| ImportFailure {
             name: display_name(&path),
-            reason: format!("No se pudo leer la carpeta: {error}"),
+            reason: format!("No se pudo leer la carpeta: {}.", io_reason(&error)),
         }));
     Ok(summary)
 }

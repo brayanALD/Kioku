@@ -30,6 +30,7 @@ pub use comic_info::ComicInfo;
 pub use error::ComicError;
 pub use folder_source::{folder_pages, is_comic_folder};
 pub use image::PageImage;
+pub use pdf_source::MapFile;
 pub use pdf_worker::{PDF_WORKER_ARGUMENT, serve_pdf};
 
 /// Contrato que cumple cualquier formato: contar páginas y leer una concreta.

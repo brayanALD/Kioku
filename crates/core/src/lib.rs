@@ -3,9 +3,11 @@
 
 mod details;
 mod format;
+mod io_reason;
 mod naming;
 mod natural;
 
 pub use details::Details;
 pub use format::ComicFormat;
+pub use io_reason::io_reason;
 pub use natural::natural_cmp;

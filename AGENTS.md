@@ -32,8 +32,9 @@ de forma sencilla y en español.
   `hayro` (versión fija) y viajan en BMP, porque comprimirlas tarda más que dibujarlas.
 - Los PDF se leen en otro proceso (`pdf_worker.rs`), que es el mismo ejecutable con la
   memoria limitada: uno malicioso solo se lleva por delante ese proceso.
-- Un PDF abierto está entero en memoria. No lo proyectes con `mmap`: al desconectar
-  una memoria USB, Windows cerraría la aplicación.
+- Un PDF se proyecta con `mmap` en vez de cargarse entero, pero solo dentro de ese otro
+  proceso: si se desconecta una memoria USB, Windows cierra el lector y no la aplicación.
+  Mientras está abierto, ningún programa puede modificarlo.
 - En un RAR o 7Z sólido cada página depende de las anteriores: `solid.rs` continúa la
   lectura en marcha y guarda las últimas. Evita recorridos que salten hacia atrás.
 - No uses código de UnRAR: su licencia no es libre y ha tenido fallos de seguridad.
@@ -45,6 +46,9 @@ de forma sencilla y en español.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
   (`crates/library/src/schema.rs`); no edites los anteriores. Antes de actualizar se guarda una
   copia junto a la original.
+- El modo de lectura es de cada cómic: manda lo elegido, luego lo que dice su archivo y al
+  final lo general. Nunca se hereda de la carpeta ni de otro cómic.
+- «Leído» se guarda (`finished`); no se deduce de la página en la que se quedó.
 - Un cómic es un archivo o una carpeta de imágenes (`is_comic_folder` decide cuáles).
   Se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
@@ -84,6 +88,7 @@ de forma sencilla y en español.
 
 - Los cómics originales se abren en solo lectura. Nunca se modifican.
 - Un archivo dañado produce un error claro, no un cierre: sin `unwrap()` sobre datos externos.
+- Los errores del sistema se muestran con `io_reason` (`crates/core`): Rust los da en inglés.
 - El único código `unsafe` está en `src-tauri/src/memory.rs`. No añadas más sin justificarlo.
 - Valida las rutas internas y limita tamaño y número de entradas al descomprimir.
 - La lectura es local. No envíes archivos ni metadatos a Internet.
