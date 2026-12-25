@@ -54,6 +54,7 @@ Las versiones siguen el formato `mayor.menor.corrección`.
   cerrar un panel. Un lector de pantalla ya dice el nombre de cada deslizador.
 - Los avisos del lector no quedan debajo del panel, y la barra de páginas ya no se queda en nada.
 - «Restaurar la apariencia» ya no apaga la búsqueda de novedades al abrir.
+- Buscar entre miles de cómics cuesta la mitad, y leer mucho rato ocupa bastante menos memoria.
 
 ## 0.10.0
 

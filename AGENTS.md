@@ -85,6 +85,8 @@ de forma sencilla y en español.
 - La portada que viaja entre la biblioteca y el libro va fuera de React (`flight.ts`) y busca su
   sitio por `data-cover`. La biblioteca solo convive con el lector mientras dura el viaje. Cualquier
   gesto salta la animación.
+- `additionalBrowserArgs` (`tauri.conf.json`) limita la memoria gráfica. Sustituye a los argumentos que
+  pone Tauri, por eso los repite: si se actualiza, compruébalos en `wry`.
 - La pantalla completa cambia siempre a través de `changeScreen`: así el lector devuelve la
   ventana a como estaba.
 - Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).

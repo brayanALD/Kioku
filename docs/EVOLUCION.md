@@ -3,8 +3,8 @@
 Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
 commit `0b94f90`) y de la comparación con Folio.
 
-**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2 a 7
-terminadas; resultados en las secciones 10 a 15. Siguiente: Fase 8, la nueva auditoría.
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Las ocho
+fases están terminadas; resultados en las secciones 10 a 16.
 
 ## 1. Cómo se ha comprobado
 
@@ -471,3 +471,41 @@ apartado. En los motores recientes `scrollIntoView` devuelve una promesa, y un e
 devuelva la toma por su limpieza. Está corregido y se buscaron más casos: no hay.
 
 Sin comprobar: un lector de pantalla de verdad. Los nombres se han leído del árbol de accesibilidad.
+
+## 16. Resultados de la Fase 8
+
+Se conservaba el ejecutable auditado, así que se midieron las dos versiones el mismo día, con los mismos
+cómics y la misma biblioteca. El ensayo entero empieza por una instalación vacía.
+
+- **P01–P20:** ninguno se reproduce. Con los filtros, la búsqueda y el reinicio son 77 comprobaciones en
+  la ventana real, todas correctas. Los filtros se compararon con una cuenta hecha aparte.
+- **Originales:** los 303 archivos de prueba son idénticos byte a byte después de todo.
+- **Actualizar desde la 0.10.0:** se conservan los 290 cómics, su progreso, la colección y el Bento.
+
+| Medida | 0.10.0 | Actual | Límite (sección 8) |
+|---|---|---|---|
+| Arranque con 290 cómics | 0,9–1,1 s; 1,9 el primero | igual | 2,5 s |
+| Primera página, PDF de 10 MB | 192–224 ms | 153–207 ms | 260 ms |
+| Cambio de página, mediana y p95 | 14 y 18 ms | 13 y 18 ms | 16 y 25 ms |
+| Desplazar la cuadrícula, mediana y p95 | 13,9 y 28,0 ms | 13,9 y 14,2 ms | 16 ms |
+| Reposo, biblioteca y lector | 0,00 y 0,02 % | 0,02 y 0,00 % | 0,2 % |
+| PDF de 341 MB abierto | 911 MB | 372 MB | 700 MB |
+| PDF de 682 MB | no abre | 0,3 s, 417 MB | — |
+
+Dos mejoras salieron de medir:
+
+- **Memoria gráfica.** El navegador guardaba hasta 256 MB de páginas ya leídas, que con sus copias pasaban
+  de 700, también en la 0.10.0. Con un tope de 96, tras 140 páginas ocupa 408 MB en lugar de 706, sin
+  perder fluidez.
+- **Buscar entre 5.000 cómics:** de 48 a 24 ms por tecla.
+
+**Frente a Folio**, con ventanas iguales y el mismo PDF: pasar hojas, p95 de 14 ms frente a 139; memoria,
+613 MB frente a 1.904; añadir 60 PDF, 2,9 s frente a 35,5; color del dibujo, exacto frente a alterado por
+el papel. Kioku iguala o supera a Folio en organización, búsqueda, formatos, lectura y fluidez. Folio
+sigue por delante en ambiente y en la sensación de tener un libro delante, aunque por menos que antes.
+
+Pruebas automáticas: 118 de Rust y 165 de la interfaz.
+
+Límites: lo ha medido quien ha escrito los cambios, y Folio corre dentro de Chrome. Falta que lo use una
+persona con calma. Sin probar: una memoria USB que se desconecta con un PDF abierto, los botones laterales
+de un ratón de verdad, una carpeta de red, un lector de pantalla y varios monitores.
