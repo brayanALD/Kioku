@@ -6,6 +6,11 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 
 - Cada cómic conserva su propio sentido de lectura: un manga ya no cambia a los demás de su
   carpeta. Se puede aplicar a toda la serie a petición.
+- Vista vertical continua para webtoon, que se elige sola al reconocerlos y recuerda el punto
+  exacto de lectura.
+- Lectura viñeta a viñeta, y páginas sin sus márgenes vacíos.
+- Ir a una página por su número, y miniatura de la página al señalar la barra.
+- Búsqueda de texto en los PDF que lo guardan.
 - Abre PDF de varios GB sin cargarlos en memoria.
 - Al terminar un tomo ofrece el siguiente; también se cambia de tomo desde la barra.
 - Atrás y Adelante en toda la aplicación, con teclado, ratón y botones.

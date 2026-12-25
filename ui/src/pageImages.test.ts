@@ -53,7 +53,7 @@ test("el hilo se renueva cada cierto número de páginas", async () => {
 
 test("nunca se termina con una página a medias, y soltarla no impide volver a pedirla", async () => {
   const kept = await openPage(file, true);
-  for (let page = 0; page < 40; page++) (await openPage(file, false)).release();
+  for (let page = 0; page < 25; page++) (await openPage(file, false)).release();
   expect(FakeWorker.all).toHaveLength(1);
   kept.release();
   expect(FakeWorker.all[0]?.ended).toBe(true);
@@ -70,6 +70,21 @@ test("leyendo seguido, con páginas siempre en uso, el hilo también se renueva"
   }
   expect(FakeWorker.all.length).toBeGreaterThan(2);
   expect((await previous.resize(7, 14, true)).width).toBe(7);
+});
+
+test("en una pausa se libera el hilo, aunque haya páginas a la vista", async () => {
+  vi.useFakeTimers();
+  try {
+    const shown = await openPage(file, true);
+    for (let page = 0; page < 5; page++) (await openPage(file, false)).release();
+    vi.advanceTimersByTime(1500);
+    expect(FakeWorker.all[0]?.ended).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(FakeWorker.all[0]?.ended).toBe(true);
+    expect((await shown.resize(7, 14, true)).width).toBe(7);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("sin márgenes, todo se mide sobre lo que se ve", async () => {

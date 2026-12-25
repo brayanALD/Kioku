@@ -11,8 +11,8 @@ Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
   cuadrícula y lista.
 - **Apariencia:** temas Oscuro, Claro, Cristal oscuro y Cristal claro, con color de acento,
   fondo de color editable y relieve ajustable.
-- **Lector:** una página, dos o un libro que se hojea, con modo manga, zoom, miniaturas,
-  marcadores y atajos configurables.
+- **Lector:** una página, dos, un libro que se hojea o una tira vertical para webtoon, con modo
+  manga, zoom, viñeta a viñeta, miniaturas, marcadores y atajos configurables.
 - **Libro:** hojas que se doblan al arrastrarlas, cuatro ambientes de luz y papel ajustable.
 - **Pantalla completa** en cualquier monitor, y lectura sin distracciones.
 - **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
@@ -88,7 +88,12 @@ tus series y tus colecciones.
 | Cambiar el ajuste de página | `A` |
 | Una o dos páginas | `D` |
 | Modo libro | `L`. Arrastra una hoja para pasarla |
+| Vista vertical, para webtoon | `W` |
 | Modo manga | `M` |
+| Leer viñeta a viñeta | `V` o clic derecho sobre una. Las flechas pasan a la siguiente |
+| Quitar los márgenes vacíos | `R`. El archivo no cambia |
+| Ir a una página | `G`, o clic en su número |
+| Buscar texto en un PDF | `Ctrl + F`, si el PDF lo guarda |
 | Poner o quitar marcador | `B` |
 | Panel de páginas | `P` |
 | Leer sin distracciones | `S`. Los controles solo salen al acercarse a los bordes |
@@ -97,6 +102,17 @@ tus series y tus colecciones.
 
 En modo manga, `←` avanza. El sentido y la vista son de cada cómic; en Ajustes puedes
 aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos.
+
+### Webtoon
+
+Los webtoon se reconocen por la forma de sus páginas y se abren en vertical. Cualquier otro
+cómic se puede ver así con `W`. En **Ajustes** se elige el ancho de la tira y el espacio entre
+páginas. Al volver, sigues en el mismo punto, no solo en la misma página.
+
+### Viñeta a viñeta
+
+Kioku busca las viñetas por las calles vacías que las separan. Si no las distingue, porque el
+dibujo ocupa toda la página o las viñetas se tocan, amplía el punto que señalas.
 
 ## Moverse por Kioku
 

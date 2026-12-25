@@ -3,8 +3,8 @@
 Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
 commit `0b94f90`) y de la comparación con Folio.
 
-**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2 y 3
-terminadas; resultados en las secciones 10 y 11. Siguiente: Fase 4.
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2, 3 y 4
+terminadas; resultados en las secciones 10 a 12. Siguiente: Fase 5.
 
 ## 1. Cómo se ha comprobado
 
@@ -122,7 +122,7 @@ Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la 
 | P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Resuelto |
 | P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Aviso hecho; revisión en la 6 |
 | N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 3 | Resuelto |
-| P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Pendiente |
+| P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Resuelto |
 | P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Pendiente |
 
 ## 4. Frente a Folio
@@ -292,3 +292,36 @@ Medido con 5.000 cómics en la versión optimizada, en el mismo equipo:
 | Marcar los 5.000 como favoritos | 19 ms |
 
 Pruebas automáticas: 89 de Rust y 106 de la interfaz. Contraste correcto en los cuatro temas.
+
+## 12. Resultados de la Fase 4
+
+- **Vista vertical (P03, N4):** páginas seguidas, cortadas en trozos; solo existen los cercanos.
+  Ancho cómodo, de la ventana o real; separación ajustable; recuerda el punto exacto. Un webtoon se
+  reconoce por el tamaño de sus páginas y se abre así solo.
+- **Páginas:** ir a una por su número, anterior y siguiente en la barra, miniatura al señalar la
+  barra (la página no cambia hasta soltar) y miniaturas que se recorren con las flechas.
+- **Viñeta a viñeta:** corta la página por sus calles vacías. Si no las distingue, amplía el punto.
+- **Márgenes:** se quitan solo si son papel claro o negro, hasta un cuarto por lado. Por cómic.
+- **Texto en PDF:** lo entrega el proceso aislado, con el sitio de cada palabra, y se resalta.
+
+Medido en la versión optimizada, con un webtoon de 30 tiras de 800 × 9000:
+
+| Medida | Resultado |
+|---|---|
+| Abrir el webtoon | 213 ms |
+| Desplazar, leyendo y a 18.000 px/s | mediana 13,9 ms, p95 14,1, máximo 15,1 |
+| Memoria tras recorrer 16 tiras deprisa | 983 MB; unos 25 s después de parar, cerca de 440 |
+| Cambio de página, mediana y p95 | 13 y 16 ms |
+| Lo mismo sin márgenes | mediana 13 ms, máximo 33 |
+| Abrir un PDF de 10 MB | 194 ms |
+| Encontrar la primera viñeta | 80 ms |
+| Buscar en 40 páginas de texto | unos 0,3 s |
+| CPU en reposo, biblioteca y tira | 0,12 y 0,00 % |
+
+La memoria que tarda en bajar es del sistema gráfico de Windows, no de Kioku. La medida de CPU en
+reposo que quedó pendiente en la Fase 2 está dentro de su límite.
+
+Pruebas automáticas: 92 de Rust y 126 de la interfaz.
+
+Límites conocidos: las viñetas que se tocan o invaden la calle no se distinguen; y en un PDF
+escaneado no hay texto que buscar.

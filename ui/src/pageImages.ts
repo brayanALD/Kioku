@@ -31,7 +31,7 @@ export async function loadPage(src: string, urgent: boolean, signal: AbortSignal
 }
 
 let lastId = 0;
-/** Páginas abiertas y sin soltar, y abiertas desde que existe el hilo. */
+/** Páginas abiertas y sin soltar, y lo que ha trabajado el hilo desde que existe. */
 let held = 0;
 let opened = 0;
 
@@ -45,7 +45,8 @@ export async function openPage(file: Blob, urgent: boolean, trim = false): Promi
     if (released) return;
     released = true;
     held -= 1;
-    tell({ kind: "release", id });
+    // Un hilo renovado no la tiene: no hace falta crear otro para decírselo.
+    if (worker) tell({ kind: "release", id });
     renewWorker();
   };
   const reply = await inTurn(urgent, () => ask({ kind: "open", id, file, trim })).catch((reason) => {
@@ -54,6 +55,7 @@ export async function openPage(file: Blob, urgent: boolean, trim = false): Promi
   });
   if (!("size" in reply)) throw new Error("La imagen no se pudo leer");
   const [fullWidth, fullHeight] = reply.size;
+  opened += Math.max(0, (fullWidth * fullHeight) / USUAL_PIXELS - 1);
   const { drawn } = reply;
   const [x, y] = [Math.round(drawn.x * fullWidth), Math.round(drawn.y * fullHeight)];
   const size: PageImage["size"] = [
@@ -82,14 +84,19 @@ export async function openPage(file: Blob, urgent: boolean, trim = false): Promi
 /** Páginas tras las que se cambia el hilo por uno nuevo, si ninguna está en uso. */
 const RENEW_AFTER = 24;
 /** Al leer seguido siempre hay alguna en uso: se cambia igual, y se volverá a leer. */
-const RENEW_ANYWAY = 60;
+const RENEW_ANYWAY = 30;
+/** En una pausa también: lo que se ve ya está dibujado. */
+const PAUSE_MS = 2000;
+const RENEW_IN_PAUSE = 4;
+/** Puntos de una página normal. Una tira muy alta cuenta como varias. */
+const USUAL_PIXELS = 4_000_000;
 
 /**
  * El navegador apenas limpia la memoria de un hilo tan pequeño, y cada archivo leído
  * seguiría ocupando la suya. Al terminar el hilo se libera todo de una vez.
  */
-function renewWorker() {
-  if (opened < (held > 0 ? RENEW_ANYWAY : RENEW_AFTER) || waiting.size > 0) return;
+function renewWorker(limit = held > 0 ? RENEW_ANYWAY : RENEW_AFTER) {
+  if (opened < limit || waiting.size > 0) return;
   worker?.terminate();
   worker = null;
   opened = 0;
@@ -97,6 +104,7 @@ function renewWorker() {
 
 let worker: Worker | null = null;
 let lastTicket = 0;
+let pause: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<number, (reply: Reply) => void>();
 
 function tell(order: Order): number {
@@ -105,6 +113,8 @@ function tell(order: Order): number {
     worker.addEventListener("message", ({ data }: MessageEvent<{ ticket: number; reply: Reply }>) => {
       waiting.get(data.ticket)?.(data.reply);
       waiting.delete(data.ticket);
+      clearTimeout(pause);
+      pause = setTimeout(() => renewWorker(RENEW_IN_PAUSE), PAUSE_MS);
     });
   }
   const ticket = ++lastTicket;

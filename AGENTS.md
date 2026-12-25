@@ -60,6 +60,13 @@ de forma sencilla y en español.
   cierto número de páginas: si no, retendría los archivos ya leídos.
 - Las páginas se dibujan con `PageCanvas` al tamaño visible. Con `<img>`, el navegador
   guardaría cada una a tamaño original (hasta 50 MB).
+- La vista vertical (`ui/src/reader/strip/`) corta cada página en trozos y dibuja solo los
+  cercanos: una tira entera ocuparía decenas de megas y no cabe en una textura. Los bordes caen
+  en puntos enteros de la pantalla, o se vería la unión.
+- La forma de una página (márgenes y viñetas) la calcula `ui/src/pageShape.ts` sobre una copia
+  pequeña, en el hilo de las páginas. Ante la duda no recorta ni inventa viñetas.
+- En vertical, haber terminado es llegar al final de la tira, no ver la última página.
+- El texto de un PDF lo lee el proceso aislado; buscar en él ocurre en la interfaz (`text.ts`).
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
   de hoja (`turn.ts`), texturas, dibujo y `stage.ts`, que los une. Solo `BookView.tsx` y
   `BookControls.tsx` conocen React. Recibe y avisa de lo mismo que `Stage`.
@@ -83,7 +90,8 @@ de forma sencilla y en español.
 - Las listas son una sola parada de Tab; dentro se usan las flechas (`roving.ts`).
 - Los controles del lector no tapan la página en ventana: ocupan su propia barra.
 - Configuración guarda al momento y se deshace con `undo.ts`. No añadas botones de "Aplicar".
-- La vista (una, dos o libro) y el sentido se guardan por cómic; el resto de ajustes, por equipo.
+- La vista, el sentido y el recorte de márgenes se guardan por cómic; el resto de ajustes, por
+  equipo.
 - Los ajustes están en `ui/src/settings/settings.ts`: tipos, valores iniciales y lectura
   tolerante a datos dañados. Al añadir uno, inclúyelo en su prueba de ida y vuelta. `ui/src/theme/apply.ts` los convierte en variables CSS.
 - Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.
