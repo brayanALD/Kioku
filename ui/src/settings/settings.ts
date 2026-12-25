@@ -1,3 +1,5 @@
+import type { PageView } from "../engine";
+import { defaultLook, parseLook, type BookLook } from "../reader/book/look";
 import { isHex } from "../theme/color";
 import { parseMesh, type Mesh } from "../theme/mesh";
 import { ACCENTS, THEMES, type Theme, type Tone } from "../theme/themes";
@@ -16,7 +18,11 @@ export type Controls = (typeof CONTROLS)[number];
 /** Segundos de quietud antes de ocultar los controles. */
 export const HIDE_AFTER = [1, 8] as const;
 
+const PAGE_VIEWS: readonly PageView[] = ["single", "double", "book"];
+
 export interface ReaderSettings {
+  /** Vista de los cómics para los que no se ha elegido ninguna. */
+  view: PageView;
   /** Los cómics se abren a pantalla completa. */
   fullscreen: boolean;
   /** Monitor para leer a pantalla completa; `null` es el que ocupa la ventana. */
@@ -45,6 +51,7 @@ export interface Settings {
   mesh: Record<Tone, Mesh>;
   savedMeshes: SavedMesh[];
   reader: ReaderSettings;
+  book: BookLook;
 }
 
 /** Aumenta si cambia el significado de algo ya guardado. */
@@ -62,7 +69,8 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
-    reader: { fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
+    reader: { view: "single", fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
+    book: defaultLook(),
   };
 }
 
@@ -99,12 +107,14 @@ export function parseSettings(text: string | null, oldTheme: string | null = nul
     mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
     savedMeshes: parseSavedMeshes(data.savedMeshes),
     reader: parseReader(data.reader, initial.reader),
+    book: parseLook(data.book),
   };
 }
 
 function parseReader(saved: unknown, initial: ReaderSettings): ReaderSettings {
   const data = (saved ?? {}) as Partial<Record<keyof ReaderSettings, unknown>>;
   return {
+    view: oneOf(PAGE_VIEWS, data.view, initial.view),
     fullscreen: boolean(data.fullscreen, initial.fullscreen),
     screen: typeof data.screen === "string" ? data.screen : initial.screen,
     controls: oneOf(CONTROLS, data.controls, initial.controls),

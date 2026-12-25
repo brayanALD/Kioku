@@ -1,4 +1,4 @@
-import type { PageSize, ReadingMode } from "../engine";
+import type { PageSize } from "../engine";
 
 /**
  * Agrupa las páginas tal como se ven juntas: de una en una o por parejas.
@@ -6,7 +6,7 @@ import type { PageSize, ReadingMode } from "../engine";
  */
 export function buildSpreads(
   pageCount: number,
-  mode: ReadingMode,
+  { paired, firstAlone }: { paired: boolean; firstAlone: boolean },
   sizes: readonly (PageSize | null)[],
 ): number[][] {
   const isWide = (page: number) => {
@@ -17,8 +17,8 @@ export function buildSpreads(
   for (let page = 0; page < pageCount; ) {
     const next = page + 1;
     const alone =
-      !mode.doublePage ||
-      (page === 0 && mode.firstAlone) ||
+      !paired ||
+      (page === 0 && firstAlone) ||
       next === pageCount ||
       isWide(page) ||
       isWide(next);

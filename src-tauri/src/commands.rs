@@ -10,7 +10,7 @@ use std::{
 };
 
 use comic_core::Details;
-use comic_library::{Collection, Comic, Library, LibraryError, ReadingMode};
+use comic_library::{Collection, Comic, Library, LibraryError, PageView, ReadingMode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -38,15 +38,28 @@ pub struct OpenedComic {
 #[serde(rename_all = "camelCase")]
 pub struct Mode {
     right_to_left: bool,
-    double_page: bool,
+    /// `null` si aún no se ha elegido.
+    view: Option<View>,
     first_alone: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum View {
+    Single,
+    Double,
+    Book,
 }
 
 impl From<ReadingMode> for Mode {
     fn from(mode: ReadingMode) -> Self {
         Self {
             right_to_left: mode.right_to_left,
-            double_page: mode.double_page,
+            view: mode.view.map(|view| match view {
+                PageView::Single => View::Single,
+                PageView::Double => View::Double,
+                PageView::Book => View::Book,
+            }),
             first_alone: mode.first_alone,
         }
     }
@@ -56,7 +69,11 @@ impl From<Mode> for ReadingMode {
     fn from(mode: Mode) -> Self {
         Self {
             right_to_left: mode.right_to_left,
-            double_page: mode.double_page,
+            view: mode.view.map(|view| match view {
+                View::Single => PageView::Single,
+                View::Double => PageView::Double,
+                View::Book => PageView::Book,
+            }),
             first_alone: mode.first_alone,
         }
     }

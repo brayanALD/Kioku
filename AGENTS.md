@@ -18,7 +18,8 @@ de forma sencilla y en español.
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 | `ui/src/library` | Biblioteca: cuadrícula, lista y, en `bento/`, el tablero de tarjetas |
-| `ui/src/reader` | Lector |
+| `ui/src/reader` | Lector: vista plana y, en `book/`, el libro en WebGL2 |
+| `ui/src/window` | Pantalla completa: ventana, aplicación o lector |
 | `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas |
 | `ui/src/controls`, `ui/src/styles` | Controles compartidos y estilos por zonas |
 
@@ -47,8 +48,18 @@ de forma sencilla y en español.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
   el nombre (`crates/core/src/naming.rs`). Importar nunca pisa una corrección.
 - Las portadas son caché: se pueden borrar y se vuelven a crear.
+- Las páginas se descomprimen y reducen en otro hilo (`ui/src/pageWorker.ts`), a través de
+  `pageImages.ts`. En el de la ventana, cada una causaría un tirón.
 - Las páginas se dibujan con `PageCanvas` al tamaño visible. Con `<img>`, el navegador
   guardaría cada una a tamaño original (hasta 50 MB).
+- El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
+  de hoja (`turn.ts`), texturas, dibujo y `stage.ts`, que los une. Solo `BookView.tsx` y
+  `BookControls.tsx` conocen React. Recibe y avisa de lo mismo que `Stage`.
+- El libro dibuja solo cuando algo cambia y guarda como mucho ocho páginas. Las imágenes se
+  envían a la tarjeta gráfica cuando no hay movimiento.
+- Con luz neutra, una página plana debe verse con los colores exactos del archivo.
+- La pantalla completa cambia siempre a través de `changeScreen`: así el lector devuelve la
+  ventana a como estaba.
 - Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).
 - En el Bento, `bento/layout.ts` coloca y `bento/content.ts` elige qué se ve; ninguno conoce
   React. La posición es absoluta para dibujar solo las tarjetas visibles.
@@ -56,7 +67,7 @@ de forma sencilla y en español.
   reparte solo. Van en SQLite para que se vayan con su cómic o su colección.
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
-- El modo de lectura se guarda por cómic; el ajuste de página, el tema y los atajos, por equipo.
+- La vista (una, dos o libro) y el sentido se guardan por cómic; el resto de ajustes, por equipo.
 - Los ajustes visuales están en `ui/src/settings/settings.ts`: tipos, valores iniciales y
   lectura tolerante a datos dañados. `ui/src/theme/apply.ts` los convierte en variables CSS.
 - Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.

@@ -44,6 +44,61 @@
   margin: 0;
 }
 
+.book {
+  position: absolute;
+  inset: 0;
+  background: #08080a;
+}
+
+.book-canvas,
+.book-canvas canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Sin ampliar, el dedo y el ratón cogen la hoja en lugar de desplazar. */
+.book-hold {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.book-error {
+  position: absolute;
+  bottom: 6rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  translate: -50% 0;
+}
+
+.book-controls,
+.book-controls section {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.book-controls {
+  gap: 1.5rem;
+}
+
+.book-controls h3 {
+  font-size: 0.9375rem;
+}
+
+.lights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.625rem;
+}
+
+.lights .button {
+  padding-inline: 0.625rem;
+}
+
 /* Páginas vecinas: se cargan, pero aún no se ven. */
 .page.waiting {
   position: absolute;
@@ -238,6 +293,11 @@
   flex-basis: 45%;
 }
 
+.panel-field .segmented:has(> :nth-child(3):last-child) button {
+  flex-basis: 28%;
+  padding-inline: 0.25rem;
+}
+
 .thumbnails {
   position: relative;
   margin: 0;
@@ -315,7 +375,8 @@
 
 /* Con sitio suficiente, el panel aparta la página en lugar de taparla. */
 @media (min-width: 60rem) {
-  .with-panel .stage {
+  .with-panel > .stage,
+  .with-panel > .book :is(.stage, .page-loading) {
     right: calc(21rem + 32px);
   }
 

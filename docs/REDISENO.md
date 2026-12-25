@@ -198,7 +198,7 @@ ui/src/
 | 5. Integración | Todo junto, migraciones y ajustes | Una biblioteca anterior se abre sin pérdidas |
 | 6. Validación | Temas, resoluciones, memoria y regresión | Resultados anotados en este documento |
 
-La fase 3 está terminada. La 4 espera aprobación.
+Las fases 3 y 4 están terminadas. La 5 espera aprobación.
 
 Medidas de la fase 3 en el equipo de desarrollo, con 1.500 cómics y las portadas ya creadas:
 
@@ -209,6 +209,24 @@ Medidas de la fase 3 en el equipo de desarrollo, con 1.500 cómics y las portada
 | Tarjetas dibujadas a la vez | 37 | 28 |
 
 Arrastrar una tarjeta va a 71 fps y cambiar su tamaño tarda menos de 20 ms.
+
+Medidas de la fase 4, con un cómic real de 329 páginas y 738 MB:
+
+| Modo libro | |
+|---|---|
+| Girar hojas sin parar, en ventana | 68 fps |
+| Girar hojas sin parar, a pantalla completa | 61 fps |
+| Teclas seguidas, cuatro por segundo | 71 fps |
+| Con el libro quieto | no dibuja nada |
+| Memoria añadida respecto a dos páginas planas | unos 245 MB, 130 de ellos gráficos |
+| Diferencia de color con luz neutra | 1 sobre 255 como máximo; junto al lomo hay sombra |
+
+La primera versión iba a 20 fps. Las causas y su arreglo, por si se toca el motor:
+
+- Se dibujaba de atrás adelante. Ahora, de delante atrás: lo tapado no se calcula.
+- El grano del papel y los márgenes se calculaban en cada píxel. Ahora se preparan una vez.
+- Reducir una página detenía la ventana unos 70 ms. Ahora ocurre en otro hilo
+  (`pageWorker.ts`), también para la vista plana.
 
 No se publica nada en GitHub hasta la autorización expresa.
 

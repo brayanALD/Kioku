@@ -1,0 +1,63 @@
+// Aspecto del libro: luz, papel y movimiento. Se guarda con los demás ajustes.
+
+export const LIGHTS = ["neutral", "lamp", "candle", "window"] as const;
+export type Light = (typeof LIGHTS)[number];
+
+export interface BookLook {
+  light: Light;
+  /** Brillo general, en %. Con 100 y luz neutra, los colores son los del archivo. */
+  strength: number;
+  /** De dónde viene la luz, en grados: negativo es la izquierda. */
+  angle: number;
+  shadow: number;
+  /** Cuánto se resiste la página al color de la luz. La neutra no lo cambia. */
+  keepColor: number;
+  /** Grano del papel. */
+  paper: number;
+  /** Cuánto se abomban y se doblan las hojas. */
+  curve: number;
+  /** Se ve el canto de las hojas y la tapa. */
+  thickness: boolean;
+  /** Inclinación del libro sobre la mesa, en grados. */
+  tilt: number;
+  /** Lo que tarda en girar una hoja, en milisegundos. */
+  duration: number;
+}
+
+export const LOOK_RANGES = {
+  strength: [50, 130],
+  angle: [-80, 80],
+  shadow: [0, 100],
+  keepColor: [0, 100],
+  paper: [0, 100],
+  curve: [0, 100],
+  tilt: [0, 38],
+  duration: [300, 1500],
+} as const satisfies Partial<Record<keyof BookLook, readonly [number, number]>>;
+
+export const defaultLook = (): BookLook => ({
+  light: "neutral",
+  strength: 100,
+  angle: -35,
+  shadow: 60,
+  keepColor: 60,
+  paper: 25,
+  curve: 100,
+  thickness: true,
+  tilt: 8,
+  duration: 800,
+});
+
+/** Lee un aspecto guardado; lo ausente o dañado toma su valor inicial. */
+export function parseLook(saved: unknown): BookLook {
+  const data = (saved ?? {}) as Partial<Record<keyof BookLook, unknown>>;
+  const look = defaultLook();
+  for (const name of Object.keys(LOOK_RANGES) as (keyof typeof LOOK_RANGES)[]) {
+    const value = data[name];
+    const [min, max] = LOOK_RANGES[name];
+    if (typeof value === "number" && Number.isFinite(value)) look[name] = Math.min(Math.max(value, min), max);
+  }
+  look.light = LIGHTS.find((light) => light === data.light) ?? look.light;
+  if (typeof data.thickness === "boolean") look.thickness = data.thickness;
+  return look;
+}

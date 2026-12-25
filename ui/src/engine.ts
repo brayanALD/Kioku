@@ -2,12 +2,16 @@
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+/** Páginas de una en una, por parejas o como un libro abierto. */
+export type PageView = "single" | "double" | "book";
+
 /** Modo de lectura, propio de cada cómic. */
 export interface ReadingMode {
   /** Modo manga: se avanza hacia la izquierda. */
   rightToLeft: boolean;
-  doublePage: boolean;
-  /** En doble página, la primera va sola. */
+  /** `null` si aún no se ha elegido para este cómic. */
+  view: PageView | null;
+  /** Por parejas, la primera va sola. */
   firstAlone: boolean;
 }
 

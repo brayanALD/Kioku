@@ -6,13 +6,39 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use crate::{Library, LibraryError};
 
+/// Cómo se ven las páginas: de una en una, por parejas o como un libro abierto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageView {
+    Single,
+    Double,
+    Book,
+}
+
+impl PageView {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Single => "single",
+            Self::Double => "double",
+            Self::Book => "book",
+        }
+    }
+
+    /// Un nombre desconocido equivale a no haber elegido nada.
+    fn from_name(name: &str) -> Option<Self> {
+        [Self::Single, Self::Double, Self::Book]
+            .into_iter()
+            .find(|view| view.name() == name)
+    }
+}
+
 /// Cómo se muestran las páginas de un cómic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadingMode {
     /// Modo manga: se avanza hacia la izquierda.
     pub right_to_left: bool,
-    pub double_page: bool,
-    /// En doble página, la primera va sola, como la portada de un tomo impreso.
+    /// `None` si aún no se ha elegido: la interfaz usa la vista preferida.
+    pub view: Option<PageView>,
+    /// Por parejas, la primera va sola, como la portada de un tomo impreso.
     pub first_alone: bool,
 }
 
@@ -20,13 +46,13 @@ impl Default for ReadingMode {
     fn default() -> Self {
         Self {
             right_to_left: false,
-            double_page: false,
+            view: None,
             first_alone: true,
         }
     }
 }
 
-const MODE: &str = "right_to_left, double_page, first_alone";
+const MODE: &str = "right_to_left, page_view, first_alone";
 
 impl Library {
     /// Modo elegido para un cómic. Si aún no tiene, usa el del último que se leyó
@@ -62,9 +88,14 @@ impl Library {
 
     pub fn set_reading_mode(&self, id: i64, mode: ReadingMode) -> Result<(), LibraryError> {
         self.connection.execute(
-            "UPDATE comics SET right_to_left = ?2, double_page = ?3, first_alone = ?4
+            "UPDATE comics SET right_to_left = ?2, page_view = ?3, first_alone = ?4
              WHERE id = ?1",
-            params![id, mode.right_to_left, mode.double_page, mode.first_alone],
+            params![
+                id,
+                mode.right_to_left,
+                mode.view.map(PageView::name),
+                mode.first_alone
+            ],
         )?;
         Ok(())
     }
@@ -94,9 +125,10 @@ impl Library {
 }
 
 fn read_mode(row: &Row, first: usize) -> rusqlite::Result<ReadingMode> {
+    let view: Option<String> = row.get(first + 1)?;
     Ok(ReadingMode {
         right_to_left: row.get(first)?,
-        double_page: row.get(first + 1)?,
+        view: view.as_deref().and_then(PageView::from_name),
         first_alone: row.get(first + 2)?,
     })
 }
@@ -120,7 +152,7 @@ mod tests {
         );
         let manga = ReadingMode {
             right_to_left: true,
-            double_page: true,
+            view: Some(PageView::Book),
             first_alone: false,
         };
         library.set_reading_mode(first, manga).unwrap();

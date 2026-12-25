@@ -80,6 +80,11 @@ const MIGRATIONS: &[&str] = &[
      ) WITHOUT ROWID;
      CREATE INDEX bento_tiles_comic ON bento_tiles (comic_id);
      CREATE INDEX bento_tiles_collection ON bento_tiles (collection_id);",
+    // 7: la vista pasa de "doble página, sí o no" a una, dos o libro.
+    "ALTER TABLE comics ADD COLUMN page_view TEXT;
+     UPDATE comics SET page_view = CASE double_page WHEN 1 THEN 'double' ELSE 'single' END
+         WHERE right_to_left IS NOT NULL;
+     ALTER TABLE comics DROP COLUMN double_page;",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.
@@ -105,7 +110,7 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<usize, LibraryError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Library;
+    use crate::{Library, PageView};
     use tempfile::TempDir;
 
     #[test]
@@ -132,6 +137,31 @@ mod tests {
         );
         assert_eq!(comics[0].details.series, "a", "se detectan sus datos");
         assert_eq!(Library::open(&file).unwrap().comics().unwrap(), comics);
+    }
+
+    #[test]
+    fn keeps_the_double_page_chosen_before_the_book_existed() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("kioku.db");
+        let old = Connection::open(&file).unwrap();
+        for step in &MIGRATIONS[..6] {
+            old.execute_batch(step).unwrap();
+        }
+        old.execute_batch(
+            "INSERT INTO comics (id, path, page, page_count, right_to_left, double_page, first_alone)
+             VALUES (1, 'C:/a.cbz', 0, 9, 1, 1, 0), (2, 'C:/b.cbz', 0, 9, 0, 0, 1);
+             INSERT INTO comics (id, path, page, page_count) VALUES (3, 'D:/c.cbz', 0, 9);
+             PRAGMA user_version = 6;",
+        )
+        .unwrap();
+        drop(old);
+
+        let library = Library::open(&file).unwrap();
+        let mode = |id| library.reading_mode(id).unwrap();
+        assert_eq!(mode(1).view, Some(PageView::Double));
+        assert!(mode(1).right_to_left && !mode(1).first_alone);
+        assert_eq!(mode(2).view, Some(PageView::Single));
+        assert_eq!(mode(3).view, None);
     }
 
     #[test]

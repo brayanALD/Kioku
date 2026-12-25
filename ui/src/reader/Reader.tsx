@@ -12,16 +12,20 @@ import {
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type MouseEvent } from "react";
 import { Choice } from "../controls/Choice";
 import { Switch } from "../controls/Switch";
-import { engine, type OpenedComic, type PageSize, type ReadingMode } from "../engine";
-import { FITS, useFit, usePageTransition, type Fit } from "../preferences";
+import { engine, pageUrl, type OpenedComic, type PageSize, type PageView, type ReadingMode } from "../engine";
+import { loadPage } from "../pageImages";
+import { FITS, turnsMove, useFit, usePageTransition, type Fit } from "../preferences";
 import type { ReaderSettings } from "../settings/settings";
 import { saveSettings, useSettings } from "../settings/store";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
-import { Panel, type PanelTab } from "./Panel";
+import { Panel, VIEW_NAMES, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
 import { buildSpreads } from "./spreads";
-import { canScroll, Stage } from "./Stage";
+import { BookView } from "./book/BookView";
+import type { LoadPage } from "./book/textures";
+import { canScroll } from "./gestures";
+import { Stage } from "./Stage";
 import { useZoom, ZOOM_STEP } from "./zoom";
 
 /** Franja de arriba y de abajo que muestra los controles al leer sin distracciones. */
@@ -51,12 +55,25 @@ export function Reader({ comic, onClose }: Props) {
   const { zoom, zoomBy, resetZoom } = useZoom(stage);
   const enterAtEnd = useRef(false);
 
-  const sizes = usePageSizes(comic.id, mode.doublePage);
-  const spreads = useMemo(() => buildSpreads(comic.pageCount, mode, sizes), [comic.pageCount, mode, sizes]);
+  const [bookFails, setBookFails] = useState(false);
+  const chosen = mode.view ?? settings.reader.view;
+  const view: PageView = chosen === "book" && bookFails ? "double" : chosen;
+  const paired = view !== "single";
+  const sizes = usePageSizes(comic.id, paired);
+  const spreads = useMemo(
+    () => buildSpreads(comic.pageCount, { paired, firstAlone: mode.firstAlone }, sizes),
+    [comic.pageCount, paired, mode.firstAlone, sizes],
+  );
   const position = spreads.findIndex((pages) => pages.includes(page));
   const spread = spreads[position] ?? [page];
   // Solo existen la vista actual y sus vecinas; el resto no ocupa memoria.
   const neighbors = [1, 2, -1].map((step) => spreads[position + step] ?? []);
+
+  const animated = turnsMove(transition);
+  const load = useCallback<LoadPage>(
+    (target, urgent, signal) => loadPage(pageUrl(comic.id, target), urgent, signal),
+    [comic.id],
+  );
 
   const saver = useMemo(
     () =>
@@ -95,6 +112,11 @@ export function Reader({ comic, onClose }: Props) {
       .saveMode(comic.id, next)
       .catch((reason) => setError(`No se pudo recordar el modo de lectura. ${reason}`));
   }
+
+  const changeView = (next: PageView) => {
+    resetZoom();
+    changeMode({ ...mode, view: next });
+  };
 
   function changeFit(next: Fit) {
     resetZoom();
@@ -149,7 +171,8 @@ export function Reader({ comic, onClose }: Props) {
       changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
       activity.show();
     },
-    doublePage: () => changeMode({ ...mode, doublePage: !mode.doublePage }),
+    doublePage: () => changeView(view === "double" ? "single" : "double"),
+    book: () => changeView(view === "book" ? "double" : "book"),
     direction: () => {
       changeMode({ ...mode, rightToLeft: !mode.rightToLeft });
       activity.show();
@@ -206,19 +229,39 @@ export function Reader({ comic, onClose }: Props) {
         if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
       }}
     >
-      <Stage
-        ref={stage}
-        openedId={comic.id}
-        spread={spread}
-        neighbors={neighbors}
-        rightToLeft={mode.rightToLeft}
-        fit={fit}
-        zoom={zoom}
-        transition={transition}
-        enterAtEnd={enterAtEnd}
-        onTurn={turn}
-        onZoom={zoomBy}
-      />
+      {view === "book" ? (
+        <BookView
+          ref={stage}
+          load={load}
+          spreads={spreads}
+          position={position}
+          sizes={sizes}
+          rightToLeft={mode.rightToLeft}
+          look={settings.book}
+          animated={animated}
+          zoom={zoom}
+          onTurn={turn}
+          onZoom={zoomBy}
+          onUnavailable={() => {
+            setBookFails(true);
+            setError("Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.");
+          }}
+        />
+      ) : (
+        <Stage
+          ref={stage}
+          openedId={comic.id}
+          spread={spread}
+          neighbors={neighbors}
+          rightToLeft={mode.rightToLeft}
+          fit={fit}
+          zoom={zoom}
+          animated={animated}
+          enterAtEnd={enterAtEnd}
+          onTurn={turn}
+          onZoom={zoomBy}
+        />
+      )}
 
       <header className="bar bar-top">
         <div className="bar-group surface">
@@ -226,30 +269,30 @@ export function Reader({ comic, onClose }: Props) {
           <h1 title={comic.title}>{comic.title}</h1>
         </div>
         <div className="bar-group surface">
-        <BarButton
-          icon={Bookmark}
-          filled={markedHere.length > 0}
-          label={markedHere.length > 0 ? "Marcada" : "Marcar"}
-          aria-pressed={markedHere.length > 0}
-          onClick={() => void toggleBookmark()}
-        />
-        <BarButton
-          icon={Images}
-          label="Páginas"
-          aria-expanded={panel === "pages"}
-          onClick={() => setPanel(panel === "pages" ? null : "pages")}
-        />
-        <BarButton
-          icon={SlidersHorizontal}
-          label="Ajustes"
-          aria-expanded={panel === "settings"}
-          onClick={() => setPanel(panel === "settings" ? null : "settings")}
-        />
-        <BarButton
-          icon={fullscreen ? Minimize : Maximize}
-          label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-          onClick={toggleFullscreen}
-        />
+          <BarButton
+            icon={Bookmark}
+            filled={markedHere.length > 0}
+            label={markedHere.length > 0 ? "Marcada" : "Marcar"}
+            aria-pressed={markedHere.length > 0}
+            onClick={() => void toggleBookmark()}
+          />
+          <BarButton
+            icon={Images}
+            label="Páginas"
+            aria-expanded={panel === "pages"}
+            onClick={() => setPanel(panel === "pages" ? null : "pages")}
+          />
+          <BarButton
+            icon={SlidersHorizontal}
+            label="Ajustes"
+            aria-expanded={panel === "settings"}
+            onClick={() => setPanel(panel === "settings" ? null : "settings")}
+          />
+          <BarButton
+            icon={fullscreen ? Minimize : Maximize}
+            label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+            onClick={toggleFullscreen}
+          />
         </div>
       </header>
       {panel && (
@@ -264,6 +307,10 @@ export function Reader({ comic, onClose }: Props) {
           onPage={goTo}
           mode={mode}
           onMode={changeMode}
+          view={view}
+          onView={changeView}
+          look={settings.book}
+          onLook={(book) => saveSettings({ ...settings, book })}
           fit={fit}
           onFit={changeFit}
           transition={transition}
@@ -275,46 +322,43 @@ export function Reader({ comic, onClose }: Props) {
       )}
       <footer className="bar bar-bottom">
         <div className="bar-group surface">
-        <input
-          type="range"
-          dir={mode.rightToLeft ? "rtl" : "ltr"}
-          aria-label="Página"
-          aria-valuetext={`Página ${shown} de ${comic.pageCount}`}
-          min={0}
-          max={lastPage}
-          disabled={lastPage === 0}
-          value={reached}
-          onChange={(event) => goTo(Number(event.target.value))}
-        />
-        <output>
-          {shown} / {comic.pageCount}
-        </output>
-        <Choice
-          label="Páginas a la vez"
-          value={mode.doublePage ? "two" : "one"}
-          options={[
-            ["one", "Una"],
-            ["two", "Dos"],
-          ]}
-          onChange={(value) => changeMode({ ...mode, doublePage: value === "two" })}
-        />
-        <Switch
-          className="bar-switch"
-          label="Manga"
-          checked={mode.rightToLeft}
-          onChange={(rightToLeft) => changeMode({ ...mode, rightToLeft })}
-        />
-        <div className="zoom" role="group" aria-label="Zoom">
-          <button className="button icon-only round" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
-            <ZoomOut />
-          </button>
-          <button className="button" title="Quitar el zoom" onClick={resetZoom}>
-            {Math.round(zoom * 100)} %
-          </button>
-          <button className="button icon-only round" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
-            <ZoomIn />
-          </button>
-        </div>
+          <input
+            type="range"
+            dir={mode.rightToLeft ? "rtl" : "ltr"}
+            aria-label="Página"
+            aria-valuetext={`Página ${shown} de ${comic.pageCount}`}
+            min={0}
+            max={lastPage}
+            disabled={lastPage === 0}
+            value={reached}
+            onChange={(event) => goTo(Number(event.target.value))}
+          />
+          <output>
+            {shown} / {comic.pageCount}
+          </output>
+          <Choice
+            label="Vista"
+            value={view}
+            options={VIEW_NAMES}
+            onChange={changeView}
+          />
+          <Switch
+            className="bar-switch"
+            label="Manga"
+            checked={mode.rightToLeft}
+            onChange={(rightToLeft) => changeMode({ ...mode, rightToLeft })}
+          />
+          <div className="zoom" role="group" aria-label="Zoom">
+            <button className="button icon-only round" aria-label="Alejar" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+              <ZoomOut />
+            </button>
+            <button className="button" title="Quitar el zoom" onClick={resetZoom}>
+              {Math.round(zoom * 100)} %
+            </button>
+            <button className="button icon-only round" aria-label="Acercar" onClick={() => zoomBy(ZOOM_STEP)}>
+              <ZoomIn />
+            </button>
+          </div>
         </div>
       </footer>
       {error && (

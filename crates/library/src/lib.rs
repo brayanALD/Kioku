@@ -17,7 +17,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 pub use collections::Collection;
 pub use fingerprint::{fingerprint, folder_fingerprint};
 pub use layouts::{Layout, Tile, TileSize, TileTarget};
-pub use reading::ReadingMode;
+pub use reading::{PageView, ReadingMode};
 pub use scan::{ScanResult, scan_folder};
 
 use details::{DETAILS, read_details};

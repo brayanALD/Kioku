@@ -8,6 +8,10 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Cuatro temas: Oscuro, Claro, Cristal oscuro y Cristal claro, que cambian sin reiniciar.
 - Pantalla de Configuración con vista previa: fondo de color editable, color de acento, relieve
   y animaciones.
+- Modo libro: las hojas se doblan y giran, con luz, sombras y papel ajustables.
+- Pantalla completa de la aplicación o solo del lector, en el monitor que elijas.
+- Lectura sin distracciones, y vista preferida para los cómics nuevos.
+- La ventana recuerda su tamaño y su sitio.
 - Vista Bento: tarjetas de seis tamaños que se arrastran, con varias distribuciones guardadas.
 
 ## 0.9.0

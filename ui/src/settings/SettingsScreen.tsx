@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Keyboard, LibraryBig, Monitor, Palette, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, FileText, Keyboard, LibraryBig, Monitor, Palette, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Choice } from "../controls/Choice";
 import { engine, type SavedLayout } from "../engine";
@@ -6,20 +6,22 @@ import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
 import { FITS, useFit, usePageTransition, usePreference } from "../preferences";
-import { FIT_NAMES, TRANSITION_OPTIONS } from "../reader/Panel";
+import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
+import { BookSection } from "./BookSection";
 import { ScreenSection } from "./ScreenSection";
-import type { Settings } from "./settings";
+import type { ReaderSettings, Settings } from "./settings";
 import { previewSettings, saveSettings, useSettings } from "./store";
 
-type Section = "appearance" | "library" | "reading" | "screen" | "shortcuts";
+type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts";
 
 const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["appearance", "Apariencia", Palette],
   ["library", "Biblioteca", LibraryBig],
-  ["reading", "Lectura", BookOpen],
+  ["reading", "Lectura", FileText],
+  ["book", "Libro", BookOpen],
   ["screen", "Pantalla", Monitor],
   ["shortcuts", "Atajos", Keyboard],
 ];
@@ -107,7 +109,8 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
           />
         )}
         {section === "library" && <LibrarySection />}
-        {section === "reading" && <Reading />}
+        {section === "reading" && <Reading reader={saved.reader} onChange={(reader) => change({ reader })} />}
+        {section === "book" && <BookSection look={saved.book} onChange={(book) => change({ book })} />}
         {section === "screen" && <ScreenSection reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "shortcuts" && <ShortcutSection />}
       </main>
@@ -156,13 +159,27 @@ function LibrarySection() {
   );
 }
 
-function Reading() {
+interface ReadingProps {
+  reader: ReaderSettings;
+  onChange: (reader: ReaderSettings) => void;
+}
+
+function Reading({ reader, onChange }: ReadingProps) {
   const [fit, setFit] = useFit();
   const [transition, setTransition] = usePageTransition();
   return (
     <section className="surface settings-card" aria-label="Lectura">
       <h2>Lectura</h2>
-      <p>Se aplica a todos los cómics. El sentido y las páginas a la vez se eligen en cada uno.</p>
+      <div className="settings-field">
+        <h3>Vista de los cómics nuevos</h3>
+        <Choice
+          label="Vista de los cómics nuevos"
+          value={reader.view}
+          options={VIEW_NAMES}
+          onChange={(view) => onChange({ ...reader, view })}
+        />
+        <p>En el lector puedes elegir otra para cada cómic. Los tomos de una misma carpeta la comparten.</p>
+      </div>
       <div className="settings-field">
         <h3>Ajuste de página</h3>
         <Choice

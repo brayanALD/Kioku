@@ -11,8 +11,10 @@ Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
   cuadrícula y lista.
 - **Apariencia:** temas Oscuro, Claro, Cristal oscuro y Cristal claro, con color de acento,
   fondo de color editable y relieve ajustable.
-- **Lector:** modo manga, doble página, zoom, pantalla completa, miniaturas, marcadores y
-  atajos configurables.
+- **Lector:** una página, dos o un libro que se hojea, con modo manga, zoom, miniaturas,
+  marcadores y atajos configurables.
+- **Libro:** hojas que se doblan al arrastrarlas, cuatro ambientes de luz y papel ajustable.
+- **Pantalla completa** en cualquier monitor, y lectura sin distracciones.
 - **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
 
 Está hecho con Rust, Tauri 2 y React.
@@ -80,14 +82,27 @@ tus series y tus colecciones.
 | Zoom | `+`, `-`, `0`, o `Ctrl` + rueda. Arrastra para moverte |
 | Cambiar el ajuste de página | `A` |
 | Una o dos páginas | `D` |
+| Modo libro | `L`. Arrastra una hoja para pasarla |
 | Modo manga | `M` |
 | Poner o quitar marcador | `B` |
 | Panel de páginas | `P` |
-| Pantalla completa | `F` o `F11` |
+| Leer sin distracciones | `S`. Los controles solo salen al acercarse a los bordes |
+| Pantalla completa | `F` o `F11`. En la biblioteca también funciona |
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
 En modo manga, `←` avanza. Las teclas se cambian en Configuración → Atajos. En la biblioteca,
 `Ctrl+F` busca sin distinguir acentos.
+
+## Modo libro
+
+La luz neutra muestra los colores exactos del cómic. Lámpara, Vela y Ventana los tiñen; puedes
+elegir cuánto en **Conservar los colores**. Las páginas apaisadas ocupan las dos caras.
+
+Si Windows tiene las animaciones reducidas, la hoja no gira sola: arrástrala, o elige **Suave**
+en Configuración → Lectura → Transición al pasar página.
+
+El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
+dos páginas a la vez.
 
 ## Desarrollo
 

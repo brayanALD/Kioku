@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ReadingMode } from "../engine";
-import { FITS, type Fit, type PageTransition } from "../preferences";
+import type { PageView, ReadingMode } from "../engine";
+import { FITS, turnsMove, type Fit, type PageTransition } from "../preferences";
+import { BookControls } from "./book/BookControls";
+import type { BookLook } from "./book/look";
 import { Choice } from "../controls/Choice";
 import { PageIndex } from "./PageIndex";
 import { ShortcutList } from "./ShortcutList";
@@ -15,6 +17,12 @@ export const FIT_NAMES: Record<Fit, string> = {
   height: "Alto",
   original: "Tamaño real",
 };
+
+export const VIEW_NAMES = [
+  ["single", "Una"],
+  ["double", "Dos"],
+  ["book", "Libro"],
+] as const satisfies readonly (readonly [PageView, string])[];
 
 export const TRANSITION_OPTIONS = [
   ["system", "Como el resto"],
@@ -33,6 +41,10 @@ interface Props {
   onPage: (page: number) => void;
   mode: ReadingMode;
   onMode: (mode: ReadingMode) => void;
+  view: PageView;
+  onView: (view: PageView) => void;
+  look: BookLook;
+  onLook: (look: BookLook) => void;
   fit: Fit;
   onFit: (fit: Fit) => void;
   transition: PageTransition;
@@ -68,7 +80,8 @@ export function Panel(props: Props) {
   );
 }
 
-function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props) {
+function Settings(props: Props) {
+  const { mode, onMode, view, onView, look, onLook, fit, onFit, transition, onTransition } = props;
   return (
     <div className="panel-body">
       <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
@@ -82,17 +95,9 @@ function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props)
           onChange={(value) => onMode({ ...mode, rightToLeft: value === "rtl" })}
         />
       </Field>
-      <Field title="Páginas a la vez">
-        <Choice
-          label="Páginas a la vez"
-          value={mode.doublePage ? "two" : "one"}
-          options={[
-            ["one", "Una"],
-            ["two", "Dos"],
-          ]}
-          onChange={(value) => onMode({ ...mode, doublePage: value === "two" })}
-        />
-        {mode.doublePage && (
+      <Field title="Vista">
+        <Choice label="Vista" value={view} options={VIEW_NAMES} onChange={onView} />
+        {view !== "single" && (
           <label className="check">
             <input
               type="checkbox"
@@ -103,14 +108,16 @@ function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props)
           </label>
         )}
       </Field>
-      <Field title="Ajuste de página" hint="Se aplica a todos los cómics.">
-        <Choice
-          label="Ajuste de página"
-          value={fit}
-          options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
-          onChange={onFit}
-        />
-      </Field>
+      {view !== "book" && (
+        <Field title="Ajuste de página" hint="Se aplica a todos los cómics.">
+          <Choice
+            label="Ajuste de página"
+            value={fit}
+            options={FITS.map((option) => [option, FIT_NAMES[option]] as const)}
+            onChange={onFit}
+          />
+        </Field>
+      )}
       <Field title="Transición al pasar página">
         <Choice
           label="Transición al pasar página"
@@ -118,7 +125,11 @@ function Settings({ mode, onMode, fit, onFit, transition, onTransition }: Props)
           options={TRANSITION_OPTIONS}
           onChange={onTransition}
         />
+        {view === "book" && !turnsMove(transition) && (
+          <p>La hoja no gira sola. Elige "Suave" para verla girar, o arrástrala.</p>
+        )}
       </Field>
+      {view === "book" && <BookControls look={look} onChange={onLook} />}
     </div>
   );
 }
