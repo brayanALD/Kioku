@@ -96,6 +96,14 @@ const MIGRATIONS: &[&str] = &[
     // 9: en una tira vertical, a qué altura de la página se quedó; y recorte de márgenes.
     "ALTER TABLE comics ADD COLUMN page_offset REAL NOT NULL DEFAULT 0;
      ALTER TABLE comics ADD COLUMN trim_margins INTEGER NOT NULL DEFAULT 0;",
+    // 10: orden de los cómics en cada colección, y si se ven en él (NULL: nadie los ha
+    // ordenado). Hasta ahora se guardaban por antigüedad.
+    "ALTER TABLE collections ADD COLUMN by_hand INTEGER;
+     ALTER TABLE collection_comics ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+     UPDATE collection_comics SET position =
+         (SELECT COUNT(*) FROM collection_comics AS other
+          WHERE other.collection_id = collection_comics.collection_id
+            AND other.comic_id < collection_comics.comic_id);",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.
@@ -226,6 +234,34 @@ mod tests {
         let manga = |id| library.reading_mode(id).unwrap().right_to_left;
         assert_eq!(manga(1), Some(true), "lo ya guardado se conserva");
         assert_eq!((manga(2), manga(3)), (None, None));
+    }
+
+    #[test]
+    fn collections_from_before_the_manual_order_keep_their_comics() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("kioku.db");
+        let old = Connection::open(&file).unwrap();
+        for step in &MIGRATIONS[..9] {
+            old.execute_batch(step).unwrap();
+        }
+        old.execute_batch(
+            "INSERT INTO comics (id, path, page_count)
+             VALUES (1, 'C:/a.cbz', 9), (2, 'C:/b.cbz', 9), (3, 'C:/c.cbz', 9);
+             INSERT INTO collections (id, name) VALUES (1, 'Verano'), (2, 'Terror');
+             INSERT INTO collection_comics VALUES (1, 3), (1, 1), (2, 2), (1, 2);
+             PRAGMA user_version = 9;",
+        )
+        .unwrap();
+        drop(old);
+
+        let library = Library::open(&file).unwrap();
+        let summary: Vec<_> = library
+            .collections()
+            .unwrap()
+            .into_iter()
+            .map(|collection| (collection.comics, collection.by_hand))
+            .collect();
+        assert_eq!(summary, [(vec![1, 2, 3], None), (vec![2], None)]);
     }
 
     #[test]

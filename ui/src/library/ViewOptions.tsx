@@ -1,8 +1,9 @@
 import { LibraryBig, Pencil, Trash2 } from "lucide-react";
+import { Choice } from "../controls/Choice";
 import { COVER_SIZE } from "../preferences";
-import type { Sort } from "./collection";
+import type { Order } from "./collection";
 import type { Suggestion } from "./search";
-import { SORT_OPTIONS } from "./views";
+import { SORT_OPTIONS, STANDING_OPTIONS, type Standing } from "./views";
 
 interface Props {
   /** Cuánto se ve. En el tablero, que mezcla cómics y series, es `null`. */
@@ -13,18 +14,26 @@ interface Props {
   everywhere: number;
   onEverywhere: () => void;
   /** `null` si el lugar tiene su propio orden. */
-  sort: Sort | null;
-  onSort: (sort: Sort) => void;
+  order: Order | null;
+  onOrder: (order: Order) => void;
+  /** Se ve una colección: se puede ordenar a mano. */
+  byHand: boolean;
+  /** Cómo se colocan los libros en la estantería; `null` en las demás vistas. */
+  standing: Standing | null;
+  onStanding: (standing: Standing) => void;
   /** `null` si las portadas no cambian de tamaño en esta vista. */
   size: number | null;
   onSize: (size: number) => void;
+  /** Se pueden arrastrar para ordenarlos. */
+  movable: boolean;
   /** Acciones de la colección que se está viendo. */
   collection: { onRename: () => void; onDelete: () => void } | null;
 }
 
 /** Resultado de la búsqueda, orden y tamaño de las portadas. */
 export function ViewOptions(props: Props) {
-  const { results, suggestions, onSuggestion, everywhere, onEverywhere, sort, onSort, size, onSize, collection } = props;
+  const { results, suggestions, onSuggestion, everywhere, onEverywhere, collection } = props;
+  const { order, onOrder, byHand, standing, onStanding, size, onSize, movable } = props;
   return (
     <div className="view-options">
       {results && (results.text !== "" || results.corrected) && (
@@ -59,18 +68,26 @@ export function ViewOptions(props: Props) {
             <Pencil />
             Renombrar
           </button>
-          <button className="chip" onClick={collection.onDelete}>
+          <button className="chip" title="Eliminar la colección. Sus cómics se quedan" onClick={collection.onDelete}>
             <Trash2 />
-            Eliminar colección
+            Eliminar
           </button>
         </>
       )}
-      {(sort || size !== null) && (
+      {(order || size !== null) && (
         <div className="view-order">
-          {sort && (
+          {standing && <Choice label="Libros" value={standing} options={STANDING_OPTIONS} onChange={onStanding} />}
+          {order && (
             <label>
               <span>Ordenar por</span>
-              <select className="select" aria-label="Ordenar por" value={sort} onChange={(event) => onSort(event.target.value as Sort)}>
+              <select
+                className="select"
+                aria-label="Ordenar por"
+                title={movable ? "Arrastra un cómic a su sitio, o muévelo con Ctrl y las flechas" : undefined}
+                value={order}
+                onChange={(event) => onOrder(event.target.value as Order)}
+              >
+                {byHand && <option value="manual">{movable ? "A mano: arrástralos" : "A mano"}</option>}
                 {SORT_OPTIONS.map(([name, text]) => (
                   <option key={name} value={name}>
                     {text}

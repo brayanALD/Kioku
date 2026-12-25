@@ -79,7 +79,10 @@ export interface Comic {
 export interface Collection {
   id: number;
   name: string;
+  /** En el orden dado a mano; los recién añadidos, al final. */
   comics: number[];
+  /** Se muestran en ese orden. `null` si nadie los ha ordenado. */
+  byHand: boolean | null;
 }
 
 /** Tamaño de una tarjeta Bento, de menor a mayor. */
@@ -179,6 +182,8 @@ export const engine = {
   deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
   addToCollection: (id: number, comics: number[]) => invoke<void>("add_to_collection", { id, comics }),
   removeFromCollection: (id: number, comics: number[]) => invoke<void>("remove_from_collection", { id, comics }),
+  /** Ordena una colección a mano. Con `null` deja de mostrarse así, pero conserva el orden. */
+  arrangeCollection: (id: number, order: number[] | null) => invoke<void>("arrange_collection", { id, order }),
   layouts: () => invoke<SavedLayout[]>("layouts"),
   /** Reemplaza la distribución `id`, o crea una si es `null`. Devuelve su número. */
   saveLayout: (id: number | null, layout: Layout) => invoke<number>("save_layout", { id, layout }),

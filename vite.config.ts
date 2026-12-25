@@ -12,6 +12,8 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     assetsInlineLimit: 0,
+    // Se lee del disco, no de Internet: partirlo no ahorra nada.
+    chunkSizeWarningLimit: 800,
     // Primeros motores con light-dark(). Con otros más antiguos se sustituye por
     // una versión que ignora el tema elegido en la aplicación.
     cssTarget: ["chrome123", "safari17.5"],

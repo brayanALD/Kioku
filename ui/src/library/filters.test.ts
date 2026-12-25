@@ -23,8 +23,8 @@ const comics = [
   comic(4, "Faro", { path: "C:/Vol. 4", details: { genre: "drama" } }),
 ];
 const collections: Collection[] = [
-  { id: 7, name: "Verano", comics: [1, 3, 4] },
-  { id: 8, name: "Terror", comics: [2] },
+  { id: 7, name: "Verano", comics: [1, 3, 4], byHand: null },
+  { id: 8, name: "Terror", comics: [2], byHand: null },
 ];
 const membership = membershipOf(collections);
 const ids = (filters: Filters) => applyFilters(comics, filters, membership).map(({ id }) => id);

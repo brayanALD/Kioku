@@ -9,7 +9,10 @@ use crate::{Library, LibraryError};
 pub struct Collection {
     pub id: i64,
     pub name: String,
+    /// En el orden que les dio la persona; los recién añadidos, al final.
     pub comics: Vec<i64>,
+    /// Se muestran en ese orden. `None` si nadie los ha ordenado.
+    pub by_hand: Option<bool>,
 }
 
 impl Library {
@@ -41,17 +44,19 @@ impl Library {
     pub fn collections(&self) -> Result<Vec<Collection>, LibraryError> {
         let mut collections = self
             .connection
-            .prepare_cached("SELECT id, name FROM collections ORDER BY id")?
+            .prepare_cached("SELECT id, name, by_hand FROM collections ORDER BY id")?
             .query_map([], |row| {
                 Ok(Collection {
                     id: row.get(0)?,
                     name: row.get(1)?,
                     comics: Vec::new(),
+                    by_hand: row.get(2)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
         let mut statement = self.connection.prepare_cached(
-            "SELECT comic_id FROM collection_comics WHERE collection_id = ?1 ORDER BY comic_id",
+            "SELECT comic_id FROM collection_comics WHERE collection_id = ?1
+             ORDER BY position, comic_id",
         )?;
         for collection in &mut collections {
             collection.comics = statement
@@ -107,9 +112,38 @@ impl Library {
         )
     }
 
+    /// Ordena una colección a mano, o deja de mostrarla así si no se indica un orden.
+    ///
+    /// El orden se conserva aunque deje de usarse. Los cómics que no se mencionan,
+    /// como uno añadido mientras tanto, quedan detrás.
+    pub fn arrange_collection(&self, id: i64, order: Option<&[i64]>) -> Result<(), LibraryError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        self.connection.execute(
+            "UPDATE collections SET by_hand = ?2 WHERE id = ?1",
+            params![id, order.is_some()],
+        )?;
+        if let Some(order) = order {
+            self.connection.execute(
+                "UPDATE collection_comics SET position = position + ?2 WHERE collection_id = ?1",
+                params![id, order.len() as i64],
+            )?;
+            let mut place = self.connection.prepare_cached(
+                "UPDATE collection_comics SET position = ?3
+                 WHERE collection_id = ?1 AND comic_id = ?2",
+            )?;
+            for (position, comic) in order.iter().enumerate() {
+                place.execute(params![id, comic, position as i64])?;
+            }
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
     fn insert_into_collection(&self, id: i64, comics: &[i64]) -> Result<(), LibraryError> {
         let mut statement = self.connection.prepare_cached(
-            "INSERT OR IGNORE INTO collection_comics (collection_id, comic_id) VALUES (?1, ?2)",
+            "INSERT OR IGNORE INTO collection_comics (collection_id, comic_id, position)
+             SELECT ?1, ?2, COALESCE(MAX(position) + 1, 0)
+             FROM collection_comics WHERE collection_id = ?1",
         )?;
         for comic in comics {
             statement.execute([id, *comic])?;
@@ -160,7 +194,8 @@ mod tests {
             [Collection {
                 id,
                 name: "Verano".into(),
-                comics: vec![a, b]
+                comics: vec![a, b],
+                by_hand: None,
             }]
         );
 
@@ -171,6 +206,38 @@ mod tests {
         library.delete_collection(id).unwrap();
         assert!(library.collections().unwrap().is_empty());
         assert_eq!(library.comics().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_collection_can_be_arranged_by_hand() {
+        let dir = TempDir::new().unwrap();
+        let (library, [a, b]) = library(&dir);
+        let c = library.add(Path::new("C:/c.cbz"), "c", 10).unwrap().0.id;
+        let summer = library.create_collection("Verano", &[a, b]).unwrap();
+        let other = library.create_collection("Terror", &[a, b]).unwrap();
+        let state = |id| {
+            let collections = library.collections().unwrap();
+            let found = collections.into_iter().find(|one| one.id == id).unwrap();
+            (found.comics, found.by_hand)
+        };
+
+        library.arrange_collection(summer, Some(&[b, a])).unwrap();
+        assert_eq!(state(summer), (vec![b, a], Some(true)));
+        assert_eq!(state(other), (vec![a, b], None), "las demás no cambian");
+
+        // Lo añadido va al final, aunque sea más antiguo que el resto.
+        library.remove_from_collection(summer, &[a]).unwrap();
+        library.add_to_collection(summer, &[c, a]).unwrap();
+        assert_eq!(state(summer).0, [b, c, a]);
+
+        // Un cómic que no se mencionó queda detrás, y uno ajeno no entra.
+        library
+            .arrange_collection(summer, Some(&[a, 999, b]))
+            .unwrap();
+        assert_eq!(state(summer).0, [a, b, c]);
+
+        library.arrange_collection(summer, None).unwrap();
+        assert_eq!(state(summer), (vec![a, b, c], Some(false)));
     }
 
     #[test]

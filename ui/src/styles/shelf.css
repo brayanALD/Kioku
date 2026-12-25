@@ -1,0 +1,331 @@
+/* Estantería: baldas con libros de canto y de frente. */
+.shelf-row {
+  position: absolute;
+  inset: 0 0 auto;
+  list-style: none;
+}
+
+/*
+ * En pantalla hay cientos de lomos y al desplazar se pintan todos: aquí no hay sombras
+ * desenfocadas ni transparencias de grupo. Con ellas, la lista iba a tirones.
+ */
+
+/* Fondo del mueble: más oscuro bajo la balda de arriba y junto a los libros. */
+.shelf-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--plank);
+  background: linear-gradient(
+    color-mix(in srgb, var(--dark) 60%, transparent),
+    transparent 24px,
+    color-mix(in srgb, var(--dark) 55%, transparent)
+  );
+}
+
+.shelf-row:first-of-type::before {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--dark) 55%, transparent));
+}
+
+.shelf-row::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--plank);
+  border: 1px solid var(--control-line);
+  border-top-color: color-mix(in srgb, var(--ink) 30%, var(--control-line));
+  border-radius: 3px 3px 8px 8px;
+  background: linear-gradient(var(--control-top), var(--control-bottom));
+}
+
+/* Nombre de cada grupo, en el canto de la balda. */
+.shelf-label {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  height: var(--plank);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: var(--plank);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.shelf-label {
+  cursor: pointer;
+}
+
+button.shelf-label:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shelf-label small {
+  margin-left: 0.375rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.volume {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.volume:is(:hover, :focus-within) {
+  z-index: 2;
+}
+
+.volume-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform calc(180ms * var(--pace)) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.volume:is(:hover, :focus-within) .volume-open {
+  transform: translateY(-10px);
+}
+
+.volume-open:focus-visible {
+  outline-offset: 2px;
+}
+
+.volume:is([data-selected], [data-picked]) .volume-open {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* De frente: el lomo a un lado y el canto de las hojas al otro. */
+.volume-front {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--cloth);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%), 5px 0 0 -1px var(--paper-edge), 6px 0 0 -1px var(--paper-edge-dark),
+    10px 0 0 -2px rgb(0 0 0 / 28%);
+}
+
+.volume-front :is(img, .small-image) {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: inherit;
+}
+
+.volume-front .cover-fallback {
+  color: #fffaf0;
+}
+
+.volume-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 26%),
+    rgb(0 0 0 / 26%) 2.4%,
+    rgb(255 255 255 / 12%) 4.4%,
+    transparent 9%,
+    transparent 82%,
+    rgb(0 0 0 / 16%)
+  );
+}
+
+/* Cinta que marca por dónde vas: baja según lo leído. */
+.ribbon {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  right: 9%;
+  width: 10px;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-solid) 40%, var(--accent-deep));
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+}
+
+.front-read {
+  position: absolute;
+  z-index: 1;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  padding: 0.25rem;
+  border-radius: 50%;
+  background: rgb(14 14 18 / 86%);
+  color: #fff;
+}
+
+:is(.front-read, .spine-read) .lucide {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  stroke-width: 3;
+}
+
+.volume-spine {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0 10px;
+  border-top: 3px solid var(--cloth-light);
+  border-radius: 4px 4px 2px 2px;
+  /* El brillo del lomo es una imagen de un punto de alto: pintarla cuesta mucho menos que un degradado. */
+  background: var(--cloth) url("../library/shelf/spine.png") 0 0 / 100% 100%;
+  color: #fffaf0;
+}
+
+.volume-spine::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 1px;
+  background: var(--cloth-light);
+}
+
+/* Se lee de abajo arriba, como en los tomos en español. */
+.spine-name {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.volume-spine strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.spine-read {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  display: grid;
+  color: var(--ink-soft);
+  translate: -50% 0;
+}
+
+/* El lomo sube al señalarlo: su marca se aparta para no quedar debajo. */
+.volume:is(:hover, :focus-within) .spine-read {
+  opacity: 0;
+}
+
+/* Portada que asoma junto al lomo señalado. */
+.volume-peek {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: calc(100% + 8px);
+  display: grid;
+  gap: 8px;
+  width: 140px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--paper);
+  pointer-events: none;
+  animation: appear calc(140ms * var(--pace)) 180ms backwards;
+}
+
+.volume-peek[data-side="left"] {
+  right: calc(100% + 8px);
+  left: auto;
+}
+
+.volume-peek .cover {
+  border-radius: 8px;
+}
+
+.volume-peek > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.volume-peek small {
+  display: block;
+  color: var(--ink-soft);
+}
+
+/* En un lomo estrecho, la casilla va encima y centrada. */
+.shelves .pick {
+  top: auto;
+  bottom: 6px;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  translate: -50% 0;
+}
+
+.volume[data-as="cover"] .pick {
+  bottom: 8px;
+  left: 8px;
+  width: 30px;
+  height: 30px;
+  translate: none;
+}
+
+.volume:is(:hover, :focus-within) .pick {
+  opacity: 1;
+}
+
+/* Ordenar a mano. */
+[data-movable] :is(.comic-open, .volume-open) {
+  cursor: grab;
+}
+
+[data-held] {
+  opacity: 0.35;
+}
+
+.gap-mark {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.gap-mark::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 4px;
+  background: var(--accent);
+}

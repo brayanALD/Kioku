@@ -13,7 +13,7 @@ const comics = [
   ),
   comic(20, "Robot Jardinero", { title: "Robot Jardinero Vol. 2 #1-10", path: "C:/r.pdf", details: { author: "Ibáñez", number: "1-10" } }),
 ];
-const membership = membershipOf([{ id: 1, name: "Para el verano", comics: [20] }]);
+const membership = membershipOf([{ id: 1, name: "Para el verano", comics: [20], byHand: null }]);
 const ids = (query: string) => search(comics, query, membership).comics.map(({ id }) => id);
 
 describe("búsqueda", () => {

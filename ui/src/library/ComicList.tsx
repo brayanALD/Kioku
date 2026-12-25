@@ -4,6 +4,7 @@ import { isFinished, readingDay, readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import type { Group } from "./places";
 import type { Picker } from "./selection";
+import type { Reorder } from "./useReorder";
 import { VirtualGrid, type View } from "./VirtualGrid";
 
 interface ListProps {
@@ -18,6 +19,7 @@ interface ListProps {
 interface ComicListProps extends ListProps {
   comics: Comic[];
   alphabetical: boolean;
+  onMove: Reorder | null;
   /** Añade el día de la última lectura. */
   showDay: boolean;
   selectedId: number | null;

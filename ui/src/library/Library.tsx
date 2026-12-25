@@ -10,7 +10,7 @@ import { automaticTiles, board, comicContents, contentOf, flow, groupContents, r
 import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
 import { OrganizerPanel, tileOf, TileToolbar } from "./bento/Organizer";
 import { useLayouts } from "./bento/useLayouts";
-import { SORTS } from "./collection";
+import { arrange, SORTS, type Order } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
 import { Empty, EmptyPlace } from "./Empty";
@@ -19,15 +19,19 @@ import { filtersKey, hasFilters, NO_FILTERS, toggleFilter } from "./filters";
 import { ImportStatus, type ImportState } from "./ImportStatus";
 import { LostComic } from "./LostComic";
 import { NameDialog } from "./NameDialog";
+import { moveBefore } from "./order";
 import { comicsIn, FIELDS, groupBy, placeKey, type Place } from "./places";
 import { useSelection } from "./selection";
 import { SelectionBar } from "./SelectionBar";
+import { shelfGroups } from "./shelf/groups";
+import { Shelf } from "./shelf/Shelf";
 import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import type { LibraryData } from "./useLibrary";
 import { useShown } from "./useShown";
 import { ViewOptions } from "./ViewOptions";
-import { VIEWS } from "./views";
+import type { Reorder } from "./useReorder";
+import { STANDINGS, VIEWS } from "./views";
 
 /** Diálogo abierto: crear una colección con unos cómics, o renombrar una. */
 type Naming = { kind: "create"; comics: number[] } | { kind: "rename"; collection: Collection };
@@ -59,6 +63,7 @@ export function Library(props: Props) {
   const [sort, setSort] = usePreference("sort", SORTS);
   const [view, setView] = usePreference("view", VIEWS);
   const [size, setSize] = useCoverSize();
+  const [standing, setStanding] = usePreference("standing", STANDINGS);
   const selection = useSelection();
   const searchBox = useRef<HTMLInputElement>(null);
 
@@ -106,13 +111,16 @@ export function Library(props: Props) {
       ? { kind: "all" }
       : navigation.place;
   const everything = comics ?? NO_COMICS;
+  const collection = place.kind === "collection" ? collections.find(({ id }) => id === place.id) : undefined;
+  const order: Order = collection?.byHand ? "manual" : sort;
   const { key, searching, narrowed, corrected, membership, pool, shown, groups, everywhere, suggestions } = useShown({
     comics: everything,
     collections,
     place,
     query,
     filters,
-    sort,
+    order,
+    byHand: collection?.comics ?? NO_IDS,
   });
   // Cambiar de lugar empieza otra selección; buscar o filtrar en el mismo, no.
   const { clear: unselect } = selection;
@@ -122,6 +130,10 @@ export function Library(props: Props) {
     [everything, selection.ids],
   );
   const shelf = useMemo(() => readShelf(comics ?? [], collections), [comics, collections]);
+  const standingGroups = useMemo(
+    () => (view === "shelf" ? shelfGroups({ place, groups, shown, order, narrowed }) : []),
+    [view, key, groups, shown, order, narrowed],
+  );
   const layouts = useLayouts(shelf, () => automaticTiles(shelf, columns.current));
   const { layout } = layouts;
   /** El tablero de la biblioteca, el único que se puede organizar. */
@@ -183,7 +195,6 @@ export function Library(props: Props) {
   const running = importing?.kind === "running";
   const message = openError ?? error;
   const lostComic = comics.find(({ id }) => id === lost);
-  const collection = place.kind === "collection" ? collections.find(({ id }) => id === place.id) : undefined;
   const showGroups = groups !== null;
   const title = placeName(place, collection);
   const parent = parentOf(place);
@@ -213,7 +224,7 @@ export function Library(props: Props) {
   const bento = (
     <BentoGrid
       // Otro lugar o disposición empieza desde arriba.
-      key={onBoard ? `tablero-${stop}` : `${stop}-${key}-${sort}`}
+      key={onBoard ? `tablero-${stop}` : `${stop}-${key}-${order}`}
       build={build}
       cell={onBoard && layout ? layout.cell : DEFAULTS.cell}
       gap={onBoard && layout ? layout.gap : DEFAULTS.gap}
@@ -238,6 +249,30 @@ export function Library(props: Props) {
       }
     />
   );
+
+  /** Con algo buscado o filtrado, los huecos entre dos cómics no se sabría qué significan. */
+  const onMove: Reorder | null =
+    collection?.byHand && !narrowed
+      ? (index, before) => {
+          const moved = shown[index]?.id;
+          if (moved === undefined) return Promise.resolve();
+          // Arrastrar uno de los elegidos se los lleva a todos.
+          const all = selection.ids.has(moved) ? [...selection.ids] : [moved];
+          return change(engine.arrangeCollection(collection.id, moveBefore(collection.comics, all, shown[before]?.id ?? null)));
+        }
+      : null;
+
+  function changeOrder(next: Order) {
+    scrollOffset.current = 0;
+    if (next !== "manual") {
+      setSort(next);
+      if (collection?.byHand) void change(engine.arrangeCollection(collection.id, null));
+    } else if (collection) {
+      // La primera vez se parte de lo que se está viendo; después, de lo que ya se ordenó.
+      const start = collection.byHand === null ? ids(arrange(comicsIn(place, everything, collections), sort)) : collection.comics;
+      void change(engine.arrangeCollection(collection.id, start));
+    }
+  }
 
   const list = {
     view: view === "list" ? ("list" as const) : ("grid" as const),
@@ -431,10 +466,14 @@ export function Library(props: Props) {
               }
               everywhere={narrowed && place.kind !== "all" && everywhere > shown.length && count > 0 ? everywhere : 0}
               onEverywhere={seeEverywhere}
-              sort={onBoard || showGroups || place.kind === "recent" || count === 0 ? null : sort}
-              onSort={(name) => restartScroll(() => setSort(name))}
-              size={view === "grid" && count > 0 ? size : null}
+              order={onBoard || showGroups || place.kind === "recent" || count === 0 ? null : order}
+              onOrder={changeOrder}
+              byHand={collection !== undefined}
+              standing={view === "shelf" && count > 0 ? standing : null}
+              onStanding={(next) => restartScroll(() => setStanding(next))}
+              size={(view === "grid" || view === "shelf") && count > 0 ? size : null}
               onSize={setSize}
+              movable={onMove !== null && view !== "bento" && count > 1}
               collection={
                 collection && !narrowed
                   ? { onRename: () => setNaming({ kind: "rename", collection }), onDelete: () => setDeleting(true) }
@@ -453,6 +492,23 @@ export function Library(props: Props) {
               />
             ) : view === "bento" ? (
               bento
+            ) : view === "shelf" ? (
+              <Shelf
+                key={`${stop}-${key}-${order}-${standing}`}
+                groups={standingGroups}
+                standing={standing}
+                size={size}
+                onSize={setSize}
+                picker={selection.picker}
+                alphabetical={standingGroups.length > 1}
+                onMove={onMove}
+                scrollOffset={scrollOffset}
+                restartKey={restartKey}
+                selectedId={selectedId}
+                onOpen={onOpen}
+                onDetails={setSelectedId}
+                onPlace={(next) => goTo(next)}
+              />
             ) : groups && place.kind === "groups" ? (
               <GroupList
                 key={`${stop}-${key}-${view}`}
@@ -463,10 +519,11 @@ export function Library(props: Props) {
             ) : (
               <ComicList
                 // Otra disposición empieza desde arriba.
-                key={`${stop}-${key}-${sort}-${view}`}
+                key={`${stop}-${key}-${order}-${view}`}
                 {...list}
                 comics={shown}
-                alphabetical={sort === "title" && place.kind !== "recent"}
+                alphabetical={order === "title" && place.kind !== "recent"}
+                onMove={onMove}
                 showDay={place.kind === "recent"}
                 selectedId={selectedId}
                 onOpen={onOpen}
@@ -521,6 +578,7 @@ export function Library(props: Props) {
 }
 
 const NO_COMICS: Comic[] = [];
+const NO_IDS: number[] = [];
 const ids = (comics: Comic[]) => comics.map((comic) => comic.id);
 
 function describeResults(count: number, groups: boolean): string {

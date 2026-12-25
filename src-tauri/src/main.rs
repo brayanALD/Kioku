@@ -118,6 +118,7 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::delete_collection,
             commands::add_to_collection,
             commands::remove_from_collection,
+            commands::arrange_collection,
             layouts::layouts,
             layouts::save_layout,
             layouts::delete_layout,

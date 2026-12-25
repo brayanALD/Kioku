@@ -89,9 +89,9 @@ describe("cambios", () => {
 
 describe("contenido", () => {
   const collections: Collection[] = [
-    { id: 1, name: "Verano", comics: [1, 2, 3] },
-    { id: 2, name: "Vacía", comics: [] },
-    { id: 3, name: "Tren", comics: [4] },
+    { id: 1, name: "Verano", comics: [1, 2, 3], byHand: null },
+    { id: 2, name: "Vacía", comics: [], byHand: null },
+    { id: 3, name: "Tren", comics: [4], byHand: null },
   ];
   const library = (count: number) =>
     Array.from({ length: count }, (_, index) =>

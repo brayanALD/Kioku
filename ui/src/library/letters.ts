@@ -1,4 +1,5 @@
 // Salto por letra en listas ordenadas por nombre.
+import { useRef } from "react";
 import { plain } from "./places";
 
 /** Con pocos elementos, desplazarse ya es rápido. */
@@ -20,6 +21,22 @@ export function lettersOf(names: readonly string[]): { letter: string; index: nu
     if (!letters.has(letter)) letters.set(letter, index);
   });
   return letters.size < MIN_LETTERS ? [] : [...letters].map(([letter, index]) => ({ letter, index }));
+}
+
+/** Pausa tras la que una letra empieza una palabra nueva. */
+const TYPING_MS = 800;
+
+/** Ir a un elemento escribiendo el principio de su nombre. */
+export function useTyping(names: readonly string[]) {
+  const typed = useRef({ text: "", at: 0 });
+  return (key: string, index: number): number | null => {
+    if (!/^[\p{L}\p{N}]$/u.test(key)) return null;
+    const now = performance.now();
+    const text = now - typed.current.at < TYPING_MS ? typed.current.text + key : key;
+    typed.current = { text, at: now };
+    const found = indexTyped(names, text, index);
+    return found < 0 ? null : found;
+  };
 }
 
 /** Siguiente elemento que empieza por lo escrito, o -1. Repetir una letra recorre los suyos. */

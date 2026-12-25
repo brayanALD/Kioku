@@ -2,6 +2,8 @@ import type { Comic } from "../engine";
 
 export const SORTS = ["title", "added", "read"] as const;
 export type Sort = (typeof SORTS)[number];
+/** Una colección también se puede ordenar a mano. */
+export type Order = Sort | "manual";
 
 export const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 

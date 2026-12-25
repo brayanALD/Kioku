@@ -90,6 +90,12 @@ export function useRoving(list: RefObject<HTMLElement | null>, { rendered, move,
   });
 
   return {
+    /** Lleva el teclado a un elemento, aunque aún no exista. */
+    focus(index: number) {
+      waiting.current = true;
+      setActive(index);
+      reveal(index);
+    },
     tabIndex: (index: number) => (index === stop ? 0 : -1),
     handlers: {
       onFocus({ target }: FocusEvent<HTMLElement>) {

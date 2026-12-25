@@ -164,10 +164,12 @@ pub struct ComicSummary {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CollectionSummary {
     id: i64,
     name: String,
     comics: Vec<i64>,
+    by_hand: Option<bool>,
 }
 
 impl From<Collection> for CollectionSummary {
@@ -176,6 +178,7 @@ impl From<Collection> for CollectionSummary {
             id: collection.id,
             name: collection.name,
             comics: collection.comics,
+            by_hand: collection.by_hand,
         }
     }
 }
@@ -373,6 +376,18 @@ pub fn remove_from_collection(
 ) -> Result<(), String> {
     with_library(&state, |library| {
         library.remove_from_collection(id, &comics)
+    })
+}
+
+/// Ordena una colección a mano, o deja de mostrarla así si no llega ningún orden.
+#[tauri::command(async)]
+pub fn arrange_collection(
+    state: State<'_, AppState>,
+    id: i64,
+    order: Option<Vec<i64>>,
+) -> Result<(), String> {
+    with_library(&state, |library| {
+        library.arrange_collection(id, order.as_deref())
     })
 }
 

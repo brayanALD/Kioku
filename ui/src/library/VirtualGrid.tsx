@@ -1,10 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { COVER_SIZE } from "../preferences";
-import { indexTyped, lettersOf } from "./letters";
+import { lettersOf, useTyping } from "./letters";
 import { PickBox } from "./PickBox";
-import { moveInGrid, useRoving } from "./roving";
+import { moveInGrid, useRoving, type Box } from "./roving";
 import { press, spacePicks, type Picker } from "./selection";
+import { useReorder, type Reorder } from "./useReorder";
 
 export type View = "grid" | "list";
 
@@ -13,8 +14,6 @@ const CARD_TEXT_HEIGHT = 74;
 const LIST_ROW_HEIGHT = 88;
 /** Ancho que cubre bien la portada normal, en píxeles de pantalla. */
 const COVER_PIXELS = 440;
-/** Pausa tras la que una letra empieza una palabra nueva. */
-const TYPING_MS = 800;
 
 /** Lo que cada elemento necesita para dibujarse dentro de la lista. */
 export interface Slot {
@@ -44,6 +43,8 @@ interface Props<T> {
   /** Está en orden alfabético: se puede saltar por letra. */
   alphabetical: boolean;
   picker: Picker;
+  /** Se ordena a mano: arrastrando, o con Ctrl y las flechas. */
+  onMove?: Reorder | null;
   scrollOffset: RefObject<number>;
   /** Al cambiar, la lista vuelve al principio sin crearse de nuevo. */
   restartKey?: string;
@@ -52,7 +53,7 @@ interface Props<T> {
 /** Solo crea en pantalla las filas visibles: así miles de cómics no pesan. */
 export function VirtualGrid<T>(props: Props<T>) {
   const { items, itemKey, itemName, itemComics, onOpen, isSelected, render, view, size, picker } = props;
-  const { alphabetical, scrollOffset, restartKey } = props;
+  const { alphabetical, onMove = null, scrollOffset, restartKey } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const { width } = useContentSize(scroller);
 
@@ -117,26 +118,37 @@ export function VirtualGrid<T>(props: Props<T>) {
   const names = useMemo(() => items.map(itemName), [items]);
   const letters = useMemo(() => (alphabetical ? lettersOf(names) : []), [alphabetical, names]);
 
-  const typed = useRef({ text: "", at: 0 });
-  function typeAhead(key: string, index: number): number | null {
-    if (!/^[\p{L}\p{N}]$/u.test(key)) return null;
-    const now = performance.now();
-    const text = now - typed.current.at < TYPING_MS ? typed.current.text + key : key;
-    typed.current = { text, at: now };
-    const found = indexTyped(names, text, index);
-    return found < 0 ? null : found;
-  }
-
+  const typed = useTyping(names);
+  const move = (key: string, index: number) =>
+    moveInGrid(key, index, {
+      count: items.length,
+      columns,
+      rows: Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight)),
+    });
   const roving = useRoving(list, {
     rendered,
-    move: (key, index) =>
-      moveInGrid(key, index, {
-        count: items.length,
-        columns,
-        rows: Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight)),
-      }) ?? typeAhead(key, index),
+    move: (key, index) => move(key, index) ?? typed(key, index),
     reveal: (index) => rows.scrollToIndex(Math.floor(index / columns)),
     onExtend: (index) => picker.extend(comics, index),
+  });
+
+  const step = cardWidth + GAP;
+  const reorder = useReorder({
+    onMove,
+    scroller,
+    list,
+    move,
+    focus: roving.focus,
+    gapAt(x, y) {
+      if (view === "list") {
+        const before = Math.min(Math.max(Math.round(y / rowHeight), 0), items.length);
+        return { before, mark: { x: 0, y: before * rowHeight, width, height: 0 } };
+      }
+      const row = Math.min(Math.max(Math.floor(y / rowHeight), 0), Math.floor((items.length - 1) / columns));
+      const column = Math.min(Math.max(Math.round(x / step), 0), columns);
+      const before = Math.min(row * columns + column, items.length);
+      return { before, mark: { x: (before - row * columns) * step - GAP / 2, y: row * rowHeight, width: 0, height: rowHeight - GAP } };
+    },
   });
 
   /** Lleva una letra al principio de la zona visible. */
@@ -153,7 +165,16 @@ export function VirtualGrid<T>(props: Props<T>) {
           if (restored.current) scrollOffset.current = event.currentTarget.scrollTop;
         }}
       >
-        <ul ref={list} className={`comics comics-${view}`} style={{ height: rows.getTotalSize() }} {...roving.handlers}>
+        <ul
+          ref={list}
+          className={`comics comics-${view}`}
+          data-movable={onMove ? true : undefined}
+          style={{ height: rows.getTotalSize() }}
+          {...roving.handlers}
+          {...reorder.handlers}
+          onKeyDown={(event) => reorder.onKeyDown(event) || roving.handlers.onKeyDown(event)}
+        >
+          {reorder.held?.gap && <GapMark {...reorder.held.gap.mark} />}
           {visible.flatMap((row) =>
             items.slice(row.index * columns, (row.index + 1) * columns).map((item, column) => {
               const index = row.index * columns + column;
@@ -163,6 +184,7 @@ export function VirtualGrid<T>(props: Props<T>) {
                   key={itemKey(item)}
                   data-index={index}
                   data-picked={picked === "none" ? undefined : picked}
+                  data-held={reorder.held?.index === index || undefined}
                   className={isSelected?.(item) ? "comic selected" : "comic"}
                   style={{
                     width: cardWidth,
@@ -195,6 +217,11 @@ export function VirtualGrid<T>(props: Props<T>) {
     </div>
   );
 }
+
+/** Sitio en el que quedará lo que se arrastra. */
+export const GapMark = ({ x, y, width, height }: Box) => (
+  <li className="gap-mark" aria-hidden="true" style={{ transform: `translate(${x}px, ${y}px)`, width, height }} />
+);
 
 /** Medidas útiles del elemento, sin sus márgenes interiores. */
 export function useContentSize(element: RefObject<HTMLElement | null>) {
