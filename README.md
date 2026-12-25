@@ -106,11 +106,27 @@ aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos.
 | Adelante | `Alt + →` o el otro botón lateral |
 | Subir un nivel, o cerrar lo que esté abierto | `Esc` |
 | Buscar en lo que se está viendo | `Ctrl + F` |
-| Recorrer los cómics | Flechas, `Inicio`, `Fin`, `Re Pág` y `Av Pág` |
+| Recorrer los cómics | Flechas, `Inicio`, `Fin`, `Re Pág` y `Av Pág`; una letra salta a su inicial |
+| Elegir varios | `Ctrl + clic`, `Mayús + clic`, `Espacio`, o `Ctrl + A` para todos |
+| Tamaño de las portadas | `Ctrl` + rueda en la cuadrícula |
 | Ver los detalles de un cómic | Clic derecho o la tecla de menú |
 | Deshacer un cambio en Configuración | `Ctrl + Z` |
 
-Atrás y Adelante recuerdan la sección, la búsqueda y la altura a la que estabas.
+Atrás y Adelante recuerdan la sección, la búsqueda, los filtros y la altura a la que estabas.
+
+## Encontrar y organizar
+
+Encima de los cómics están los filtros: **Sin leer**, **En curso**, **Leídos** y **Favoritos**.
+En **Más filtros** hay formato, sentido, colección, serie, autor, editorial y género. Se
+combinan entre sí y con la búsqueda, y cada uno dice cuántos cómics quedarían.
+
+La búsqueda mira todos los datos, las colecciones y el nombre del archivo, sin distinguir
+acentos. Un número es ese número: "faro 5" no encuentra el 15. Si no hay nada, corrige las
+erratas y te dice qué ha buscado.
+
+Al elegir varios cómics, o series enteras, puedes marcarlos como leídos, añadirlos a una
+colección, corregir la serie, el autor, la editorial o el género, cambiar su sentido de lectura
+o quitarlos de la biblioteca. Los archivos nunca se tocan.
 
 ## Modo libro
 

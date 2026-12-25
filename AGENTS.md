@@ -73,8 +73,10 @@ de forma sencilla y en español.
   React. La posición es absoluta para dibujar solo las tarjetas visibles.
 - Las distribuciones Bento guardan solo las tarjetas elegidas; el resto de la biblioteca se
   reparte solo. Van en SQLite para que se vayan con su cómic o su colección.
-- Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
-  lista completa que ya tiene; Rust solo guarda los cambios.
+- Buscar (`search.ts`), filtrar (`filters.ts`), agrupar y ordenar ocurre en la interfaz, en
+  `ui/src/library`, sobre la lista completa que ya tiene; Rust solo guarda los cambios.
+- Un filtro nuevo es un criterio más en `filters.ts`: el panel y los recuentos salen solos.
+- Las acciones sobre cómics reciben una lista y se guardan todas o ninguna (`for_each`).
 - El orden de los tomos está en `ui/src/library/series.ts`. Si no está claro, no propone nada.
 - Se cambia de lugar siempre a través de `navigation`: así Atrás recupera la búsqueda y la
   posición. Quien use `Esc` llama a `preventDefault`, para que no suba además un nivel.

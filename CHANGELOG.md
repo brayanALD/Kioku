@@ -9,7 +9,13 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Abre PDF de varios GB sin cargarlos en memoria.
 - Al terminar un tomo ofrece el siguiente; también se cambia de tomo desde la barra.
 - Atrás y Adelante en toda la aplicación, con teclado, ratón y botones.
+- Filtros por estado, favoritos, formato, sentido, colección, serie, autor, editorial y género,
+  que se combinan y dicen cuántos cómics quedarían.
 - La búsqueda se hace en la sección que se está viendo y se puede ampliar a toda la biblioteca.
+  Corrige erratas, propone filtros y distingue el número 5 del 15.
+- Se pueden elegir varios cómics o series y cambiarlos a la vez.
+- Tamaño de portada ajustable y salto por letra en las listas largas.
+- Las tiras verticales tienen una portada legible.
 - Los controles del lector ya no tapan la página. Un clic en el centro los aparta.
 - El ajuste de página se ve y se cambia en la barra.
 - La lupa es una lente que sigue al ratón.

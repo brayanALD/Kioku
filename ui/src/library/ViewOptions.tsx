@@ -27,7 +27,7 @@ export function ViewOptions(props: Props) {
   const { results, suggestions, onSuggestion, everywhere, onEverywhere, sort, onSort, size, onSize, collection } = props;
   return (
     <div className="view-options">
-      {results && (
+      {results && (results.text !== "" || results.corrected) && (
         <p className="results" role="status">
           {results.corrected && (
             <span>

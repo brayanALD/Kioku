@@ -3,8 +3,8 @@
 Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
 commit `0b94f90`) y de la comparación con Folio.
 
-**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fase 2
-terminada; resultados en la sección 10. Siguiente: Fase 3.
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fases 2 y 3
+terminadas; resultados en las secciones 10 y 11. Siguiente: Fase 4.
 
 ## 1. Cómo se ha comprobado
 
@@ -121,7 +121,7 @@ Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la 
 | P18 | Teclado | `VirtualGrid.tsx`, `ComicList.tsx`, `BentoGrid.tsx` | Una parada de Tab por lista y flechas dentro | Baja | M | 2 | Resuelto |
 | P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Resuelto |
 | P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Aviso hecho; revisión en la 6 |
-| N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 4 | Pendiente |
+| N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 3 | Resuelto |
 | P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Pendiente |
 | P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Pendiente |
 
@@ -266,3 +266,29 @@ sobre una copia de una biblioteca real de 217. Pruebas automáticas: 86 de Rust 
 Sin comprobar: desconectar una memoria USB con un PDF abierto (hay una prueba que lo simula
 cerrando el proceso lector), el diálogo de «Localizar» manejado a mano, y un ratón con botones
 laterales físicos.
+
+## 11. Resultados de la Fase 3
+
+- **Filtros:** estado, favoritos, sentido, formato, colección, serie, autor, editorial y género.
+  Dentro de un criterio se suman y entre criterios se cruzan. Cada valor dice cuántos cómics
+  quedarían. Siguen puestos al cambiar de sección y Atrás los recupera.
+- **Búsqueda:** mira también colecciones, formato y sentido; trata los números como números; corrige
+  erratas solo si no hay nada, y propone filtros por nombre.
+- **Selección múltiple:** Ctrl, Mayús, Espacio y Ctrl + A, sobre cómics o series enteras. Se
+  confirma lo que hace perder datos: quitar, y cambiar el estado de un cómic a medias.
+- **Recorrido:** tamaño de portada, salto por letra y escribir para saltar.
+- **Portadas de tiras verticales (N2):** adelantado de la Fase 4, porque al dejar de recortar las
+  portadas se veían como una línea.
+
+Medido con 5.000 cómics en la versión optimizada, en el mismo equipo:
+
+| Medida | Resultado |
+|---|---|
+| Escribir en la búsqueda, por tecla | mediana 31–50 ms, máximo 76; la primera, 124 |
+| Con una errata | mediana 73 ms |
+| Poner o quitar un filtro | 10–42 ms; elegir una serie, 52 |
+| Elegir los 5.000 | 19 ms |
+| Desplazar la cuadrícula | mediana 13,9 ms, p95 27,7 |
+| Marcar los 5.000 como favoritos | 19 ms |
+
+Pruebas automáticas: 89 de Rust y 106 de la interfaz. Contraste correcto en los cuatro temas.
