@@ -123,7 +123,7 @@ Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la 
 | P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Aviso hecho; revisión en la 6 |
 | N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 3 | Resuelto |
 | P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Resuelto |
-| P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Pendiente |
+| P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Resuelto |
 
 ## 4. Frente a Folio
 
@@ -168,8 +168,8 @@ saltando el mismo tomo en otro formato. Si el orden no está claro, no propone n
 las páginas por sus cabeceras y solo dibuja lo visible y una pantalla más. Las tiras se cortan en
 trozos: una página de 800 × 9000 a 1.200 px de ancho ocuparía 65 MB entera.
 
-**Libro.** La habitación es una superficie más del sombreador actual, no un motor nuevo. Tres
-niveles de calidad; el bajo es el libro de hoy.
+**Libro.** La habitación es una superficie más del sombreador actual, no un motor nuevo. Se pensó
+en tres niveles de calidad; al medir sobraron (sección 13).
 
 **Copias de seguridad.** Un único archivo con progreso, marcadores, colecciones, correcciones,
 distribuciones y ajustes, sin cómics. Al importar se empareja por huella y luego por ruta, se
@@ -328,3 +328,53 @@ Pruebas automáticas: 92 de Rust y 130 de la interfaz.
 
 Límites conocidos: no se distinguen las viñetas que se tocan, las de formas curvas ni las que
 flotan sobre un dibujo; y en un PDF escaneado no hay texto que buscar.
+
+## 13. Resultados de la Fase 5
+
+Antes se enseñó una muestra aparte, con cómics inventados, y se aprobó.
+
+- **Luces (P20):** neutra, día con ventana, noche con persiana, lámpara, quinqué, vela y chimenea. Se
+  distinguen por dónde están, cómo se apagan y qué sombra dejan en la mesa, no solo por su tono. Se
+  cambian en la barra, en Ajustes o con las teclas 1 a 7, y las barras toman algo de su color.
+- **Libro:** cuatro mesas, tapa del color de la portada, grosor según las páginas y trasluz.
+- **Abrir y cerrar:** la portada sale de su sitio en cualquier vista de la biblioteca, el libro se
+  abre por la página guardada y al salir vuelve. Respeta el ajuste de Windows, se puede forzar o
+  quitar, y cualquier gesto la salta. No viaja si la ventana cambia de tamaño, si el cómic se abre
+  desde Windows o si su primera página ocupa las dos caras.
+- **Estantería:** cuarta vista. Series con los tomos de canto y lo que se lee de frente, con una
+  cinta. Funcionan en ella la selección, los filtros, las flechas, el salto por letra y los detalles.
+- **Orden a mano:** en cada colección, arrastrando o con Ctrl y las flechas, en cuadrícula, lista y
+  estantería. Migración 10. En el Bento se respeta, pero no se arrastra.
+- **Temporizador:** cinco minutos más, al terminar o antes.
+
+**Calidad del dibujo.** La muestra costaba casi el doble que el libro anterior con quinqué, vela y
+chimenea. El motivo era una sola instrucción, `discard`, que impedía a la tarjeta saltarse lo tapado.
+Sin ella, todas las luces cuestan parecido y quitar efectos ahorra menos de 2 ms, así que el modo
+sencillo previsto no aportaba nada. En su lugar, si un equipo no llega a 50 dibujos por segundo
+mientras se pasa una hoja, Kioku baja solo la resolución de ese movimiento y, si no sirve, la
+devuelve.
+
+Medido en la versión optimizada, con una copia de la biblioteca real de 217 cómics:
+
+| Medida | Resultado |
+|---|---|
+| Dibujar el libro a 1920 × 1080, en la tarjeta gráfica | 6,5–8,0 ms según la luz; el anterior, 6,0–6,7 |
+| Pasar hojas a 1920 × 1080, las siete luces | mediana 13,9 ms, p95 14,3–14,5; un máximo suelto de 51 |
+| Lo mismo con la pantalla al 150 % | mediana 13,9 ms, p95 33: las páginas pesan más del doble al prepararse |
+| Color del papel con luz neutra y página plana | idéntico al del archivo |
+| Del clic al libro listo | 0,5–0,9 s, con la animación; tomos de más de 400 páginas, hasta 1,6 |
+| Cerrar y volver a la biblioteca | 1,4–1,7 s; con cualquier tecla, al momento |
+| Desplazar la estantería | mediana 14 ms, p95 28–33; la primera vez, mientras saca los colores, 44–48 |
+| Arranque | 1,3 s en frío; 1,0 s después |
+| CPU en reposo: estantería, y libro con luz neutra | 0,06 y 0,19 % |
+| CPU con la vela temblando | 2,9 %; se detiene a los 45 s sin actividad |
+
+Se abrieron, hojearon y cerraron 24 cómics reales repartidos por la biblioteca, sin errores. Pruebas
+automáticas: 94 de Rust y 152 de la interfaz. Contraste correcto en los cuatro temas.
+
+La estantería empezó con un p95 de 88 ms: pintar los degradados y las sombras de cientos de lomos
+pesaba más que todo lo demás. Ahora el brillo del lomo es una imagen de un punto de alto y no hay
+sombras desenfocadas.
+
+Sin comprobar: un equipo lento de verdad, donde actuaría el ajuste de resolución (hay pruebas de su
+lógica).

@@ -8,12 +8,13 @@ Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
 - **Biblioteca:** portadas, búsqueda, series, autores, editoriales, géneros, favoritos,
   colecciones propias y lectura reciente.
 - **Bento:** un tablero con tarjetas de seis tamaños que colocas a tu gusto. También hay
-  cuadrícula y lista.
+  cuadrícula, lista y una estantería con los tomos de canto.
 - **Apariencia:** temas Oscuro, Claro, Cristal oscuro y Cristal claro, con color de acento,
   fondo de color editable y relieve ajustable.
 - **Lector:** una página, dos, un libro que se hojea o una tira vertical para webtoon, con modo
   manga, zoom, viñeta a viñeta, miniaturas, marcadores y atajos configurables.
-- **Libro:** hojas que se doblan al arrastrarlas, cuatro ambientes de luz y papel ajustable.
+- **Libro:** hojas que se doblan al arrastrarlas, siete luces, cuatro mesas y papel ajustable. Sale
+  de la estantería al abrirlo y vuelve a su sitio al cerrarlo.
 - **Pantalla completa** en cualquier monitor, y lectura sin distracciones.
 - **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
 
@@ -74,6 +75,21 @@ En la Biblioteca, elige la vista **Bento** y pulsa **Organizar**.
 Si no eliges nada, Kioku propone una distribución: la lectura a medias, lo último que llegó,
 tus series y tus colecciones.
 
+## La estantería
+
+En la vista **Estantería** cada serie tiene su sitio en la balda. Lo que estás leyendo se ve de
+frente, con una cinta que marca por dónde vas; lo demás, de canto, con el color de su portada.
+
+- Señala un lomo para ver su portada.
+- Pulsa el nombre de una serie para verla sola.
+- **De frente** enseña todas las portadas.
+
+## Ordenar una colección a mano
+
+En una colección, elige **Ordenar por → A mano** y arrastra los cómics en la cuadrícula, la lista
+o la estantería. Con el teclado, `Ctrl` y las flechas. Si hay varios elegidos, se mueven juntos.
+Puedes volver a otro orden sin perder el tuyo.
+
 ## Controles del lector
 
 | Acción | Tecla o ratón |
@@ -88,6 +104,7 @@ tus series y tus colecciones.
 | Cambiar el ajuste de página | `A` |
 | Una o dos páginas | `D` |
 | Modo libro | `L`. Arrastra una hoja para pasarla |
+| Luz del libro | `1` a `7`: neutra, día, noche, lámpara, quinqué, vela y chimenea |
 | Vista vertical, para webtoon | `W` |
 | Modo manga | `M` |
 | Leer viñeta a viñeta | `V` o clic derecho sobre una. Las flechas pasan a la siguiente |
@@ -125,7 +142,7 @@ el punto que señalas.
 | Buscar en lo que se está viendo | `Ctrl + F` |
 | Recorrer los cómics | Flechas, `Inicio`, `Fin`, `Re Pág` y `Av Pág`; una letra salta a su inicial |
 | Elegir varios | `Ctrl + clic`, `Mayús + clic`, `Espacio`, o `Ctrl + A` para todos |
-| Tamaño de las portadas | `Ctrl` + rueda en la cuadrícula |
+| Tamaño de las portadas | `Ctrl` + rueda en la cuadrícula y la estantería |
 | Ver los detalles de un cómic | Clic derecho o la tecla de menú |
 | Deshacer un cambio en Configuración | `Ctrl + Z` |
 
@@ -147,11 +164,15 @@ o quitarlos de la biblioteca. Los archivos nunca se tocan.
 
 ## Modo libro
 
-La luz neutra muestra los colores exactos del cómic. Lámpara, Vela y Ventana los tiñen; puedes
-elegir cuánto en **Conservar los colores**. Las páginas apaisadas ocupan las dos caras.
+La luz **neutra** muestra los colores exactos del cómic. Las otras seis los tiñen; puedes elegir
+cuánto en **Conservar los colores**. En Ajustes están también la mesa, el papel, las sombras y la
+inclinación. Las páginas apaisadas ocupan las dos caras.
 
-Si Windows tiene las animaciones reducidas, la hoja no gira sola: arrástrala, o elige
-**Girar siempre** en Configuración → Libro.
+Al entrar, la portada viaja hasta la mesa y el libro se abre por tu página; al salir, se cierra y
+vuelve a su sitio. Cualquier tecla o clic salta la animación.
+
+Si Windows tiene las animaciones reducidas, el libro aparece ya abierto y la hoja no gira sola:
+arrástrala, o cambia las dos cosas en Configuración → Libro, con **Siempre** y **Girar siempre**.
 
 El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
 dos páginas a la vez.

@@ -19,7 +19,7 @@ de forma sencilla y en español.
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
 | `ui/src/navigation` | Historial de Atrás y Adelante, y las teclas y botones que lo recorren |
-| `ui/src/library` | Biblioteca: cuadrícula, lista y, en `bento/`, el tablero de tarjetas |
+| `ui/src/library` | Biblioteca: cuadrícula, lista, el tablero (`bento/`) y la estantería (`shelf/`) |
 | `ui/src/reader` | Lector: vista plana y, en `book/`, el libro en WebGL2 |
 | `ui/src/window` | Pantalla completa: ventana, aplicación o lector |
 | `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas |
@@ -69,16 +69,24 @@ de forma sencilla y en español.
 - En vertical, haber terminado es llegar al final de la tira, no ver la última página.
 - El texto de un PDF lo lee el proceso aislado; buscar en él ocurre en la interfaz (`text.ts`).
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
-  de hoja (`turn.ts`), texturas, dibujo y `stage.ts`, que los une. Solo `BookView.tsx` y
+  de hoja (`turn.ts`), texturas, dibujo, detalle en movimiento (`detail.ts`) y `stage.ts`, que los une. Solo `BookView.tsx` y
   `BookControls.tsx` conocen React. Recibe y avisa de lo mismo que `Stage`.
-- El libro dibuja solo cuando algo cambia (salvo la vela, que se detiene sin actividad) y guarda como mucho ocho páginas. Las imágenes se
+- El libro dibuja solo cuando algo cambia (salvo las luces vivas, que se detienen sin actividad) y guarda como mucho ocho páginas. Las imágenes se
   envían a la tarjeta gráfica cuando no hay movimiento.
 - Con luz neutra, una página plana debe verse con los colores exactos del archivo.
+- No uses `discard` en el sombreador del libro: la tarjeta deja de saltarse lo tapado, y dibujar
+  llega a costar un 50 % más. Mide en la tarjeta gráfica antes y después de cambiar un efecto.
+- La portada que viaja entre la biblioteca y el libro va fuera de React (`flight.ts`) y busca su
+  sitio por `data-cover`. La biblioteca solo convive con el lector mientras dura el viaje. Cualquier
+  gesto salta la animación.
 - La pantalla completa cambia siempre a través de `changeScreen`: así el lector devuelve la
   ventana a como estaba.
 - Las listas largas se muestran virtualizadas con `VirtualGrid` (solo las filas visibles).
 - En el Bento, `bento/layout.ts` coloca y `bento/content.ts` elige qué se ve; ninguno conoce
   React. La posición es absoluta para dibujar solo las tarjetas visibles.
+- En la estantería, `shelf/groups.ts` elige qué va junto y `shelf/boards.ts` lo coloca; ninguno
+  conoce React. El color de cada lomo sale de su portada, se calcula una vez y se guarda.
+- El orden a mano es de cada colección (`by_hand` y `position`). Dejar de usarlo no lo borra.
 - Las distribuciones Bento guardan solo las tarjetas elegidas; el resto de la biblioteca se
   reparte solo. Van en SQLite para que se vayan con su cómic o su colección.
 - Buscar (`search.ts`), filtrar (`filters.ts`), agrupar y ordenar ocurre en la interfaz, en

@@ -9,6 +9,14 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - Vista vertical continua para webtoon, que se elige sola al reconocerlos y recuerda el punto
   exacto de lectura.
 - Lectura viñeta a viñeta, y páginas sin sus márgenes vacíos.
+- Vista Estantería: los tomos de cada serie de canto, y de frente lo que estás leyendo.
+- El libro se abre por su página al entrar y se cierra al salir. La portada sale de la biblioteca y
+  vuelve a su sitio.
+- Siete luces para el libro, que ahora iluminan también la mesa, y cuatro mesas. La luz «Ventana»
+  pasa a llamarse «Día».
+- El libro tiene tapa del color de su portada, grosor según sus páginas y papel que se trasluce.
+- Las colecciones se pueden ordenar a mano, arrastrando o con el teclado.
+- El temporizador se puede alargar cinco minutos.
 - Ir a una página por su número, y miniatura de la página al señalar la barra.
 - Búsqueda de texto en los PDF que lo guardan.
 - Abre PDF de varios GB sin cargarlos en memoria.
