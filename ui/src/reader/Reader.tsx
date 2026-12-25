@@ -9,14 +9,14 @@ import {
   ZoomOut,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type MouseEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent } from "react";
 import { Choice } from "../controls/Choice";
 import { Switch } from "../controls/Switch";
-import { engine, pageUrl, type OpenedComic, type PageSize, type PageView, type ReadingMode } from "../engine";
+import { engine, pageUrl, type OpenedComic, type PageSize, type PageView } from "../engine";
 import { loadPage } from "../pageImages";
-import { FITS, turnsMove, useFit, usePageTransition, type Fit } from "../preferences";
+import { FITS, turnEffect, useFit, usePageTransition, type Fit } from "../preferences";
 import type { ReaderSettings } from "../settings/settings";
-import { saveSettings, useSettings } from "../settings/store";
+import { motionAllowed, saveSettings, useSettings } from "../settings/store";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
 import { Panel, VIEW_NAMES, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
@@ -26,7 +26,9 @@ import { BookView } from "./book/BookView";
 import type { LoadPage } from "./book/textures";
 import { canScroll } from "./gestures";
 import { Stage } from "./Stage";
-import { useZoom, ZOOM_STEP } from "./zoom";
+import { startMode, type ChosenMode } from "./mode";
+import { setTimer, useTimer } from "./timer";
+import { useLoupe, useZoom, ZOOM_STEP } from "./zoom";
 
 /** Franja de arriba y de abajo que muestra los controles al leer sin distracciones. */
 const EDGE_PX = 90;
@@ -40,24 +42,26 @@ interface Props {
 export function Reader({ comic, onClose }: Props) {
   const lastPage = comic.pageCount - 1;
   const [page, setPage] = useState(comic.startPage);
-  const [mode, setMode] = useState(comic.mode);
   const [bookmarks, setBookmarks] = useState(comic.bookmarks);
   const [fit, setFit] = useFit();
   const [transition, setTransition] = usePageTransition();
   const [panel, setPanel] = useState<PanelTab | null>(null);
   const [error, setError] = useState<string | null>(null);
   const settings = useSettings();
+  const [mode, setMode] = useState(() => startMode(comic.mode, settings.reader));
   const screenMode = useScreenMode();
   const fullscreen = screenMode !== "window";
   const activity = useActivity(settings.reader);
   const { shortcuts, assign, restore } = useShortcuts();
   const stage = useRef<HTMLDivElement>(null);
-  const { zoom, zoomBy, resetZoom } = useZoom(stage);
+  const { zoom, zoomBy, zoomTo, resetZoom } = useZoom(stage);
+  const loupe = useLoupe(stage, zoom, zoomTo);
+  const timer = useTimer();
   const enterAtEnd = useRef(false);
 
   const [bookFails, setBookFails] = useState(false);
-  const chosen = mode.view ?? settings.reader.view;
-  const view: PageView = chosen === "book" && bookFails ? "double" : chosen;
+  const [bookNotice, setBookNotice] = useState(false);
+  const view: PageView = mode.view === "book" && bookFails ? "double" : mode.view;
   const paired = view !== "single";
   const sizes = usePageSizes(comic.id, paired);
   const spreads = useMemo(
@@ -69,7 +73,7 @@ export function Reader({ comic, onClose }: Props) {
   // Solo existen la vista actual y sus vecinas; el resto no ocupa memoria.
   const neighbors = [1, 2, -1].map((step) => spreads[position + step] ?? []);
 
-  const animated = turnsMove(transition);
+  const effect = turnEffect(transition);
   const load = useCallback<LoadPage>(
     (target, urgent, signal) => loadPage(pageUrl(comic.id, target), urgent, signal),
     [comic.id],
@@ -106,7 +110,7 @@ export function Reader({ comic, onClose }: Props) {
     else turn(step, step < 0);
   }
 
-  function changeMode(next: ReadingMode) {
+  function changeMode(next: ChosenMode) {
     setMode(next);
     engine
       .saveMode(comic.id, next)
@@ -167,6 +171,7 @@ export function Reader({ comic, onClose }: Props) {
     zoomIn: () => zoomBy(ZOOM_STEP),
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     zoomReset: resetZoom,
+    loupe: loupe.start,
     fit: () => {
       changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
       activity.show();
@@ -204,10 +209,24 @@ export function Reader({ comic, onClose }: Props) {
     event.preventDefault();
     actions[action]();
   });
+  const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
+    const key = keyOf(event);
+    if (key && actionFor(shortcuts, key) === "loupe") loupe.stop();
+  });
+  const stopLoupe = useEffectEvent(loupe.stop);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onKey(event);
+    const released = (event: KeyboardEvent) => onKeyUp(event);
+    // Si la ventana pierde el foco, no llegará el aviso de soltar la tecla.
+    const left = () => stopLoupe();
     window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    window.addEventListener("keyup", released);
+    window.addEventListener("blur", left);
+    return () => {
+      window.removeEventListener("keydown", listener);
+      window.removeEventListener("keyup", released);
+      window.removeEventListener("blur", left);
+    };
   }, []);
 
   const shown = spread.map((index) => index + 1).join("-");
@@ -216,13 +235,19 @@ export function Reader({ comic, onClose }: Props) {
     !activity.controls && !panel && "controls-hidden",
     !activity.pointer && !panel && "pointer-hidden",
     panel && "with-panel",
+    loupe.active && "with-loupe",
+    settings.reader.dim > 0 && "dimmed",
   ];
 
   return (
     <main
       className={classes.filter(Boolean).join(" ")}
       data-theme="glass-dark"
-      onMouseMove={activity.onMouseMove}
+      style={{ "--page-light": 1 - settings.reader.dim / 100 } as CSSProperties}
+      onMouseMove={(event) => {
+        loupe.onPointer({ x: event.clientX, y: event.clientY });
+        activity.onMouseMove(event);
+      }}
       onFocus={activity.show}
       onMouseDown={(event) => {
         // Un botón pulsado con el ratón no se queda con el teclado.
@@ -238,13 +263,14 @@ export function Reader({ comic, onClose }: Props) {
           sizes={sizes}
           rightToLeft={mode.rightToLeft}
           look={settings.book}
-          animated={animated}
+          animated={effect !== null}
+          lively={motionAllowed()}
           zoom={zoom}
           onTurn={turn}
           onZoom={zoomBy}
           onUnavailable={() => {
             setBookFails(true);
-            setError("Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.");
+            setBookNotice(true);
           }}
         />
       ) : (
@@ -256,7 +282,7 @@ export function Reader({ comic, onClose }: Props) {
           rightToLeft={mode.rightToLeft}
           fit={fit}
           zoom={zoom}
-          animated={animated}
+          effect={effect}
           enterAtEnd={enterAtEnd}
           onTurn={turn}
           onZoom={zoomBy}
@@ -311,6 +337,9 @@ export function Reader({ comic, onClose }: Props) {
           onView={changeView}
           look={settings.book}
           onLook={(book) => saveSettings({ ...settings, book })}
+          dim={settings.reader.dim}
+          onDim={(dim) => saveSettings({ ...settings, reader: { ...settings.reader, dim } })}
+          timer={timer}
           fit={fit}
           onFit={changeFit}
           transition={transition}
@@ -361,6 +390,31 @@ export function Reader({ comic, onClose }: Props) {
           </div>
         </div>
       </footer>
+      {bookNotice && (
+        <div className="notice reader-message" role="alert">
+          <p>Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.</p>
+          <button className="button" onClick={() => setBookNotice(false)}>
+            Entendido
+          </button>
+        </div>
+      )}
+      {timer.finished && (
+        <div className="notice reader-message" role="alert">
+          <p>Han pasado los {timer.minutes} minutos.</p>
+          <button className="button" onClick={() => setTimer(0)}>
+            Seguir leyendo
+          </button>
+          <button
+            className="button primary"
+            onClick={() => {
+              setTimer(0);
+              void close();
+            }}
+          >
+            Terminar
+          </button>
+        </div>
+      )}
       {error && (
         <p className="notice error reader-message" role="alert">
           {error}

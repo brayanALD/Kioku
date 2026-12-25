@@ -35,6 +35,8 @@ export interface Scene {
   /** Parte de las hojas que hay a cada lado, de 0 a 1. */
   sheets: readonly [left: number, right: number];
   look: BookLook;
+  /** Variación del brillo de la luz en este instante; 1 es la habitual. */
+  glow: number;
 }
 
 interface Lamp {
@@ -59,7 +61,7 @@ const LAMPS: Record<Light, Lamp> = {
 const NAMES = [
   "uCamera", "uTop", "uBottom", "uHeight", "uSurface", "uSolid",
   "uFront", "uBack", "uFrontArea", "uBackArea", "uFrontCrop", "uBackCrop", "uFrontMargin", "uBackMargin", "uFlipped", "uGrain",
-  "uLight", "uLightColor", "uStrength", "uAmbient", "uFocus", "uWindow", "uKeep", "uShadow", "uPaper",
+  "uLight", "uLightColor", "uStrength", "uAmbient", "uFocus", "uWindow", "uKeep", "uShadow", "uPaper", "uGloss",
   "uTip", "uBook",
 ] as const;
 
@@ -132,7 +134,8 @@ export class BookRenderer {
     gl.uniform1f(at.uKeep, look.light === "neutral" ? 1 : look.keepColor / 100);
     gl.uniform1f(at.uShadow, look.shadow / 100);
     gl.uniform1f(at.uPaper, look.paper / 100);
-    gl.uniform1f(at.uStrength, look.strength / 100);
+    gl.uniform1f(at.uGloss, look.gloss / 100);
+    gl.uniform1f(at.uStrength, (look.strength / 100) * scene.glow);
     gl.uniform4f(at.uBook, (right - left) / 2, 0, (left + right) / 2 + 0.03, pageHeight / 2 + 0.03);
 
     const curve = look.curve / 100;

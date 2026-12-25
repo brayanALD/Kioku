@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { applyAppearance } from "../theme/apply";
-import { parseSettings, serializeSettings, type Settings } from "./settings";
+import { PACE, parseSettings, serializeSettings, type Settings } from "./settings";
 
 const STORAGE_KEY = "kioku.settings";
 const OLD_THEME_KEY = "kioku.theme";
@@ -46,6 +46,9 @@ export function useSettings(): Settings {
     () => current,
   );
 }
+
+/** Multiplicador de la duración de las animaciones. */
+export const animationPace = () => PACE[current.speed];
 
 /** Indica si toca animar, según el ajuste y la preferencia de Windows. */
 export function motionAllowed(): boolean {

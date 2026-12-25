@@ -98,8 +98,8 @@ En modo manga, `←` avanza. Las teclas se cambian en Configuración → Atajos.
 La luz neutra muestra los colores exactos del cómic. Lámpara, Vela y Ventana los tiñen; puedes
 elegir cuánto en **Conservar los colores**. Las páginas apaisadas ocupan las dos caras.
 
-Si Windows tiene las animaciones reducidas, la hoja no gira sola: arrástrala, o elige **Suave**
-en Configuración → Lectura → Transición al pasar página.
+Si Windows tiene las animaciones reducidas, la hoja no gira sola: arrástrala, o elige
+**Deslizar** en Configuración → Lectura → Transición al pasar página.
 
 El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
 dos páginas a la vez.

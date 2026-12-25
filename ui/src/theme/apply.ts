@@ -1,4 +1,4 @@
-import type { Settings } from "../settings/settings";
+import { PACE, type Settings } from "../settings/settings";
 import { meshBackground } from "./mesh";
 import { accentShades, isGlass, toneOf, withTone, type Theme } from "./themes";
 
@@ -24,6 +24,7 @@ export function applyAppearance(settings: Settings, system: System) {
 
   const shades = accentShades(settings.accent, theme);
   const variables: Record<string, string> = {
+    "--pace": String(PACE[settings.speed]),
     "--accent-solid": shades.solid,
     "--accent-deep": shades.deep,
     "--accent": shades.text,

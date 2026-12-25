@@ -22,6 +22,8 @@ interface Props {
   look: BookLook;
   /** Al pasar página, la hoja gira. */
   animated: boolean;
+  /** Se permiten animaciones que no dependen de pasar página, como la vela. */
+  lively: boolean;
   zoom: number;
   onTurn: OnTurn;
   onZoom: OnZoom;
@@ -31,7 +33,7 @@ interface Props {
 
 /** El cómic como un libro abierto. Recibe y avisa de lo mismo que la vista plana. */
 export function BookView(props: Props) {
-  const { ref, load, spreads, position, sizes, rightToLeft, look, animated, zoom, onTurn, onZoom } = props;
+  const { ref, load, spreads, position, sizes, rightToLeft, look, animated, lively, zoom, onTurn, onZoom } = props;
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<BookStage | null>(null);
   const [ready, setReady] = useState(false);
@@ -39,7 +41,7 @@ export function BookView(props: Props) {
 
   const pages = useMemo(() => openings(spreads, sizes, rightToLeft), [spreads, sizes, rightToLeft]);
   const pageHeight = useMemo(() => usualHeight(sizes) ?? USUAL_HEIGHT, [sizes]);
-  const state: BookState = { openings: pages, position, pageHeight, rightToLeft, look, animated, zoom };
+  const state: BookState = { openings: pages, position, pageHeight, rightToLeft, look, animated, lively, zoom };
   const latest = useRef(state);
   latest.current = state;
   const unavailable = useEffectEvent(props.onUnavailable);
@@ -63,7 +65,7 @@ export function BookView(props: Props) {
 
   useLayoutEffect(
     () => stage.current?.update(latest.current),
-    [pages, position, pageHeight, rightToLeft, look, animated, zoom],
+    [pages, position, pageHeight, rightToLeft, look, animated, lively, zoom],
   );
 
   useWheel(ref, onTurn, onZoom);
@@ -102,6 +104,7 @@ export function BookView(props: Props) {
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    stage.current?.wake();
     if (zoomed) return scroll.handlers.onPointerMove(event);
     const held = hold.current;
     if (!held) return;

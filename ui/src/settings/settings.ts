@@ -23,6 +23,10 @@ const PAGE_VIEWS: readonly PageView[] = ["single", "double", "book"];
 export interface ReaderSettings {
   /** Vista de los cómics para los que no se ha elegido ninguna. */
   view: PageView;
+  /** Sentido de esos mismos cómics, salvo que su archivo diga que son manga. */
+  rightToLeft: boolean;
+  /** Oscurece las páginas para leer de noche, en %. */
+  dim: number;
   /** Los cómics se abren a pantalla completa. */
   fullscreen: boolean;
   /** Monitor para leer a pantalla completa; `null` es el que ocupa la ventana. */
@@ -30,6 +34,14 @@ export interface ReaderSettings {
   controls: Controls;
   hideAfter: number;
 }
+
+/** Velocidad de las animaciones de la interfaz; el libro tiene la suya. */
+export const SPEEDS = ["fast", "normal", "slow"] as const;
+export type Speed = (typeof SPEEDS)[number];
+export const PACE: Record<Speed, number> = { fast: 0.6, normal: 1, slow: 1.8 };
+
+/** Cuánto se pueden atenuar las páginas, en %. */
+export const DIM = [0, 70] as const;
 
 /** Combinación de colores guardada por la persona. */
 export interface SavedMesh {
@@ -46,6 +58,7 @@ export interface Settings {
   accent: string;
   relief: Relief;
   motion: Motion;
+  speed: Speed;
   /** El fondo de cristal se desplaza despacio. */
   meshMotion: boolean;
   mesh: Record<Tone, Mesh>;
@@ -66,10 +79,11 @@ export function defaultSettings(): Settings {
     accent: ACCENTS[0].color,
     relief: "soft",
     motion: "system",
+    speed: "normal",
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
-    reader: { view: "single", fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
+    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "move", hideAfter: 2.5 },
     book: defaultLook(),
   };
 }
@@ -103,6 +117,7 @@ export function parseSettings(text: string | null, oldTheme: string | null = nul
     accent: isHex(data.accent) ? data.accent.toLowerCase() : initial.accent,
     relief: oneOf(RELIEFS, data.relief, initial.relief),
     motion: oneOf(MOTIONS, data.motion, initial.motion),
+    speed: oneOf(SPEEDS, data.speed, initial.speed),
     meshMotion: boolean(data.meshMotion, initial.meshMotion),
     mesh: { dark: parseMesh(meshes.dark, "dark"), light: parseMesh(meshes.light, "light") },
     savedMeshes: parseSavedMeshes(data.savedMeshes),
@@ -115,6 +130,8 @@ function parseReader(saved: unknown, initial: ReaderSettings): ReaderSettings {
   const data = (saved ?? {}) as Partial<Record<keyof ReaderSettings, unknown>>;
   return {
     view: oneOf(PAGE_VIEWS, data.view, initial.view),
+    rightToLeft: boolean(data.rightToLeft, initial.rightToLeft),
+    dim: number(data.dim, DIM, initial.dim),
     fullscreen: boolean(data.fullscreen, initial.fullscreen),
     screen: typeof data.screen === "string" ? data.screen : initial.screen,
     controls: oneOf(CONTROLS, data.controls, initial.controls),

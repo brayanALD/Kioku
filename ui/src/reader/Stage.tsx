@@ -1,10 +1,11 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { pageUrl, type PageSize } from "../engine";
-import type { Fit } from "../preferences";
+import type { Fit, TurnEffect } from "../preferences";
+import { animationPace } from "../settings/store";
 import { PageCanvas, type Box } from "../PageCanvas";
 import { useDragScroll, useWheel, type OnTurn, type OnZoom } from "./gestures";
 
-const TURN_MS = 160;
+const TURN_MS = { slide: 160, fade: 260 };
 const TURN_PX = 36;
 /** Tamaño supuesto de una página que no se pudo leer. */
 const UNKNOWN_SIZE: PageSize = [1000, 1500];
@@ -20,7 +21,7 @@ interface Props {
   fit: Fit;
   zoom: number;
   /** Al pasar página, la nueva entra con un movimiento breve. */
-  animated: boolean;
+  effect: TurnEffect;
   /** Al retroceder leyendo, la página anterior se muestra desde su final. */
   enterAtEnd: RefObject<boolean>;
   onTurn: OnTurn;
@@ -29,7 +30,7 @@ interface Props {
 
 /** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
 export function Stage(props: Props) {
-  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, animated, enterAtEnd, onTurn, onZoom } = props;
+  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, effect, enterAtEnd, onTurn, onZoom } = props;
   const view = useSize(ref);
   // Tamaño original de cada página ya cargada, o "error" si no se pudo mostrar.
   const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
@@ -77,12 +78,14 @@ export function Stage(props: Props) {
     const first = spread[0] ?? 0;
     const previous = shownBefore.current;
     shownBefore.current = first;
-    if (!animated || previous === null || previous === first) return;
+    if (!effect || previous === null || previous === first) return;
     const side = first > previous === rightToLeft ? -1 : 1;
-    ref.current?.firstElementChild?.animate(
-      [{ transform: `translateX(${side * TURN_PX}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }],
-      { duration: TURN_MS, easing: "ease-out" },
-    );
+    const from =
+      effect === "fade" ? { opacity: 0 } : { transform: `translateX(${side * TURN_PX}px)`, opacity: 0.4 };
+    ref.current?.firstElementChild?.animate([from, { transform: "none", opacity: 1 }], {
+      duration: TURN_MS[effect] * animationPace(),
+      easing: "ease-out",
+    });
   });
   useLayoutEffect(() => {
     if (ready) animateTurn();

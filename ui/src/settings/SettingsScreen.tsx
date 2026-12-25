@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, FileText, Keyboard, LibraryBig, Monitor, Palette, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Choice } from "../controls/Choice";
+import { Slider } from "../controls/Slider";
 import { engine, type SavedLayout } from "../engine";
 import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
@@ -12,7 +13,7 @@ import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
 import { BookSection } from "./BookSection";
 import { ScreenSection } from "./ScreenSection";
-import type { ReaderSettings, Settings } from "./settings";
+import { DIM, type ReaderSettings, type Settings } from "./settings";
 import { previewSettings, saveSettings, useSettings } from "./store";
 
 type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts";
@@ -178,7 +179,19 @@ function Reading({ reader, onChange }: ReadingProps) {
           options={VIEW_NAMES}
           onChange={(view) => onChange({ ...reader, view })}
         />
-        <p>En el lector puedes elegir otra para cada cómic. Los tomos de una misma carpeta la comparten.</p>
+      </div>
+      <div className="settings-field">
+        <h3>Sentido de los cómics nuevos</h3>
+        <Choice
+          label="Sentido de los cómics nuevos"
+          value={reader.rightToLeft ? "rtl" : "ltr"}
+          options={[
+            ["ltr", "Occidental →"],
+            ["rtl", "← Manga"],
+          ]}
+          onChange={(value) => onChange({ ...reader, rightToLeft: value === "rtl" })}
+        />
+        <p>En el lector puedes elegir otra cosa para cada cómic. Los tomos de una misma carpeta la comparten.</p>
       </div>
       <div className="settings-field">
         <h3>Ajuste de página</h3>
@@ -198,6 +211,14 @@ function Reading({ reader, onChange }: ReadingProps) {
           onChange={setTransition}
         />
       </div>
+      <Slider
+        label="Atenuar las páginas para leer de noche"
+        value={reader.dim}
+        range={DIM}
+        step={5}
+        unit="%"
+        onChange={(dim) => onChange({ ...reader, dim })}
+      />
     </section>
   );
 }

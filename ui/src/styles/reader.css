@@ -23,6 +23,15 @@
   cursor: pointer;
 }
 
+/* De noche se atenúa la página, no los controles. */
+.dimmed :is(.spread, .book-canvas) {
+  filter: brightness(var(--page-light));
+}
+
+.with-loupe .stage {
+  cursor: zoom-in;
+}
+
 .stage:active {
   cursor: grabbing;
 }
@@ -126,7 +135,7 @@
   margin: 0;
   color: var(--ink-soft);
   /* Solo aparece si la página tarda. */
-  animation: appear 200ms 500ms backwards;
+  animation: appear calc(200ms * var(--pace)) 500ms backwards;
 }
 
 .bar {
@@ -136,7 +145,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  transition: opacity 200ms, visibility 200ms;
+  transition: opacity calc(200ms * var(--pace)), visibility calc(200ms * var(--pace));
 }
 
 .bar-top {
@@ -248,7 +257,7 @@
   max-width: calc(100% - 32px);
   padding: 14px;
   color: var(--ink);
-  animation: enter-side 160ms ease-out;
+  animation: enter-side calc(160ms * var(--pace)) ease-out;
 }
 
 .panel p {

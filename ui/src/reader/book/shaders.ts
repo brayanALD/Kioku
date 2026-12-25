@@ -46,7 +46,7 @@ uniform sampler2D uGrain;
 uniform bool uFlipped;
 
 uniform vec3 uLight, uLightColor;
-uniform float uStrength, uAmbient, uFocus, uWindow, uKeep, uShadow, uPaper;
+uniform float uStrength, uAmbient, uFocus, uWindow, uKeep, uShadow, uPaper, uGloss;
 // Punta de la hoja que gira (x, z) y fuerza de su sombra.
 uniform vec3 uTip;
 // Centro y mitades del libro sobre la mesa.
@@ -125,6 +125,12 @@ void main() {
   }
   vec3 tint = mix(uLightColor, vec3(1.0), uKeep);
   vec3 lit = base * (uAmbient + (1.0 - uAmbient) * light) * tint * corner * uStrength;
+  // El papel satinado devuelve un reflejo donde la luz rebota hacia quien lee.
+  if (uGloss > 0.0 && uSurface >= ${SURFACE.page}) {
+    vec3 eye = normalize(vec3(0.0, -0.3, 3.0) - vPosition);
+    float mirror = pow(max(dot(normal, normalize(way + eye)), 0.0), 60.0);
+    lit += uLightColor * mirror * uGloss * 0.38 * min(light, 1.0) * uStrength;
+  }
   // Un ruido menor que un tono evita escalones en las sombras suaves.
   float dither = (random(gl_FragCoord.xy) - 0.5) / 255.0;
   color = vec4(pow(lit, vec3(1.0 / 2.2)) + dither, 1.0);

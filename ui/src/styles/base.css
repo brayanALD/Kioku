@@ -90,7 +90,7 @@ h3 {
   background: rgb(11 12 14 / 70%);
   color: #fff;
   font-size: 1.25rem;
-  animation: appear 200ms 300ms backwards;
+  animation: appear calc(200ms * var(--pace)) 300ms backwards;
 }
 
 @keyframes appear {

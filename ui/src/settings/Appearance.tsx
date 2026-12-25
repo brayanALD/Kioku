@@ -117,6 +117,19 @@ export function Appearance({ draft, changed, onChange, onApply, onDiscard }: Pro
             onChange={(motion) => set({ motion })}
           />
         </div>
+        <div className="settings-field">
+          <h3>Velocidad de las animaciones</h3>
+          <Choice
+            label="Velocidad de las animaciones"
+            value={draft.speed}
+            options={[
+              ["fast", "Rápida"],
+              ["normal", "Normal"],
+              ["slow", "Lenta"],
+            ]}
+            onChange={(speed) => set({ speed })}
+          />
+        </div>
         <Switch
           label="Seguir a Windows"
           hint="Cambia entre claro y oscuro cuando lo hace el sistema."

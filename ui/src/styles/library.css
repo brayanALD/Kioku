@@ -396,7 +396,7 @@
   border-radius: 16px;
   background: var(--line);
   box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
-  transition: transform 200ms, box-shadow 200ms;
+  transition: transform calc(200ms * var(--pace)), box-shadow calc(200ms * var(--pace));
 }
 
 .cover img,
@@ -520,7 +520,7 @@
   width: 18rem;
   padding: 1.25rem;
   overflow-y: auto;
-  animation: enter-side 160ms ease-out;
+  animation: enter-side calc(160ms * var(--pace)) ease-out;
 }
 
 .details .cover {

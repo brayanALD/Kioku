@@ -53,10 +53,19 @@ export function BookControls({ look, onChange }: Props) {
         ) : (
           slider("keepColor", "Conservar los colores")
         )}
+        {look.light === "candle" && (
+          <Switch
+            label="Llama viva"
+            hint="La luz tiembla mientras lees. Gasta algo más de batería."
+            checked={look.flicker}
+            onChange={(flicker) => set({ flicker })}
+          />
+        )}
       </section>
       <section>
         <h3>Papel</h3>
         {slider("paper", "Textura")}
+        {slider("gloss", "Brillo")}
         {slider("curve", "Curvatura")}
         {slider("tilt", "Inclinación del libro", "°")}
         <Switch

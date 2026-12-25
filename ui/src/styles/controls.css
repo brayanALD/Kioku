@@ -16,7 +16,7 @@
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
-  transition: box-shadow 160ms, transform 160ms;
+  transition: box-shadow calc(160ms * var(--pace)), transform calc(160ms * var(--pace));
 }
 
 .button:hover {
@@ -139,7 +139,7 @@
   border-radius: 50%;
   background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
   box-shadow: 1px 2px 5px rgb(0 0 0 / 35%);
-  transition: transform 160ms;
+  transition: transform calc(160ms * var(--pace));
 }
 
 .switch[aria-checked="true"] {
@@ -312,7 +312,7 @@ input[type="range"]:disabled {
   border-radius: 16px;
   background: var(--control-bottom);
   box-shadow: 0 14px 34px rgb(0 0 0 / 34%);
-  animation: enter-up 140ms ease-out;
+  animation: enter-up calc(140ms * var(--pace)) ease-out;
 }
 
 .menu-items button {
@@ -347,7 +347,7 @@ input[type="range"]:disabled {
   background: var(--surface);
   box-shadow: var(--card-shadow);
   backdrop-filter: var(--glass);
-  animation: enter-up 160ms ease-out;
+  animation: enter-up calc(160ms * var(--pace)) ease-out;
   user-select: text;
 }
 
@@ -406,7 +406,7 @@ progress::-webkit-progress-value {
 }
 
 .name-dialog[open] {
-  animation: enter-up 160ms ease-out;
+  animation: enter-up calc(160ms * var(--pace)) ease-out;
 }
 
 .name-dialog::backdrop {

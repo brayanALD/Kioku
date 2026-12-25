@@ -47,6 +47,60 @@ export function useZoom(stage: RefObject<HTMLDivElement | null>) {
     });
   }, [zoom, stage]);
 
+  /** Cambia a un zoom exacto, sin mantener quieto ningún punto. */
+  const zoomTo = useCallback((next: number) => setZoom(Math.min(Math.max(next, MIN_ZOOM), MAX_ZOOM)), []);
   const resetZoom = useCallback(() => setZoom(1), []);
-  return { zoom, zoomBy, resetZoom };
+  return { zoom, zoomBy, zoomTo, resetZoom };
+}
+
+const LOUPE_ZOOM = 2.4;
+
+/** Lupa: amplía mientras se mantiene la tecla y sigue al puntero por toda la página. */
+export function useLoupe(stage: RefObject<HTMLDivElement | null>, zoom: number, zoomTo: (zoom: number) => void) {
+  const pointer = useRef<Point | null>(null);
+  const before = useRef<{ zoom: number; left: number; top: number } | null>(null);
+  const [active, setActive] = useState(false);
+
+  function follow() {
+    const view = stage.current;
+    if (!view) return;
+    const box = view.getBoundingClientRect();
+    const at = pointer.current ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    // Llevar el puntero a un borde enseña ese borde de la página.
+    view.scrollTo({
+      left: ((at.x - box.left) / box.width) * (view.scrollWidth - view.clientWidth),
+      top: ((at.y - box.top) / box.height) * (view.scrollHeight - view.clientHeight),
+      behavior: "instant",
+    });
+  }
+
+  function start() {
+    if (active || !stage.current) return;
+    before.current = { zoom, left: stage.current.scrollLeft, top: stage.current.scrollTop };
+    setActive(true);
+    zoomTo(zoom * LOUPE_ZOOM);
+  }
+
+  function stop() {
+    if (!active) return;
+    setActive(false);
+    zoomTo(before.current?.zoom ?? 1);
+  }
+
+  useLayoutEffect(() => {
+    if (active) return follow();
+    const { current: kept } = before;
+    if (kept) stage.current?.scrollTo({ left: kept.left, top: kept.top, behavior: "instant" });
+    before.current = null;
+  }, [active]);
+
+  return {
+    active,
+    start,
+    stop,
+    onPointer(point: Point) {
+      pointer.current = point;
+      if (active) follow();
+    },
+  };
 }

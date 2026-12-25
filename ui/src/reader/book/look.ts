@@ -14,10 +14,14 @@ export interface BookLook {
   keepColor: number;
   /** Grano del papel. */
   paper: number;
+  /** Reflejo del papel satinado. */
+  gloss: number;
   /** Cuánto se abomban y se doblan las hojas. */
   curve: number;
   /** Se ve el canto de las hojas y la tapa. */
   thickness: boolean;
+  /** La vela tiembla. Solo mientras hay actividad: dibujar sin parar gasta batería. */
+  flicker: boolean;
   /** Inclinación del libro sobre la mesa, en grados. */
   tilt: number;
   /** Lo que tarda en girar una hoja, en milisegundos. */
@@ -30,6 +34,7 @@ export const LOOK_RANGES = {
   shadow: [0, 100],
   keepColor: [0, 100],
   paper: [0, 100],
+  gloss: [0, 100],
   curve: [0, 100],
   tilt: [0, 38],
   duration: [300, 1500],
@@ -42,8 +47,10 @@ export const defaultLook = (): BookLook => ({
   shadow: 60,
   keepColor: 60,
   paper: 25,
+  gloss: 0,
   curve: 100,
   thickness: true,
+  flicker: true,
   tilt: 8,
   duration: 800,
 });
@@ -59,5 +66,10 @@ export function parseLook(saved: unknown): BookLook {
   }
   look.light = LIGHTS.find((light) => light === data.light) ?? look.light;
   if (typeof data.thickness === "boolean") look.thickness = data.thickness;
+  if (typeof data.flicker === "boolean") look.flicker = data.flicker;
   return look;
 }
+
+/** Brillo de la llama en un instante: varias ondas que nunca coinciden. Ronda el 1. */
+export const flame = (now: number) =>
+  1 + 0.045 * Math.sin(now * 0.0071) + 0.035 * Math.sin(now * 0.0173 + 1) + 0.025 * Math.sin(now * 0.0311 + 4);

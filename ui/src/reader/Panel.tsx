@@ -1,13 +1,17 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import type { PageView, ReadingMode } from "../engine";
-import { FITS, turnsMove, type Fit, type PageTransition } from "../preferences";
+import type { PageView } from "../engine";
+import { FITS, turnEffect, type Fit, type PageTransition } from "../preferences";
 import { BookControls } from "./book/BookControls";
 import type { BookLook } from "./book/look";
 import { Choice } from "../controls/Choice";
+import { Slider } from "../controls/Slider";
+import { DIM } from "../settings/settings";
+import type { ChosenMode } from "./mode";
 import { PageIndex } from "./PageIndex";
 import { ShortcutList } from "./ShortcutList";
 import type { Action, Shortcuts } from "./shortcuts";
+import { setTimer, TIMER_MINUTES, type useTimer } from "./timer";
 
 export type PanelTab = "pages" | "settings" | "shortcuts";
 
@@ -26,7 +30,8 @@ export const VIEW_NAMES = [
 
 export const TRANSITION_OPTIONS = [
   ["system", "Como el resto"],
-  ["on", "Suave"],
+  ["on", "Deslizar"],
+  ["fade", "Fundir"],
   ["off", "Ninguna"],
 ] as const;
 
@@ -39,8 +44,8 @@ interface Props {
   visiblePages: number[];
   bookmarks: number[];
   onPage: (page: number) => void;
-  mode: ReadingMode;
-  onMode: (mode: ReadingMode) => void;
+  mode: ChosenMode;
+  onMode: (mode: ChosenMode) => void;
   view: PageView;
   onView: (view: PageView) => void;
   look: BookLook;
@@ -49,6 +54,9 @@ interface Props {
   onFit: (fit: Fit) => void;
   transition: PageTransition;
   onTransition: (transition: PageTransition) => void;
+  dim: number;
+  onDim: (dim: number) => void;
+  timer: ReturnType<typeof useTimer>;
   shortcuts: Shortcuts;
   onAssign: (action: Action, key: string) => void;
   onRestore: () => void;
@@ -81,7 +89,7 @@ export function Panel(props: Props) {
 }
 
 function Settings(props: Props) {
-  const { mode, onMode, view, onView, look, onLook, fit, onFit, transition, onTransition } = props;
+  const { mode, onMode, view, onView, look, onLook, fit, onFit, transition, onTransition, dim, onDim, timer } = props;
   return (
     <div className="panel-body">
       <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
@@ -125,9 +133,20 @@ function Settings(props: Props) {
           options={TRANSITION_OPTIONS}
           onChange={onTransition}
         />
-        {view === "book" && !turnsMove(transition) && (
-          <p>La hoja no gira sola. Elige "Suave" para verla girar, o arrástrala.</p>
+        {view === "book" && !turnEffect(transition) && (
+          <p>La hoja no gira sola. Elige "Deslizar" para verla girar, o arrástrala.</p>
         )}
+      </Field>
+      <Field title="Leer de noche">
+        <Slider label="Atenuar las páginas" value={dim} range={DIM} step={5} unit="%" onChange={onDim} />
+      </Field>
+      <Field title="Temporizador" hint={timer.left > 0 ? `Quedan ${timer.left} min.` : undefined}>
+        <Choice
+          label="Temporizador"
+          value={String(timer.minutes)}
+          options={TIMER_MINUTES.map((minutes) => [String(minutes), minutes === 0 ? "No" : `${minutes} min`] as const)}
+          onChange={(value) => setTimer(TIMER_MINUTES.find((minutes) => String(minutes) === value) ?? 0)}
+        />
       </Field>
       {view === "book" && <BookControls look={look} onChange={onLook} />}
     </div>

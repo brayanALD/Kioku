@@ -1,6 +1,6 @@
 // Une páginas, movimiento y dibujo. Solo trabaja cuando algo cambia.
 import { imageArea, pagesOf, type Face, type Opening } from "./pages";
-import type { BookLook } from "./look";
+import { flame, type BookLook } from "./look";
 import { BLANK, BookRenderer, type Print } from "./renderer";
 import { MAX_PAGES, PageTextures, type LoadPage, type Wanted } from "./textures";
 import { PageTurn } from "./turn";
@@ -14,6 +14,8 @@ export interface BookState {
   look: BookLook;
   /** Al pasar página, la hoja gira. */
   animated: boolean;
+  /** Se permiten animaciones que no dependen de pasar página. */
+  lively: boolean;
   zoom: number;
 }
 
@@ -25,6 +27,9 @@ export interface BookEvents {
 
 /** Espera antes de rehacer las páginas al cambiar el zoom o la ventana. */
 const REFINE_MS = 180;
+/** La llama se dibuja a unos 30 fps y se queda quieta tras un rato sin actividad. */
+const FLAME_MS = 33;
+const FLAME_REST_MS = 45_000;
 /** Vistas que conviene tener listas, por orden. */
 const AHEAD = [0, 1, -1, 2] as const;
 
@@ -36,6 +41,8 @@ export class BookStage {
   private state: BookState;
   private frame = 0;
   private refining = 0;
+  private flaming = 0;
+  private lastActivity = performance.now();
   private pan: readonly [number, number] = [0, 0];
   private ready: boolean | null = null;
   private readonly observer: ResizeObserver;
@@ -69,6 +76,7 @@ export class BookStage {
   update(state: BookState) {
     const rearranged = state.openings !== this.state.openings;
     this.state = state;
+    this.lastActivity = performance.now();
     // Otra forma de emparejar no es pasar página.
     if (rearranged) this.turn.jump(Math.min(state.position, state.openings.length - 1));
     this.order();
@@ -81,6 +89,13 @@ export class BookStage {
   moveTo(x: number, y: number) {
     this.pan = [x, y];
     this.request();
+  }
+
+  /** Alguien está leyendo: la llama sigue viva. */
+  wake() {
+    const slept = performance.now() - this.lastActivity > FLAME_REST_MS;
+    this.lastActivity = performance.now();
+    if (slept) this.request();
   }
 
   /** Coge la hoja que lleva a una posición. Devuelve si había hoja que coger. */
@@ -108,6 +123,7 @@ export class BookStage {
     this.observer.disconnect();
     cancelAnimationFrame(this.frame);
     window.clearTimeout(this.refining);
+    window.clearTimeout(this.flaming);
     this.textures.dispose();
     this.renderer.dispose();
     this.canvas.remove();
@@ -207,6 +223,7 @@ export class BookStage {
     const read = (position: number) => (state.openings.length > 1 ? position / (state.openings.length - 1) : 0.5);
     const done = leaf ? read(leaf.from) + (read(leaf.to) - read(leaf.from)) * leaf.progress : read(shown);
 
+    const burning = state.lively && state.look.light === "candle" && state.look.flicker;
     this.renderer.draw({
       width: host.clientWidth,
       height: host.clientHeight,
@@ -222,8 +239,13 @@ export class BookStage {
       sides: [blend(has(low.left), has(high.left)), blend(has(low.right), has(high.right))],
       sheets: state.rightToLeft ? [1 - done, done] : [done, 1 - done],
       look: state.look,
+      glow: burning ? flame(now) : 1,
     });
     if (moving || more) this.request();
+    else if (burning && now - this.lastActivity < FLAME_REST_MS) {
+      window.clearTimeout(this.flaming);
+      this.flaming = window.setTimeout(() => this.request(), FLAME_MS);
+    }
   }
 
   private print(face: Face | null): Print | null {

@@ -27,7 +27,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 200ms, border-color 200ms;
+  transition: box-shadow calc(200ms * var(--pace)), border-color calc(200ms * var(--pace));
 }
 
 .tile-open:hover {
@@ -98,7 +98,7 @@
 .tile-small .tile-text {
   flex: none;
   max-height: 0;
-  transition: max-height 160ms;
+  transition: max-height calc(160ms * var(--pace));
 }
 
 .tile-small .tile-title {
@@ -295,7 +295,7 @@
 
 .organizing .tile {
   touch-action: none;
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), width 240ms, height 240ms;
+  transition: transform calc(240ms * var(--pace)) cubic-bezier(0.2, 0.8, 0.2, 1), width calc(240ms * var(--pace)), height calc(240ms * var(--pace));
 }
 
 .organizing .tile-open {
