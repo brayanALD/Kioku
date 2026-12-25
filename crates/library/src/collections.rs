@@ -139,7 +139,11 @@ impl Library {
         Ok(())
     }
 
-    fn insert_into_collection(&self, id: i64, comics: &[i64]) -> Result<(), LibraryError> {
+    pub(crate) fn insert_into_collection(
+        &self,
+        id: i64,
+        comics: &[i64],
+    ) -> Result<(), LibraryError> {
         let mut statement = self.connection.prepare_cached(
             "INSERT OR IGNORE INTO collection_comics (collection_id, comic_id, position)
              SELECT ?1, ?2, COALESCE(MAX(position) + 1, 0)

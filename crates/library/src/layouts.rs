@@ -41,14 +41,14 @@ impl TileSize {
         (Self::Large, "large"),
     ];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         Self::NAMES
             .iter()
             .find(|(size, _)| *size == self)
             .map_or("medium", |(_, name)| name)
     }
 
-    fn from_name(name: &str) -> Option<Self> {
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
         Self::NAMES
             .iter()
             .find(|(_, known)| *known == name)
@@ -110,9 +110,20 @@ impl Library {
 
     /// Guarda una distribución nueva, o reemplaza la que tiene ese número.
     pub fn save_layout(&self, id: Option<i64>, layout: &Layout) -> Result<i64, LibraryError> {
-        let name = valid_name(&layout.name)?;
         // Si algo falla a medias, se conserva la distribución anterior.
         let transaction = self.connection.unchecked_transaction()?;
+        let id = self.write_layout(id, layout)?;
+        transaction.commit()?;
+        Ok(id)
+    }
+
+    /// Quien llama abre la transacción.
+    pub(crate) fn write_layout(
+        &self,
+        id: Option<i64>,
+        layout: &Layout,
+    ) -> Result<i64, LibraryError> {
+        let name = valid_name(&layout.name)?;
         let id: i64 = self
             .connection
             .query_row(
@@ -156,7 +167,6 @@ impl Library {
                 series
             ])?;
         }
-        transaction.commit()?;
         Ok(id)
     }
 

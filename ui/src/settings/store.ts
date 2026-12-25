@@ -6,10 +6,12 @@ import { PACE, parseSettings, serializeSettings, type Settings } from "./setting
 const STORAGE_KEY = "kioku.settings";
 const OLD_THEME_KEY = "kioku.theme";
 
-let current = parseSettings(localStorage.getItem(STORAGE_KEY), {
-  theme: localStorage.getItem(OLD_THEME_KEY),
-  transition: localStorage.getItem("kioku.pageTransition"),
-});
+const load = () =>
+  parseSettings(localStorage.getItem(STORAGE_KEY), {
+    theme: localStorage.getItem(OLD_THEME_KEY),
+    transition: localStorage.getItem("kioku.pageTransition"),
+  });
+let current = load();
 const listeners = new Set<() => void>();
 
 const systemTone = window.matchMedia("(prefers-color-scheme: dark)");
@@ -25,6 +27,12 @@ export function startSettings() {
   refresh();
   systemTone.addEventListener("change", refresh);
   systemMotion.addEventListener("change", refresh);
+}
+
+/** Vuelve a leer lo guardado, por ejemplo tras recuperar una copia. */
+export function reloadSettings() {
+  current = load();
+  refresh();
 }
 
 export function saveSettings(next: Settings) {

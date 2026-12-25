@@ -1,6 +1,7 @@
 // Evita que Windows abra una consola junto a la aplicación publicada.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
 mod commands;
 mod covers;
 mod import;
@@ -8,6 +9,7 @@ mod layouts;
 mod memory;
 mod page_protocol;
 mod state;
+mod storage;
 #[cfg(test)]
 mod test_support;
 mod turns;
@@ -128,6 +130,13 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::cancel_import,
             commands::library_folders,
             commands::forget_folder,
+            backup::export_backup,
+            backup::choose_backup,
+            backup::restore_backup,
+            backup::undo_restore,
+            storage::storage,
+            storage::clear_covers,
+            storage::clear_copies,
             commands::save_progress,
             commands::save_mode,
             commands::save_mode_for,

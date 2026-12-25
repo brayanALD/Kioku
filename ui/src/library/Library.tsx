@@ -427,6 +427,9 @@ export function Library(props: Props) {
               modifican.
             </p>
             <div className="empty-actions">{importButtons}</div>
+            <button className="link" onClick={() => onSettings("data")}>
+              Recuperar una copia de seguridad
+            </button>
           </Empty>
         ) : (
           <>

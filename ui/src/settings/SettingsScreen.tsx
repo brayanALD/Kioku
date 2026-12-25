@@ -26,7 +26,9 @@ import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";
 import { BookSection } from "./BookSection";
+import { BackupCard } from "./data/BackupCard";
 import { FolderCard } from "./data/FolderCard";
+import { StorageCard } from "./data/StorageCard";
 import { ScreenSection } from "./ScreenSection";
 import { DIM, type ReaderSettings, type Settings } from "./settings";
 import { saveSettings, useSettings } from "./store";
@@ -41,21 +43,25 @@ const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["book", "Libro", BookOpen],
   ["screen", "Pantalla", Monitor],
   ["shortcuts", "Atajos", Keyboard],
-  ["data", "Carpetas", HardDrive],
+  ["data", "Carpetas y copias", HardDrive],
 ];
 
 interface Props {
   /** Apartado que se ve al entrar. */
   start: Section;
   importer: Importer;
+  /** Vuelve a leer la biblioteca. */
+  refresh: () => Promise<void>;
   onSeeLost: () => void;
   onClose: () => void;
 }
 
 /** Configuración de Kioku. Todo se aplica y se guarda al momento, y se puede deshacer. */
-export function SettingsScreen({ start, importer, onSeeLost, onClose }: Props) {
+export function SettingsScreen({ start, importer, refresh, onSeeLost, onClose }: Props) {
   const saved = useSettings();
   const [section, setSection] = useState(start);
+  /** Cambia al recuperar una copia: las carpetas y el espacio ya no son los de antes. */
+  const [restored, setRestored] = useState(0);
   const [undo, setUndo] = useState<Undo<Settings>>(nothingToUndo);
   useSteps({ onStep: (step) => step < 0 && onClose(), onEscape: onClose });
 
@@ -124,10 +130,18 @@ export function SettingsScreen({ start, importer, onSeeLost, onClose }: Props) {
         {section === "data" && (
           <>
             <FolderCard
+              key={`carpetas-${restored}`}
               importer={importer}
               checkOnStart={saved.checkOnStart}
               onCheckOnStart={(checkOnStart) => change({ checkOnStart })}
             />
+            <BackupCard
+              onRestored={async () => {
+                await refresh();
+                setRestored((count) => count + 1);
+              }}
+            />
+            <StorageCard key={`espacio-${restored}`} />
           </>
         )}
       </main>

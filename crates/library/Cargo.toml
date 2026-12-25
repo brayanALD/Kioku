@@ -13,7 +13,11 @@ publish.workspace = true
 blake3 = "1.8.9"
 comic-core.workspace = true
 # "bundled" incluye SQLite: no hace falta instalarlo aparte.
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+# "backup" permite volver a una copia sin cerrar la base de datos.
+rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
+# La copia de seguridad es un JSON. Ya las usa Tauri.
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.157"
 thiserror.workspace = true
 
 [dev-dependencies]

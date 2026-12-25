@@ -200,6 +200,7 @@ export function App() {
             <SettingsScreen
               start={configuring}
               importer={importer}
+              refresh={refresh}
               onSeeLost={seeLost}
               onClose={() => setConfiguring(null)}
             />

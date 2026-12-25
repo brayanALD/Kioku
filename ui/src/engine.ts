@@ -162,6 +162,51 @@ export interface Review {
   goneFolders: string[];
 }
 
+/** Lo que cambia al recuperar una copia de seguridad. */
+export interface BackupChanges {
+  /** Cómics de la copia. */
+  total: number;
+  updated: number;
+  added: number;
+  /** De los añadidos, los que no están en este equipo. */
+  absent: number;
+  /** Colecciones nuevas o con cambios. */
+  collections: number;
+  /** Colecciones que desaparecen. */
+  dropped: number;
+  layouts: number;
+  /** Carpetas de red que la copia añade. */
+  networks: string[];
+}
+
+/** Sumar la copia a lo que hay, o dejarlo como en la copia. */
+export type RestoreMode = "merge" | "replace";
+
+export interface BackupPreview extends Record<RestoreMode, BackupChanges> {
+  name: string;
+  /** Segundos desde 1970. */
+  created: number;
+  /** Lleva también los ajustes de Kioku. */
+  preferences: boolean;
+}
+
+/** Espacio que ocupa cada cosa, en bytes. */
+export interface Storage {
+  library: number;
+  /** Copias que Kioku hizo de la biblioteca antes de cambiarla. */
+  copies: number;
+  covers: number;
+  /** Portadas de cómics que ya no están en la biblioteca. */
+  unusedCovers: number;
+  browser: number;
+  comics: number;
+  /** Cómics que no se han podido medir. */
+  unmeasured: number;
+}
+
+/** Ajustes de la interfaz que viajan con una copia, por su nombre. */
+export type Preferences = Record<string, string>;
+
 /** Por dónde va una lectura. */
 export interface Progress {
   page: number;
@@ -226,6 +271,20 @@ export const engine = {
   folders: () => invoke<Folder[]>("library_folders"),
   /** Deja de revisar una carpeta. Sus cómics siguen en la biblioteca. */
   forgetFolder: (id: number) => invoke<void>("forget_folder", { id }),
+  /** Pide dónde guardar una copia. `null` si se cancela. `day` propone el nombre. */
+  exportBackup: (preferences: Preferences, day: string) =>
+    invoke<{ name: string; comics: number; bytes: number } | null>("export_backup", { preferences, day }),
+  /** Pide una copia y dice qué cambiaría, sin cambiar nada. `null` si se cancela. */
+  chooseBackup: () => invoke<BackupPreview | null>("choose_backup"),
+  /** Recupera la copia elegida. */
+  restoreBackup: (mode: RestoreMode) =>
+    invoke<{ changes: BackupChanges; preferences: Preferences }>("restore_backup", { mode }),
+  /** Deja la biblioteca como estaba antes de la última recuperación. */
+  undoRestore: () => invoke<void>("undo_restore"),
+  storage: () => invoke<Storage>("storage"),
+  /** Borra portadas, que se vuelven a crear al verse. */
+  clearCovers: (unusedOnly: boolean) => invoke<void>("clear_covers", { unusedOnly }),
+  clearCopies: () => invoke<void>("clear_copies"),
   cancelImport: () => invoke<void>("cancel_import"),
   saveProgress: (id: number, progress: Progress) => invoke<void>("save_progress", { id, ...progress }),
   saveMode: (id: number, mode: ReadingMode) => invoke<void>("save_mode", { id, mode }),

@@ -13,7 +13,7 @@ use comic_core::{Details, io_reason};
 use comic_formats::{ComicError, ComicSource, PageImage, PageWord};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
-    AddOutcome, Comic, Library, LibraryError, Places, Presence, Progress, ReadingMode,
+    AddOutcome, Backup, Comic, Library, LibraryError, Places, Presence, Progress, ReadingMode,
     fingerprint, folder_fingerprint,
 };
 use serde::Serialize;
@@ -131,12 +131,16 @@ pub struct AppState {
     library: Result<Mutex<Library>, String>,
     /// Archivo que Windows pide abrir, al arrancar o con Kioku ya abierto.
     startup_file: Mutex<Option<PathBuf>>,
+    pub data_dir: PathBuf,
+    pub cache_dir: PathBuf,
     pub covers_dir: PathBuf,
     /// Limita cuántas imágenes se reducen a la vez, y con ello la memoria.
     pub cover_turns: Turns,
     pub import: ImportControl,
     /// Archivo elegido para un cómic perdido, a la espera de confirmación.
     located: Mutex<Option<(i64, NewComic)>>,
+    /// Copia de seguridad elegida, a la espera de confirmación.
+    pub backup: Mutex<Option<Backup>>,
 }
 
 /// Resultado de buscar el archivo de un cómic perdido.
@@ -200,10 +204,13 @@ impl AppState {
             book: Mutex::new(None),
             library,
             startup_file: Mutex::new(startup_file),
+            data_dir: data_dir.to_path_buf(),
+            cache_dir: cache_dir.to_path_buf(),
             covers_dir: cache_dir.join("covers"),
             cover_turns: Turns::new(COVERS_AT_ONCE),
             import: ImportControl::default(),
             located: Mutex::default(),
+            backup: Mutex::default(),
         }
     }
 

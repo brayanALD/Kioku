@@ -1,6 +1,7 @@
 //! Biblioteca personal: cómics conocidos y progreso de lectura, en SQLite.
 #![forbid(unsafe_code)]
 
+mod backup;
 mod collections;
 mod details;
 mod fingerprint;
@@ -18,6 +19,7 @@ use std::path::{Path, PathBuf};
 use comic_core::Details;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, params_from_iter};
 
+pub use backup::{Backup, BackupError, RestoreMode, Restored};
 pub use collections::Collection;
 pub use details::DetailsChange;
 pub use fingerprint::{fingerprint, folder_fingerprint};
