@@ -1,4 +1,4 @@
-import { FolderInput, FolderSearch, FolderSync, X } from "lucide-react";
+import { FolderInput, FolderMinus, FolderSearch, FolderSync } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Switch } from "../../controls/Switch";
 import { engine, type Folder } from "../../engine";
@@ -52,7 +52,7 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
                 title="Dejar de buscar aquí. Sus cómics se quedan en la biblioteca"
                 onClick={() => void forget(folder.id)}
               >
-                <X />
+                <FolderMinus />
               </button>
             </li>
           ))}
@@ -60,14 +60,18 @@ export function FolderCard({ importer, checkOnStart, onCheckOnStart }: Props) {
       )}
       <div className="data-actions">
         <button
-          className="button primary"
+          className={folders?.length ? "button primary" : "button"}
           disabled={importer.running || !folders?.length}
           onClick={() => void importer.run("review")}
         >
           <FolderSync />
           Buscar novedades
         </button>
-        <button className="button" disabled={importer.running} onClick={() => void importer.run("folder")}>
+        <button
+          className={folders?.length === 0 ? "button primary" : "button"}
+          disabled={importer.running}
+          onClick={() => void importer.run("folder")}
+        >
           <FolderInput />
           Añadir carpeta…
         </button>

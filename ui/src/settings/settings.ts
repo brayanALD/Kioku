@@ -44,6 +44,11 @@ export interface ReaderSettings {
   keepOpened: boolean;
 }
 
+/** Tamaño de los textos de la interfaz, no de los cómics. */
+export const TEXT_SIZES = ["small", "normal", "large", "huge"] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+export const TEXT_SCALE: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.125, huge: 1.25 };
+
 /** Velocidad de las animaciones de la interfaz; el libro tiene la suya. */
 export const SPEEDS = ["fast", "normal", "slow"] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -65,6 +70,7 @@ export interface Settings {
   /** Cambia entre claro y oscuro cuando lo hace Windows. */
   followSystem: boolean;
   accent: string;
+  textSize: TextSize;
   relief: Relief;
   motion: Motion;
   speed: Speed;
@@ -88,6 +94,7 @@ export function defaultSettings(): Settings {
     theme: "dark",
     followSystem: true,
     accent: ACCENTS[0].color,
+    textSize: "normal",
     relief: "soft",
     motion: "system",
     speed: "normal",
@@ -136,6 +143,7 @@ export function parseSettings(text: string | null, old: { theme?: string | null;
     theme: oneOf(THEMES, data.theme, initial.theme),
     followSystem: boolean(data.followSystem, initial.followSystem),
     accent: isHex(data.accent) ? data.accent.toLowerCase() : initial.accent,
+    textSize: oneOf(TEXT_SIZES, data.textSize, initial.textSize),
     relief: oneOf(RELIEFS, data.relief, initial.relief),
     motion: oneOf(MOTIONS, data.motion, initial.motion),
     speed: oneOf(SPEEDS, data.speed, initial.speed),

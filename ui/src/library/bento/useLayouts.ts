@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { engine, type Layout, type SavedLayout } from "../../engine";
+import { store, useStored } from "../../stored";
 import { DEFAULTS } from "./layout";
 
 const STORAGE_KEY = "kioku.layout";
@@ -8,15 +9,13 @@ const FIRST_NAME = "Mi distribución";
 /** `null` es la propuesta automática, que no se guarda. */
 export type LayoutId = number | null;
 
-export function loadLayoutId(): LayoutId {
-  const id = Number(localStorage.getItem(STORAGE_KEY));
-  return Number.isInteger(id) && id > 0 ? id : null;
+/** Distribución elegida en este equipo. */
+export function useLayoutId() {
+  const id = Number(useStored(STORAGE_KEY));
+  return [Number.isInteger(id) && id > 0 ? id : null, saveLayoutId] as const;
 }
 
-export function saveLayoutId(id: LayoutId) {
-  if (id === null) localStorage.removeItem(STORAGE_KEY);
-  else localStorage.setItem(STORAGE_KEY, String(id));
-}
+const saveLayoutId = (id: LayoutId) => store(STORAGE_KEY, id === null ? null : String(id));
 
 const clean = ({ name, cell, gap, dense, showRest, tiles }: Layout): Layout => ({
   name,
@@ -43,7 +42,7 @@ function freeName(saved: SavedLayout[]): string {
  */
 export function useLayouts(changed: unknown, propose: () => Layout["tiles"]) {
   const [saved, setSaved] = useState<SavedLayout[] | null>(null);
-  const [chosen, setChosen] = useState(loadLayoutId);
+  const [chosen, choose] = useLayoutId();
   const [edits, setEdits] = useState<ReadonlyMap<LayoutId, Layout>>(new Map());
 
   const reload = useCallback(async () => setSaved(await engine.layouts().catch(() => [])), []);
@@ -53,11 +52,6 @@ export function useLayouts(changed: unknown, propose: () => Layout["tiles"]) {
   // Una distribución borrada deja paso a la automática.
   const id: LayoutId = stored?.id ?? null;
   const layout: Layout | null = edits.get(id) ?? stored ?? null;
-
-  function choose(next: LayoutId) {
-    saveLayoutId(next);
-    setChosen(next);
-  }
 
   function edit(change: (layout: Layout) => Layout) {
     setEdits((all) => {

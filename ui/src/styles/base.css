@@ -49,6 +49,12 @@ h3 {
   outline-offset: 3px;
 }
 
+/* Donde lo elegido ya lleva un contorno, el del teclado es doble: así se distinguen. */
+:is(.theme-dots button, .theme-card, .accent, .mesh-point)[aria-pressed="true"]:focus-visible {
+  outline: 6px double var(--accent);
+  outline-offset: 1px;
+}
+
 /* Barras de desplazamiento discretas, sin flechas. */
 ::-webkit-scrollbar {
   width: 14px;
@@ -72,6 +78,15 @@ h3 {
   background: var(--surface);
   box-shadow: var(--card-shadow);
   backdrop-filter: var(--glass);
+}
+
+/* Lo dice un lector de pantalla; a la vista ya se entiende por su columna. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .lucide {
@@ -119,4 +134,12 @@ h3 {
 :root[data-motion="off"] ::backdrop {
   animation: none !important;
   transition: none !important;
+}
+
+/* Con el contraste alto de Windows desaparecen los fondos: lo elegido se marca con un contorno. */
+@media (forced-colors: active) {
+  :is([aria-pressed="true"], [aria-checked="true"], [aria-current], [aria-expanded="true"]) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
 }

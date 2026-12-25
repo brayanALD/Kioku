@@ -80,10 +80,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
   return (
     <div className="mesh-editor">
       <div className="mesh-canvas">
-        <div>
-          <h2>Fondo de color</h2>
-          <p>Arrastra los puntos, o muévelos con las flechas. Solo se ve en los temas de cristal.</p>
-        </div>
+        <p>Arrastra los puntos, o muévelos con las flechas.</p>
         <div ref={area} className="mesh-area" data-theme={`glass-${tone}`} style={preview}>
           <div className="mesh-fill" aria-hidden="true" />
           <div className="mesh-sample surface">
@@ -95,6 +92,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
               key={index}
               className="mesh-point"
               aria-label={`Color ${index + 1}`}
+              title={`Color ${index + 1}`}
               aria-pressed={index === selected}
               style={{ left: `${point.x}%`, top: `${point.y}%`, background: point.color }}
               onPointerDown={(event) => {
@@ -246,7 +244,7 @@ export function MeshEditor({ tone, mesh, saved, onMesh, draft, onDraft }: Props)
                 }
               >
                 <Trash2 />
-                Borrar esta
+                Eliminar esta
               </button>
             )}
           </div>

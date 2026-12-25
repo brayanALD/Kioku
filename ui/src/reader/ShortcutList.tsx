@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { ACTION_IDS, ACTIONS, actionFor, keyName, keyOf, type Action, type Shortcuts } from "./shortcuts";
+import { ACTION_GROUPS, ACTIONS, actionFor, keyName, keyOf, type Action, type Shortcuts } from "./shortcuts";
 
 interface Props {
   shortcuts: Shortcuts;
@@ -22,7 +22,7 @@ export function ShortcutList({ shortcuts, onAssign, onRestore }: Props) {
     const previous = actionFor(shortcuts, key);
     setNotice(
       previous && previous !== waiting
-        ? `${keyName(key)} ya no se usa para "${ACTIONS[previous]}".`
+        ? `${keyName(key)} ya no se usa para «${ACTIONS[previous]}».`
         : null,
     );
     onAssign(waiting, key);
@@ -38,30 +38,40 @@ export function ShortcutList({ shortcuts, onAssign, onRestore }: Props) {
     <div className="panel-body">
       <p>Pulsa un atajo para cambiarlo. Esc siempre sirve para salir.</p>
       {notice && <p role="status">{notice}</p>}
-      <ul className="shortcuts">
-        {ACTION_IDS.map((action) => (
-          <li key={action}>
-            <span>{ACTIONS[action]}</span>
-            <button
-              className="button"
-              aria-label={`Cambiar el atajo de ${ACTIONS[action]}`}
-              onClick={() => setWaiting(action)}
-            >
-              {waiting === action
-                ? "Pulsa una tecla…"
-                : shortcuts[action].map(keyName).join(" o ") || "Sin atajo"}
-            </button>
-          </li>
+      <div className="shortcut-groups">
+        {ACTION_GROUPS.map(([name, actions]) => (
+          <section key={name} className="shortcut-group">
+            <h3>{name}</h3>
+            <ul className="shortcuts">
+              {actions.map((action) => {
+                const keys = shortcuts[action].map(keyName).join(" o ") || "Sin atajo";
+                return (
+                  <li key={action}>
+                    <span>{ACTIONS[action]}</span>
+                    <button
+                      className="button"
+                      aria-label={`${ACTIONS[action]}: ${keys}. Cambiar el atajo`}
+                      aria-pressed={waiting === action}
+                      onClick={() => setWaiting(action)}
+                    >
+                      {waiting === action ? "Pulsa una tecla…" : keys}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       <button
         className="button"
         onClick={() => {
+          setWaiting(null);
           onRestore();
           setNotice("Atajos iniciales restaurados.");
         }}
       >
-        Restaurar atajos
+        Restaurar los atajos
       </button>
     </div>
   );

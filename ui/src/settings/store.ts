@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { BookLook } from "../reader/book/look";
+import { announce, onStored } from "../stored";
 import { applyAppearance } from "../theme/apply";
-import { PACE, parseSettings, serializeSettings, type Settings } from "./settings";
+import { PACE, TEXT_SCALE, parseSettings, serializeSettings, type Settings } from "./settings";
 
 const STORAGE_KEY = "kioku.settings";
 const OLD_THEME_KEY = "kioku.theme";
@@ -12,14 +13,13 @@ const load = () =>
     transition: localStorage.getItem("kioku.pageTransition"),
   });
 let current = load();
-const listeners = new Set<() => void>();
 
 const systemTone = window.matchMedia("(prefers-color-scheme: dark)");
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function refresh() {
   applyAppearance(current, { dark: systemTone.matches, calm: systemMotion.matches });
-  for (const listener of listeners) listener();
+  announce();
 }
 
 /** Aplica lo guardado. Debe llamarse antes de dibujar la interfaz. */
@@ -43,14 +43,11 @@ export function saveSettings(next: Settings) {
 
 /** Ajustes guardados. */
 export function useSettings(): Settings {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(onStored, () => current);
 }
+
+/** Cuánto crecen los textos respecto a su tamaño normal. */
+export const useTextScale = () => TEXT_SCALE[useSettings().textSize];
 
 /** Multiplicador de la duración de las animaciones. */
 export const animationPace = () => PACE[current.speed];

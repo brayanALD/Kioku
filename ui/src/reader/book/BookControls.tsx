@@ -1,9 +1,11 @@
 import { CircleDashed, Flame, FlameKindling, Lamp, LampDesk, MoonStar, RotateCcw, SunMedium } from "lucide-react";
 import { Choice } from "../../controls/Choice";
+import { Fold } from "../../controls/Fold";
 import { Slider } from "../../controls/Slider";
 import { Switch } from "../../controls/Switch";
 import { motionAllowed } from "../../settings/store";
-import { ALIVE, defaultLook, LOOK_RANGES, type BookLook, type Table, type Turning } from "./look";
+import { ALIVE, defaultLook, LOOK_RANGES, type BookLook, type Table } from "./look";
+import { MOVEMENT_OPTIONS } from "../names";
 
 /** En el mismo orden que `LIGHTS`. */
 export const LIGHT_OPTIONS = [
@@ -23,19 +25,12 @@ const TABLE_OPTIONS = [
   ["plain", "Lisa"],
 ] as const satisfies readonly (readonly [Table, string])[];
 
-const movement = (always: string, never: string) =>
-  [
-    ["on", always],
-    ["system", "Según Windows"],
-    ["off", never],
-  ] as const satisfies readonly (readonly [Turning, string])[];
-
 interface Props {
   look: BookLook;
   onChange: (look: BookLook) => void;
 }
 
-/** Luz, mesa, papel y movimiento del modo libro. Los cambios se ven al momento. */
+/** Luz, mesa y movimiento del modo libro; lo demás, en el ajuste fino. Los cambios se ven al momento. */
 export function BookControls({ look, onChange }: Props) {
   const set = (change: Partial<BookLook>) => onChange({ ...look, ...change });
   const slider = (name: keyof typeof LOOK_RANGES, label: string, unit = "%", step = 1) => (
@@ -66,13 +61,7 @@ export function BookControls({ look, onChange }: Props) {
           ))}
         </div>
         {slider("strength", "Intensidad")}
-        {slider("angle", "Dirección", "°", 5)}
-        {slider("shadow", "Sombras")}
-        {look.light === "neutral" ? (
-          <p>La luz neutra respeta los colores del cómic.</p>
-        ) : (
-          slider("keepColor", "Conservar los colores")
-        )}
+        {look.light === "neutral" && <p>La luz neutra respeta los colores del cómic.</p>}
         {ALIVE[look.light] && (
           <Switch
             label="Luz viva"
@@ -99,7 +88,35 @@ export function BookControls({ look, onChange }: Props) {
         </div>
       </section>
       <section>
-        <h3>Papel</h3>
+        <h3>Movimiento</h3>
+        <h4>Girar la hoja al pasar página</h4>
+        <Choice
+          label="Girar la hoja al pasar página"
+          value={look.turning}
+          options={MOVEMENT_OPTIONS}
+          onChange={(turning) => set({ turning })}
+        />
+        {look.turning === "system" && !motionAllowed() && (
+          <p>Windows tiene las animaciones reducidas: ahora la hoja no gira sola. Siempre puedes arrastrarla.</p>
+        )}
+        <h4>Abrir y cerrar el libro</h4>
+        <Choice
+          label="Abrir y cerrar el libro"
+          value={look.opening}
+          options={MOVEMENT_OPTIONS}
+          onChange={(opening) => set({ opening })}
+        />
+        <p>
+          Al entrar, la portada sale de la biblioteca y el libro se abre por tu página.
+          {look.opening === "system" && !motionAllowed() && " Ahora Windows pide menos movimiento y aparece ya abierto."}
+        </p>
+      </section>
+      <Fold title="Ajuste fino" hint="Sombras, papel y duración">
+        <h4>Luz</h4>
+        {slider("angle", "Dirección", "°", 5)}
+        {slider("shadow", "Sombras")}
+        {look.light !== "neutral" && slider("keepColor", "Conservar los colores")}
+        <h4>Papel</h4>
         {slider("paper", "Textura")}
         {slider("gloss", "Brillo")}
         {look.light !== "neutral" && slider("through", "Trasluz")}
@@ -111,30 +128,7 @@ export function BookControls({ look, onChange }: Props) {
           checked={look.thickness}
           onChange={(thickness) => set({ thickness })}
         />
-      </section>
-      <section>
-        <h3>Movimiento</h3>
-        <h4>Girar la hoja al pasar página</h4>
-        <Choice
-          label="Girar la hoja al pasar página"
-          value={look.turning}
-          options={movement("Girar siempre", "No girar")}
-          onChange={(turning) => set({ turning })}
-        />
-        {look.turning === "system" && !motionAllowed() && (
-          <p>Windows tiene las animaciones reducidas: ahora la hoja no gira sola. Siempre puedes arrastrarla.</p>
-        )}
-        <h4>Abrir y cerrar el libro</h4>
-        <Choice
-          label="Abrir y cerrar el libro"
-          value={look.opening}
-          options={movement("Siempre", "Nunca")}
-          onChange={(opening) => set({ opening })}
-        />
-        <p>
-          Al entrar, la portada sale de la biblioteca y el libro se abre por tu página.
-          {look.opening === "system" && !motionAllowed() && " Ahora Windows pide menos movimiento y aparece ya abierto."}
-        </p>
+        <h4>Movimiento</h4>
         <Slider
           label="Duración al pasar la hoja"
           value={look.duration / 1000}
@@ -143,7 +137,7 @@ export function BookControls({ look, onChange }: Props) {
           unit="s"
           onChange={(seconds) => set({ duration: Math.round(seconds * 1000) })}
         />
-      </section>
+      </Fold>
       <button className="button" onClick={() => onChange(defaultLook())}>
         <RotateCcw />
         Restaurar el libro

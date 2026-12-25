@@ -14,7 +14,8 @@ export function Slider({ label, value, range: [min, max], step = 1, unit, onChan
     <label className="slider">
       <span>
         {label}
-        <output>{text}</output>
+        {/* No es un `output`: la etiqueta se quedaría con él y el deslizador, sin nombre. */}
+        <span className="slider-value">{text}</span>
       </span>
       <input
         type="range"
@@ -22,6 +23,7 @@ export function Slider({ label, value, range: [min, max], step = 1, unit, onChan
         max={max}
         step={step}
         value={value}
+        aria-label={label}
         aria-valuetext={text}
         onChange={(event) => onChange(Number(event.target.value))}
       />

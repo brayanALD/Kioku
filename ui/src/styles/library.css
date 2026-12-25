@@ -263,7 +263,7 @@
 
 @container library (max-width: 68rem) {
   /* Solo la vista elegida muestra su nombre; el resto, su icono. */
-  .toolbar .segmented button[aria-pressed="false"] span {
+  .toolbar .segmented button[aria-checked="false"] span {
     position: absolute;
     width: 1px;
     height: 1px;

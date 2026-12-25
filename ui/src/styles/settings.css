@@ -36,8 +36,14 @@
   min-width: 0;
   /* Deja sitio al contorno de lo elegido y a las sombras. */
   margin: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) -10px;
-  padding: var(--gutter) var(--gutter) var(--gutter) 10px;
+  padding: var(--gutter) 6px var(--gutter) 10px;
   overflow-y: auto;
+  /* Pasar de un apartado corto a uno largo no cambia el ancho. */
+  scrollbar-gutter: stable;
+}
+
+.settings-title {
+  font-size: 1.4375rem;
 }
 
 .settings-main > * {
@@ -58,6 +64,19 @@
   font-size: 1rem;
 }
 
+.settings-card.fold {
+  display: block;
+  padding-block: 0.875rem;
+}
+
+.settings-card.fold > summary {
+  font-size: 1rem;
+}
+
+.settings-card .select-frame {
+  max-width: 26rem;
+}
+
 .settings-field {
   display: grid;
   gap: 0.625rem;
@@ -69,7 +88,7 @@
 }
 
 .settings-columns {
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
   gap: 1.5rem 2rem;
 }
 
@@ -100,6 +119,22 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.theme-card:hover {
+  box-shadow: var(--lift-more);
+}
+
+.theme-card:active {
+  box-shadow: var(--press);
+}
+
+:is(.accent, .mesh-color, .mesh-preset > span):hover {
+  border-color: var(--ink);
+}
+
+:is(.accent, .mesh-color, .mesh-preset):active {
+  scale: 0.96;
 }
 
 .theme-card strong {
@@ -309,11 +344,15 @@
   overflow: visible;
 }
 
-.settings-card .shortcuts {
+/* Los grupos se reparten en dos columnas cuando caben. */
+.settings-card .shortcut-groups,
+.settings-card > .shortcuts,
+.settings-card > .shortcut-group > .shortcuts {
   columns: 2 20rem;
   column-gap: 3rem;
 }
 
+.settings-card .shortcut-groups .shortcut-group,
 .settings-card .shortcuts li {
   break-inside: avoid;
 }

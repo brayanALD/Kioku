@@ -105,10 +105,17 @@
 }
 
 .segmented button:hover {
+  background: var(--raised);
   color: var(--ink);
 }
 
-.segmented [aria-pressed="true"] {
+.segmented button:active {
+  background: none;
+  box-shadow: var(--press);
+  color: var(--accent);
+}
+
+.segmented [aria-checked="true"] {
   border-color: var(--control-line);
   background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
   box-shadow: var(--lift);
@@ -140,6 +147,14 @@
   background: linear-gradient(160deg, var(--control-top), var(--control-bottom));
   box-shadow: 1px 2px 5px rgb(0 0 0 / 35%);
   transition: transform calc(160ms * var(--pace));
+}
+
+.switch:hover {
+  border-color: var(--ink-soft);
+}
+
+.switch:active::after {
+  scale: 0.9;
 }
 
 .switch[aria-checked="true"] {
@@ -201,6 +216,15 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: var(--lift);
 }
 
+input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: var(--lift-more);
+}
+
+input[type="range"]:active:not(:disabled)::-webkit-slider-thumb {
+  background: radial-gradient(circle, var(--accent) 0 7px, transparent 8px), var(--control-bottom);
+}
+
 input[type="range"]:focus-visible {
   border-radius: 12px;
 }
@@ -221,7 +245,8 @@ input[type="range"]:disabled {
   font-weight: 700;
 }
 
-.slider output {
+.slider-value {
+  flex: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -243,16 +268,37 @@ input[type="range"]:disabled {
   user-select: text;
 }
 
+:is(.field, .select):hover {
+  border-color: var(--ink-soft);
+}
+
 .field::placeholder {
   color: var(--ink-soft);
   opacity: 1;
 }
 
 .select {
-  padding: 0 0.75rem;
+  appearance: none;
+  width: 100%;
+  padding: 0 2.25rem 0 0.875rem;
   font-size: 0.875rem;
   font-weight: 700;
+  text-overflow: ellipsis;
   cursor: pointer;
+}
+
+.select-frame {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.select-frame .lucide {
+  position: absolute;
+  right: 0.75rem;
+  color: var(--ink-soft);
+  pointer-events: none;
 }
 
 /* La lista que abre Windows no admite fondos translúcidos. */
@@ -294,6 +340,69 @@ input[type="range"]:disabled {
   text-decoration-color: currentcolor;
 }
 
+.link:active {
+  color: var(--accent);
+}
+
+/* Tecla que hace lo mismo que el control que la acompaña. */
+kbd {
+  flex: none;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary .lucide {
+  color: var(--ink-soft);
+  transition: rotate calc(160ms * var(--pace));
+}
+
+.fold > summary:hover .lucide {
+  color: var(--accent);
+}
+
+.fold > summary small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.fold > summary:active {
+  color: var(--accent);
+}
+
+.fold[open] > summary .lucide {
+  rotate: 90deg;
+}
+
+.fold[open] > .fold-body {
+  margin-top: 0.75rem;
+}
+
 .menu {
   position: relative;
 }
@@ -332,13 +441,32 @@ input[type="range"]:disabled {
   cursor: pointer;
 }
 
+.menu-items kbd {
+  margin-left: auto;
+}
+
 .menu-items .menu-check {
   margin-left: auto;
   color: var(--accent);
 }
 
-.menu-items button:hover {
+.menu-items button:hover:not(:disabled) {
   background: var(--sunken);
+}
+
+.menu-items button:active:not(:disabled) {
+  box-shadow: var(--press);
+  color: var(--accent);
+}
+
+.menu-items button:disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+
+/* Dentro de un menú o un panel el contorno va por dentro: fuera se cortaría. */
+.menu-items button:focus-visible {
+  outline-offset: -3px;
 }
 
 .notice {

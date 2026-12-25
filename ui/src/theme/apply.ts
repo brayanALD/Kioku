@@ -1,4 +1,4 @@
-import { PACE, type Settings } from "../settings/settings";
+import { PACE, TEXT_SCALE, type Settings } from "../settings/settings";
 import { meshBackground } from "./mesh";
 import { accentShades, isGlass, toneOf, withTone, type Theme } from "./themes";
 
@@ -19,6 +19,8 @@ export function applyAppearance(settings: Settings, system: System) {
   const calm = settings.motion === "off" || (settings.motion === "system" && system.calm);
   root.dataset.theme = theme;
   root.dataset.relief = settings.relief;
+  // Los textos se miden respecto a este tamaño.
+  root.style.fontSize = `${TEXT_SCALE[settings.textSize] * 100}%`;
   root.dataset.motion = calm ? "off" : "on";
   root.dataset.meshMotion = settings.meshMotion && !calm ? "on" : "off";
 

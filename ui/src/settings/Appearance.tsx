@@ -1,6 +1,8 @@
 import { RotateCcw } from "lucide-react";
 import { Choice } from "../controls/Choice";
+import { Fold } from "../controls/Fold";
 import { Switch } from "../controls/Switch";
+import { MOVEMENT_OPTIONS } from "../reader/names";
 import { isHex } from "../theme/color";
 import { meshBackground } from "../theme/mesh";
 import { themeInUse } from "../theme/apply";
@@ -26,7 +28,8 @@ export function Appearance({ settings, onChange }: Props) {
 
   return (
     <>
-      <section className="theme-cards" aria-label="Tema">
+      <h2 className="settings-title">Apariencia</h2>
+      <section className="theme-cards" role="group" aria-label="Tema">
         {THEMES.map((theme) => (
           <button
             key={theme}
@@ -44,18 +47,6 @@ export function Appearance({ settings, onChange }: Props) {
             <strong>{THEME_NAMES[theme]}</strong>
           </button>
         ))}
-      </section>
-
-      <section className="surface settings-card" aria-label="Fondo de color">
-        <MeshEditor
-          key={tone}
-          tone={tone}
-          mesh={settings.mesh[tone]}
-          saved={settings.savedMeshes}
-          onMesh={(mesh) => onChange({ mesh: { ...settings.mesh, [tone]: mesh } })}
-          draft={settings}
-          onDraft={onChange}
-        />
       </section>
 
       <section className="surface settings-card settings-columns" aria-label="Detalles">
@@ -88,6 +79,20 @@ export function Appearance({ settings, onChange }: Props) {
           </div>
         </div>
         <div className="settings-field">
+          <h3>Tamaño de los textos</h3>
+          <Choice
+            label="Tamaño de los textos"
+            value={settings.textSize}
+            options={[
+              ["small", "Pequeño"],
+              ["normal", "Normal"],
+              ["large", "Grande"],
+              ["huge", "Muy grande"],
+            ]}
+            onChange={(textSize) => onChange({ textSize })}
+          />
+        </div>
+        <div className="settings-field">
           <h3>Relieve de los botones</h3>
           <Choice
             label="Relieve de los botones"
@@ -105,11 +110,7 @@ export function Appearance({ settings, onChange }: Props) {
           <Choice
             label="Animaciones"
             value={settings.motion}
-            options={[
-              ["system", "Como Windows"],
-              ["on", "Siempre"],
-              ["off", "Nunca"],
-            ]}
+            options={MOVEMENT_OPTIONS}
             onChange={(motion) => onChange({ motion })}
           />
         </div>
@@ -134,11 +135,31 @@ export function Appearance({ settings, onChange }: Props) {
         />
       </section>
 
+      <Fold
+        // Se abre solo si se está viendo; en los demás temas no cambiaría nada.
+        key={String(isGlass(inUse))}
+        className="surface settings-card"
+        title="Fondo de los temas de cristal"
+        hint={isGlass(inUse) ? undefined : "Solo se ve en Cristal oscuro y Cristal claro."}
+        open={isGlass(inUse)}
+      >
+        <MeshEditor
+          key={tone}
+          tone={tone}
+          mesh={settings.mesh[tone]}
+          saved={settings.savedMeshes}
+          onMesh={(mesh) => onChange({ mesh: { ...settings.mesh, [tone]: mesh } })}
+          draft={settings}
+          onDraft={onChange}
+        />
+      </Fold>
+
       <footer className="settings-foot">
         <button
           className="button"
           onClick={() => {
-            const { savedMeshes: _, reader: _reader, book: _book, ...appearance } = defaultSettings();
+            // Lo que no es apariencia se queda como está.
+            const { savedMeshes: _, reader: _reader, book: _book, checkOnStart: _check, ...appearance } = defaultSettings();
             onChange(appearance);
           }}
         >

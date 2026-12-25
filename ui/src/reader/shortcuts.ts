@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { store, useStored } from "../stored";
 
 /** Acciones del lector que se pueden asignar a teclas, con su nombre visible. */
 export const ACTIONS = {
@@ -19,13 +20,13 @@ export const ACTIONS = {
   fit: "Cambiar el ajuste de página",
   doublePage: "Una o dos páginas",
   book: "Modo libro",
-  lightNeutral: "Libro: luz neutra",
-  lightDay: "Libro: luz de día",
-  lightNight: "Libro: luz de noche",
-  lightLamp: "Libro: lámpara",
-  lightOil: "Libro: quinqué",
-  lightCandle: "Libro: vela",
-  lightFire: "Libro: chimenea",
+  lightNeutral: "Luz neutra",
+  lightDay: "Luz de día",
+  lightNight: "Luz de noche",
+  lightLamp: "Lámpara",
+  lightOil: "Quinqué",
+  lightCandle: "Vela",
+  lightFire: "Chimenea",
   strip: "Vista vertical",
   direction: "Modo manga",
   trim: "Quitar los márgenes vacíos",
@@ -43,6 +44,17 @@ export type Action = keyof typeof ACTIONS;
 export type Shortcuts = Record<Action, string[]>;
 
 export const ACTION_IDS = Object.keys(ACTIONS) as Action[];
+
+/** Cómo se reparten en la lista de atajos. */
+export const ACTION_GROUPS: readonly (readonly [name: string, actions: readonly Action[]])[] = [
+  ["Pasar páginas", ["right", "left", "next", "previous", "forward", "backward", "down", "up", "first", "last", "goTo"]],
+  ["Cómo se ve", ["doublePage", "book", "strip", "direction", "fit", "trim", "zoomIn", "zoomOut", "zoomReset", "loupe", "panels"]],
+  ["Cómic y ventana", ["bookmark", "pages", "nextVolume", "previousVolume", "focus", "fullscreen"]],
+  [
+    "Luz del modo libro",
+    ["lightNeutral", "lightDay", "lightNight", "lightLamp", "lightOil", "lightCandle", "lightFire"],
+  ],
+];
 
 const DEFAULTS: Shortcuts = {
   right: ["ArrowRight"],
@@ -117,6 +129,12 @@ export function keyName(key: string): string {
   return shifted ? `Mayús + ${name}` : name;
 }
 
+/** Nombre de un botón seguido de la tecla que hace lo mismo, si tiene. */
+export function withKey(name: string, shortcuts: Shortcuts, action: Action): string {
+  const key = shortcuts[action][0];
+  return key === undefined ? name : `${name} (${keyName(key)})`;
+}
+
 export function actionFor(shortcuts: Shortcuts, key: string): Action | undefined {
   return ACTION_IDS.find((action) => shortcuts[action].includes(key));
 }
@@ -124,10 +142,10 @@ export function actionFor(shortcuts: Shortcuts, key: string): Action | undefined
 const STORAGE_KEY = "kioku.shortcuts";
 
 /** Lee lo guardado. Las acciones ausentes o dañadas usan sus teclas iniciales. */
-export function loadShortcuts(): Shortcuts {
+export function readShortcuts(text: string | null): Shortcuts {
   let saved: Partial<Record<Action, unknown>> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
+    saved = JSON.parse(text ?? "{}") ?? {};
   } catch {
     // Un valor ilegible equivale a no haber cambiado nada.
   }
@@ -146,24 +164,23 @@ export function loadShortcuts(): Shortcuts {
   return shortcuts;
 }
 
+export const loadShortcuts = () => readShortcuts(localStorage.getItem(STORAGE_KEY));
+
 export function useShortcuts() {
-  const [shortcuts, setShortcuts] = useState(loadShortcuts);
+  const saved = useStored(STORAGE_KEY);
+  const shortcuts = useMemo(() => readShortcuts(saved), [saved]);
 
   /** Asigna una tecla. Si la usaba otra acción, esa se queda sin ella. */
-  const assign = useCallback((action: Action, key: string) => {
-    setShortcuts((current) => {
-      const next = { ...current };
-      for (const other of ACTION_IDS) next[other] = current[other].filter((used) => used !== key);
+  const assign = useCallback(
+    (action: Action, key: string) => {
+      const next = { ...shortcuts };
+      for (const other of ACTION_IDS) next[other] = shortcuts[other].filter((used) => used !== key);
       next[action] = [key];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const restore = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setShortcuts(DEFAULTS);
-  }, []);
+      store(STORAGE_KEY, JSON.stringify(next));
+    },
+    [shortcuts],
+  );
+  const restore = useCallback(() => store(STORAGE_KEY, null), []);
 
   return { shortcuts, assign, restore };
 }

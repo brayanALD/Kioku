@@ -15,6 +15,7 @@ describe("ajustes", () => {
       theme: "glass-light",
       followSystem: false,
       accent: "#2f7a43",
+      textSize: "huge",
       relief: "none",
       motion: "off",
       speed: "slow",
