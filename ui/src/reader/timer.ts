@@ -4,14 +4,37 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 export const TIMER_MINUTES = [0, 15, 25, 45] as const;
 export type TimerMinutes = (typeof TIMER_MINUTES)[number];
 
+/** Lo que se añade cada vez que se pide un poco más. */
+export const EXTRA_MINUTES = 5;
+
+export interface Timer {
+  /** Lo que se eligió, para señalarlo en la lista. */
+  chosen: TimerMinutes;
+  /** Con lo que se ha ido añadiendo. */
+  minutes: number;
+  end: number;
+}
+
+/** Añade un poco más: a lo que falta o, si ya ha terminado, desde ahora. */
+export const extended = (timer: Timer, now: number): Timer => ({
+  ...timer,
+  minutes: timer.minutes + EXTRA_MINUTES,
+  end: Math.max(timer.end, now) + EXTRA_MINUTES * 60_000,
+});
+
 /** Dura mientras Kioku está abierto, aunque se cambie de cómic. */
-let timer: { minutes: TimerMinutes; end: number } | null = null;
+let timer: Timer | null = null;
 const listeners = new Set<() => void>();
 
-export function setTimer(minutes: TimerMinutes) {
-  timer = minutes === 0 ? null : { minutes, end: Date.now() + minutes * 60_000 };
+function change(next: Timer | null) {
+  timer = next;
   for (const listener of listeners) listener();
 }
+
+export const setTimer = (minutes: TimerMinutes) =>
+  change(minutes === 0 ? null : { chosen: minutes, minutes, end: Date.now() + minutes * 60_000 });
+
+export const extendTimer = () => change(timer && extended(timer, Date.now()));
 
 /** Minutos que faltan, redondeados hacia arriba: nunca se lee "0" antes de tiempo. */
 export const minutesLeft = (end: number, now: number) => Math.max(0, Math.ceil((end - now) / 60_000));
@@ -42,5 +65,5 @@ export function useTimer() {
     return () => window.clearTimeout(id);
   }, [current]);
   const left = current ? minutesLeft(current.end, now) : 0;
-  return { minutes: current?.minutes ?? 0, left, finished: current !== null && left === 0 };
+  return { chosen: current?.chosen ?? 0, minutes: current?.minutes ?? 0, left, finished: current !== null && left === 0 };
 }

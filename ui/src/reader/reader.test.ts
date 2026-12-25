@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { glowAt, LIGHTS } from "./book/look";
 import { startMode } from "./mode";
-import { minutesLeft } from "./timer";
+import { extended, minutesLeft, type Timer } from "./timer";
 
 describe("modo inicial", () => {
   const preferred = { view: "book", rightToLeft: true } as const;
@@ -29,6 +29,13 @@ test("el temporizador nunca dice cero antes de tiempo", () => {
   expect(minutesLeft(end, end - 1)).toBe(1);
   expect(minutesLeft(end, end)).toBe(0);
   expect(minutesLeft(end, end + 99_999)).toBe(0);
+});
+
+test("pedir cinco minutos más cuenta desde lo que falte o, si ya terminó, desde ahora", () => {
+  const minute = 60_000;
+  const timer: Timer = { chosen: 15, minutes: 15, end: 15 * minute };
+  expect(extended(timer, 10 * minute)).toEqual({ chosen: 15, minutes: 20, end: 20 * minute });
+  expect(extended(timer, 40 * minute)).toEqual({ chosen: 15, minutes: 20, end: 45 * minute });
 });
 
 test.each(LIGHTS)("la luz %s se mueve poco y no cambia el brillo medio", (light) => {

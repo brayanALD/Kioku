@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { saveSettings, useSettings } from "../settings/store";
-import { setTimer, type useTimer } from "./timer";
+import { EXTRA_MINUTES, extendTimer, setTimer, type useTimer } from "./timer";
 
 /** Ya se explicó por qué las hojas del libro no giran solas. */
 const STILL_LEAVES_KEY = "kioku.stillLeaves";
@@ -33,7 +33,10 @@ export function Notices({ stillLeaves, noBook, guest, onGuest, timer, onFinish, 
   }
   if (timer.finished) {
     return (
-      <Notice text={`Han pasado los ${timer.minutes} minutos.`}>
+      <Notice text={`Han pasado ${timer.minutes} minutos.`}>
+        <button className="button" onClick={extendTimer}>
+          {EXTRA_MINUTES} minutos más
+        </button>
         <button className="button" onClick={() => setTimer(0)}>
           Seguir leyendo
         </button>

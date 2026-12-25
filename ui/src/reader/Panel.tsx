@@ -1,4 +1,4 @@
-import { Layers, X } from "lucide-react";
+import { Layers, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { PageView } from "../engine";
 import { FITS, type Fit, type PageTransition } from "../preferences";
@@ -15,7 +15,7 @@ import { ShortcutList } from "./ShortcutList";
 import type { Action, Shortcuts } from "./shortcuts";
 import { STRIP_FITS, type StripFit } from "./strip/StripView";
 import { TextPanel } from "./TextPanel";
-import { setTimer, TIMER_MINUTES, type useTimer } from "./timer";
+import { EXTRA_MINUTES, extendTimer, setTimer, TIMER_MINUTES, type useTimer } from "./timer";
 import type { useTextSearch } from "./useTextSearch";
 
 export type PanelTab = "pages" | "text" | "settings" | "shortcuts";
@@ -170,10 +170,16 @@ function Settings(props: Props) {
       <Field title="Temporizador" hint={timer.left > 0 ? `Quedan ${timer.left} min.` : undefined}>
         <Choice
           label="Temporizador"
-          value={String(timer.minutes)}
+          value={String(timer.chosen)}
           options={TIMER_MINUTES.map((minutes) => [String(minutes), minutes === 0 ? "No" : `${minutes} min`] as const)}
           onChange={(value) => setTimer(TIMER_MINUTES.find((minutes) => String(minutes) === value) ?? 0)}
         />
+        {timer.chosen !== 0 && (
+          <button className="button" onClick={extendTimer}>
+            <Plus />
+            {EXTRA_MINUTES} minutos más
+          </button>
+        )}
       </Field>
       {view === "book" && <BookControls look={look} onChange={onLook} />}
     </div>
