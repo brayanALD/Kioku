@@ -54,7 +54,7 @@ async function look() {
   if (known.has(key) || !listeners.get(key)?.size) return look();
   looking += 1;
   try {
-    const response = await fetch(coverUrl(volume.id));
+    const response = await fetch(coverUrl(volume));
     if (!response.ok) throw new Error();
     const image = await createImageBitmap(await response.blob(), { resizeWidth: WIDTH, resizeHeight: HEIGHT });
     const context = new OffscreenCanvas(WIDTH, HEIGHT).getContext("2d", { willReadFrequently: true });

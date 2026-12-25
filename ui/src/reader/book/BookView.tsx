@@ -14,7 +14,7 @@ import type { PageSize } from "../../engine";
 import type { Rect } from "../../flight";
 import { DRAG_START_PX, pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "../gestures";
 import type { BookLook } from "./look";
-import { openings, usualHeight } from "./pages";
+import { closedCover, openings, usualHeight } from "./pages";
 import type { Color } from "./renderer";
 import { BookStage, type BookState } from "./stage";
 import type { LoadPage } from "../../pageImages";
@@ -70,9 +70,26 @@ export function BookView(props: Props) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
 
-  const pages = useMemo(() => openings(spreads, sizes, rightToLeft), [spreads, sizes, rightToLeft]);
+  // Una cubierta desplegada se lee entera, pero el libro cerrado enseña solo su tapa: es una
+  // vista más, por delante de las que se leen.
+  const shut = useMemo(() => closedCover(sizes, rightToLeft), [sizes, rightToLeft]);
+  const pages = useMemo(
+    () => [...(shut ? [shut] : []), ...openings(spreads, sizes, rightToLeft)],
+    [shut, spreads, sizes, rightToLeft],
+  );
+  const before = shut ? 1 : 0;
   const pageHeight = useMemo(() => usualHeight(sizes) ?? USUAL_HEIGHT, [sizes]);
-  const state: BookState = { openings: pages, position, pageHeight, rightToLeft, look, cover, animated, lively, zoom };
+  const state: BookState = {
+    openings: pages,
+    position: position + before,
+    pageHeight,
+    rightToLeft,
+    look,
+    cover,
+    animated,
+    lively,
+    zoom,
+  };
   const latest = useRef(state);
   latest.current = state;
   const unavailable = useEffectEvent(props.onUnavailable);
@@ -151,7 +168,8 @@ export function BookView(props: Props) {
     if (!held.moving) {
       if (Math.abs(event.clientX - held.x) < DRAG_START_PX) return;
       scroll.moved.current = true;
-      if (distance < 0 || !stage.current?.grab(position + held.step, held.twist)) {
+      const target = position + held.step;
+      if (distance < 0 || target < 0 || !stage.current?.grab(target + before, held.twist)) {
         hold.current = null;
         return;
       }
@@ -165,7 +183,7 @@ export function BookView(props: Props) {
     const held = hold.current;
     hold.current = null;
     if (!held?.moving || !stage.current) return;
-    if (stage.current.release() !== position) onTurn(held.step);
+    if (stage.current.release() !== position + before) onTurn(held.step);
   }
 
   const shown = spreads[position] ?? [];

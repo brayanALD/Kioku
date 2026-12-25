@@ -87,7 +87,7 @@ export const Volume = memo(function Volume(props: Props) {
       {as === "spine" && pointed && !held && (
         <span className="volume-peek surface" data-side={box.x + box.width + PEEK_WIDTH > shelfWidth ? "left" : "right"} aria-hidden="true">
           <span className="cover">
-            <SmallImage src={coverUrl(comic.id)} />
+            <SmallImage src={coverUrl(comic)} />
           </span>
           <span>
             {comic.title}
@@ -111,7 +111,7 @@ function Front({ comic, box }: { comic: Comic; box: Box }) {
       {failedPath === comic.path ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (
-        <SmallImage src={coverUrl(comic.id)} onSize={onSize} onError={() => setFailedPath(comic.path)} />
+        <SmallImage src={coverUrl(comic)} onSize={onSize} onError={() => setFailedPath(comic.path)} />
       )}
       {comic.lost && (
         <span className="cover-lost" title="Falta su archivo">

@@ -40,7 +40,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
     return (
       <span className="tile-hero on-picture">
         <span className="tile-blur" aria-hidden="true">
-          <SmallImage src={coverUrl(comic.id)} />
+          <SmallImage src={coverUrl(comic)} />
         </span>
         <span className="tile-text">
           <span className="tile-note">{current ? "Continuar leyendo" : comic.details.author || comic.details.series}</span>

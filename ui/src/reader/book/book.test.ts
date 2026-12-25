@@ -15,7 +15,7 @@ import {
 } from "./geometry";
 import { grain, GRAIN_SIZE } from "./grain";
 import { defaultLook, LOOK_RANGES, parseLook } from "./look";
-import { imageArea, openings, pagesOf, usualHeight } from "./pages";
+import { closedCover, cropOf, imageArea, openings, pagesOf, usualHeight, type Face } from "./pages";
 import { PageTurn } from "./turn";
 
 const point = (profile: Profile, index: number) => [profile[index * 4] ?? 0, profile[index * 4 + 1] ?? 0] as const;
@@ -170,13 +170,39 @@ describe("páginas del libro", () => {
     expect(pagesOf(undefined)).toEqual([]);
   });
 
+  test("de una cubierta desplegada, el libro cerrado enseña la tapa", () => {
+    const jacket: PageSize = [2100, 1500];
+    const place = (face: Face | null | undefined) => {
+      const [start, width] = cropOf(face ?? { part: "whole" });
+      return [start, start + width].map((at) => Math.round(at * 100));
+    };
+    const western = closedCover([jacket, tall, tall], false);
+    expect(western).toMatchObject({ left: null, right: { page: 0, part: "right" } });
+    expect(place(western?.right)).toEqual([52, 100]);
+    // Sin el lomo, encaja justo en su cara.
+    expect(imageArea(jacket, western?.right ?? { part: "whole" }, 1.5)).toEqual([0, 0, 1, 1]);
+    // En un manga, la tapa está al otro lado.
+    const manga = closedCover([jacket, tall, tall], true);
+    expect(manga?.right).toBeNull();
+    expect(place(manga?.left)).toEqual([0, 48]);
+    // Con solapas, está entre una de ellas y el lomo.
+    expect(place(closedCover([[3500, 1500], tall, tall], true)?.left)).toEqual([19, 48]);
+    expect(place(closedCover([[3500, 1500], tall, tall], false)?.right)).toEqual([52, 81]);
+
+    expect(closedCover([tall, tall, tall], false)).toBeNull();
+    expect(closedCover([jacket, wide, wide, wide], false), "álbum apaisado").toBeNull();
+    expect(closedCover([[6000, 1500], tall, tall], false), "un desplegable no es una cubierta").toBeNull();
+    expect(closedCover([jacket], false)).toBeNull();
+    expect(closedCover([], false)).toBeNull();
+  });
+
   test("proporción habitual y encaje de la imagen", () => {
     expect(usualHeight([tall, wide, [1000, 1400], tall, null])).toBe(1.5);
     expect(usualHeight([])).toBeNull();
-    expect(imageArea(tall, "whole", 1.48)).toEqual([0, 0, 1, 1]);
-    expect(imageArea([1000, 1000], "whole", 1.5)).toEqual([0, expect.closeTo(1 / 6), 1, expect.closeTo(2 / 3)]);
-    expect(imageArea([1000, 3000], "whole", 1.5)).toEqual([0.25, 0, 0.5, 1]);
-    expect(imageArea(wide, "left", 1.5)).toEqual([0, 0, 1, 1]);
+    expect(imageArea(tall, { part: "whole" }, 1.48)).toEqual([0, 0, 1, 1]);
+    expect(imageArea([1000, 1000], { part: "whole" }, 1.5)).toEqual([0, expect.closeTo(1 / 6), 1, expect.closeTo(2 / 3)]);
+    expect(imageArea([1000, 3000], { part: "whole" }, 1.5)).toEqual([0.25, 0, 0.5, 1]);
+    expect(imageArea(wide, { part: "left" }, 1.5)).toEqual([0, 0, 1, 1]);
   });
 });
 

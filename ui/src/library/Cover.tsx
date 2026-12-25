@@ -52,7 +52,7 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
       ) : (
         <SmallImage
           key={large ? "large" : "normal"}
-          src={coverUrl(comic.id, large)}
+          src={coverUrl(comic, large)}
           maxWidth={large ? LARGE_WIDTH : undefined}
           onSize={onSize}
           onError={() => setFailedPath(comic.path)}

@@ -4,7 +4,7 @@ import type { LoadPage } from "../../pageImages";
 import { Detail } from "./detail";
 import { camera, project } from "./geometry";
 import { ALIVE, glowAt, STILL, type BookLook } from "./look";
-import { imageArea, pagesOf, type Face, type Opening } from "./pages";
+import { cropOf, imageArea, pagesOf, type Face, type Opening } from "./pages";
 import { BLANK, BookRenderer, type Color, type Print } from "./renderer";
 import { MAX_PAGES, PageTextures, type Wanted } from "./textures";
 import { PageTurn } from "./turn";
@@ -398,10 +398,9 @@ export class BookStage {
     if (!face) return null;
     const image = face.page === null ? null : this.textures.get(face.page);
     if (!image) return BLANK;
-    const crop = { whole: [0, 1], left: [0, 0.5], right: [0.5, 0.5] } as const;
     const { texture, size, edges } = image;
-    const area = imageArea(size, face.part, this.state.pageHeight);
+    const area = imageArea(size, face, this.state.pageHeight);
     const margins = area[0] > 0 ? edges.sides : edges.topAndBottom;
-    return { texture, area, crop: crop[face.part], margins };
+    return { texture, area, crop: cropOf(face), margins };
   }
 }

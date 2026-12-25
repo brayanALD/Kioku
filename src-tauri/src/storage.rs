@@ -117,7 +117,8 @@ fn prints_of(comics: &[Comic]) -> HashSet<&str> {
 /// Huella del cómic al que pertenece una portada, si el archivo lo es.
 fn cover_owner(file: &Path) -> Option<&str> {
     let name = file.file_name()?.to_str()?.strip_suffix(".jpg")?;
-    let print = name.strip_suffix("-grande").unwrap_or(name);
+    // Detrás de la huella va qué portada es: grande, o de una página ancha.
+    let print = name.split_once('-').map_or(name, |(print, _)| print);
     let is_print = print.len() == 64 && print.bytes().all(|letter| letter.is_ascii_hexdigit());
     is_print.then_some(print)
 }
@@ -228,7 +229,8 @@ mod tests {
         let print = "a".repeat(64);
         let owner = |name: String| cover_owner(Path::new(&name)).map(str::to_owned);
         assert_eq!(owner(format!("{print}.jpg")), Some(print.clone()));
-        assert_eq!(owner(format!("{print}-grande.jpg")), Some(print));
+        assert_eq!(owner(format!("{print}-grande.jpg")), Some(print.clone()));
+        assert_eq!(owner(format!("{print}-grande-derecha.jpg")), Some(print));
         assert_eq!(owner("portada.jpg".into()), None);
         assert!(is_copy(Path::new("C:/x/kioku.v10.db")));
         assert!(!is_copy(Path::new("C:/x/kioku.db")));

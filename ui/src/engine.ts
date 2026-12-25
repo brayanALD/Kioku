@@ -328,5 +328,9 @@ const IMAGES = convertFileSrc("", "comic");
 
 export const pageUrl = (openedId: number, page: number) => `${IMAGES}page/${openedId}/${page}`;
 export const thumbnailUrl = (openedId: number, page: number) => `${IMAGES}thumb/${openedId}/${page}`;
-export const coverUrl = (comicId: number, large = false) =>
-  `${IMAGES}${large ? "cover-large" : "cover"}/${comicId}`;
+/**
+ * El sentido decide qué lado de una cubierta desplegada es la tapa. Kioku ya lo sabe: aquí solo
+ * distingue una dirección de otra, para que la imagen se vuelva a pedir al cambiarlo.
+ */
+export const coverUrl = ({ id, manga = false }: { id: number; manga?: boolean }, large = false) =>
+  `${IMAGES}${large ? "cover-large" : "cover"}/${id}${manga ? "?manga" : ""}`;

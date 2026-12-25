@@ -52,7 +52,8 @@ export function App() {
     const staged = startMode(comic.mode, reader, comic.strip).view === "book" && bookOpens(book);
     // Si la ventana va a cambiar de tamaño, la portada llegaría a otro sitio.
     const travels = home !== null && whenOpened(screenMode, reader.fullscreen) === screenMode;
-    setEntrance(staged ? { cover: coverUrl(comic.comicId ?? 0), home: travels ? home : null } : null);
+    const cover = coverUrl({ id: comic.comicId ?? 0, manga: comic.mode.rightToLeft ?? false });
+    setEntrance(staged ? { cover, home: travels ? home : null } : null);
     setPassing(staged && travels ? "in" : null);
     setOpened(comic);
   }
@@ -155,11 +156,12 @@ export function App() {
 
   /** La portada vuelve a su sitio de la biblioteca, si ese sitio está a la vista. */
   async function flyHome(id: number, exit: Rect) {
+    const manga = comics?.find((comic) => comic.id === id)?.manga;
     setPassing("waiting");
     await refresh();
     const home = await coverAppears(id);
     if (!home) return;
-    const flight = fly(coverUrl(id), exit, rectOf(home), home);
+    const flight = fly(coverUrl({ id, manga }), exit, rectOf(home), home);
     const calm = onImpatience(flight.skip);
     setPassing("out");
     await flight.landed;

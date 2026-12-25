@@ -11,7 +11,7 @@ use std::{
 
 use comic_core::{Details, io_reason};
 use comic_formats::{ComicError, ComicSource, PageImage, PageWord};
-use comic_imaging::THUMBNAIL;
+use comic_imaging::{NEARBY, THUMBNAIL};
 use comic_library::{
     AddOutcome, Backup, Comic, Library, LibraryError, Places, Presence, Progress, ReadingMode,
     fingerprint, folder_fingerprint,
@@ -48,8 +48,6 @@ pub struct PageSize(u32, u32);
 
 /// Bytes que bastan casi siempre para encontrar el tamaño de una imagen.
 const SIZE_SAMPLE: u64 = 64 * 1024;
-/// Páginas que se miran para saber si un cómic es una tira vertical.
-const STRIP_SAMPLE: usize = 4;
 
 impl OpenBook {
     pub fn read_page(&self, index: usize) -> Result<PageImage, ComicError> {
@@ -72,7 +70,7 @@ impl OpenBook {
     /// no cuenta si hay más, porque suele ser una portada normal.
     pub fn looks_like_strip(&self) -> bool {
         let first = usize::from(self.page_count > 2);
-        let sizes: Vec<_> = (first..self.page_count.min(first + STRIP_SAMPLE))
+        let sizes: Vec<_> = (first..self.page_count.min(first + NEARBY))
             .filter_map(|index| self.page_size(index))
             .collect();
         let strips = sizes
@@ -94,10 +92,8 @@ impl OpenBook {
 
     /// Tamaño de una página, o `None` si no se puede conocer sin mostrarla.
     fn page_size(&self, index: usize) -> Option<PageSize> {
-        let start = lock(&self.source)
-            .read_page_start(index, SIZE_SAMPLE)
-            .ok()?;
-        comic_imaging::dimensions(&start).map(|(width, height)| PageSize(width, height))
+        size_of_page(&mut **lock(&self.source), index)
+            .map(|(width, height)| PageSize(width, height))
     }
 
     /// Miniatura de una página. `turns` limita cuántas se reducen a la vez.
@@ -116,12 +112,18 @@ impl OpenBook {
         }
         let page = self.read_page(index)?;
         // Formatos que no sabemos reducir: los mostrará la propia ventana.
-        let Ok(bytes) = comic_imaging::cover(&page.bytes, THUMBNAIL) else {
+        let Ok(bytes) = comic_imaging::cover(&page.bytes, THUMBNAIL, None) else {
             return Ok(page);
         };
         lock(&self.thumbnails).insert(index, bytes.clone());
         Ok(jpeg(bytes))
     }
+}
+
+/// Tamaño de una página, o `None` si no se puede conocer sin mostrarla.
+pub fn size_of_page(source: &mut dyn ComicSource, index: usize) -> Option<(u32, u32)> {
+    let start = source.read_page_start(index, SIZE_SAMPLE).ok()?;
+    comic_imaging::dimensions(&start)
 }
 
 /// Datos que comparten los comandos mientras la aplicación está abierta.

@@ -39,7 +39,22 @@ pub fn sized_page((width, height): (u32, u32)) -> Vec<u8> {
     .concat()
 }
 
-/// CBZ con esas páginas, en orden.
+/// CBZ con imágenes de verdad de esos tamaños, más claras hacia la derecha.
+pub fn cbz_with_images(sizes: &[(u32, u32)]) -> Vec<u8> {
+    let pages: Vec<_> = sizes
+        .iter()
+        .map(|(width, height)| {
+            let shade = |x: u32| image::Luma([(x * 255 / width) as u8]);
+            let image = image::GrayImage::from_fn(*width, *height, |x, _| shade(x));
+            let mut png = Cursor::new(Vec::new());
+            image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+            png.into_inner()
+        })
+        .collect();
+    cbz_of(&pages)
+}
+
+/// CBZ con esas páginas, en orden. La extensión no importa: manda el contenido.
 pub fn cbz_of(pages: &[Vec<u8>]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
