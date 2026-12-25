@@ -412,7 +412,8 @@
 /* El cristal deja ver lo que pasa por debajo: aquí hace falta un fondo liso. */
 :root[data-theme^="glass"] .list-headings {
   margin-inline: -8px;
-  padding-inline-start: 8px;
+  /* Lo que sobresale por cada lado se devuelve por dentro: las columnas no se mueven. */
+  padding-inline: 8px calc(var(--list-button) + 1rem + 8px);
   border-radius: 10px;
   background: var(--control-bottom);
 }

@@ -857,8 +857,11 @@
   margin-top: 0.875rem;
 }
 
+.shortcut-group {
+  padding-bottom: 0.25rem;
+}
+
 .shortcut-group h3 {
-  margin: 0.25rem 0 0;
   font-size: 0.9375rem;
 }
 
