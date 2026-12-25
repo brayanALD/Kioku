@@ -57,7 +57,7 @@ export function PageIndex({ openedId, pageCount, visiblePages, bookmarks, onPage
         ]}
         onChange={(value) => setOnlyMarked(value === "marked")}
       />
-      {count === 0 && <p className="panel-empty">Marca una página con el botón "Marcar" para encontrarla aquí.</p>}
+      {count === 0 && <p className="panel-empty">Marca una página con el botón «Marcar» para encontrarla aquí.</p>}
       <div ref={scroller} className="panel-body">
         <ul ref={list} className="thumbnails" style={{ height: rows.getTotalSize() }} {...roving.handlers}>
           {visible.flatMap((row) =>

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, LibraryBig, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookCopy, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { readingStatus } from "../library/collection";
 import { Cover } from "../library/Cover";
@@ -54,7 +54,7 @@ export function VolumeCard({ side, title, volume, inSeries, onOpen, onLibrary, o
               </button>
             )}
             <button ref={volume ? undefined : main} className={volume ? "button" : "button primary"} onClick={onLibrary}>
-              <LibraryBig />
+              <BookCopy />
               Volver a la biblioteca
             </button>
             {ended && !volume && (

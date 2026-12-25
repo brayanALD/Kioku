@@ -1,15 +1,28 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { saveSettings, useSettings } from "../settings/store";
+import { store, useStored } from "../stored";
 import { EXTRA_MINUTES, extendTimer, setTimer, type useTimer } from "./timer";
 
 /** Ya se explicó por qué las hojas del libro no giran solas. */
 const STILL_LEAVES_KEY = "kioku.stillLeaves";
+/** Ya se explicó, al abrir el primer cómic, cómo se pasa página. */
+const GESTURES_KEY = "kioku.gestures";
+
+const GESTURES = {
+  pages: "Pulsa a los lados para pasar página, y en el centro para mostrar u ocultar los controles.",
+  strip: "Baja con la rueda o arrastrando. Un clic en el centro muestra u oculta los controles.",
+};
 
 interface Props {
   /** El libro está a la vista y Windows ha pedido que nada se mueva. */
   stillLeaves: boolean;
   /** Este equipo no puede dibujar el libro. */
   noBook: boolean;
+  /** Cómo se avanza en la vista actual. */
+  gestures: keyof typeof GESTURES;
+  /** Ya se ha cambiado de página. */
+  moved: boolean;
+  onShortcuts: () => void;
   /** Se abrió desde Windows y no estaba en la biblioteca. */
   guest: { stays: boolean } | null;
   onGuest: (stays: boolean) => void;
@@ -19,9 +32,14 @@ interface Props {
 }
 
 /** Avisos sobre la página. De uno en uno: el más importante primero. */
-export function Notices({ stillLeaves, noBook, guest, onGuest, timer, onFinish, error }: Props) {
+export function Notices(props: Props) {
+  const { stillLeaves, noBook, gestures, moved, onShortcuts, guest, onGuest, timer, onFinish, error } = props;
   const settings = useSettings();
-  const [explained, setExplained] = useState(() => localStorage.getItem(STILL_LEAVES_KEY) !== null);
+  const explained = useStored(STILL_LEAVES_KEY) !== null;
+  const knowsGestures = useStored(GESTURES_KEY) !== null;
+  useEffect(() => {
+    if (moved) store(GESTURES_KEY, "1");
+  }, [moved]);
   const [seen, setSeen] = useState({ book: false, guest: false });
 
   if (error) {
@@ -73,6 +91,24 @@ export function Notices({ stillLeaves, noBook, guest, onGuest, timer, onFinish, 
       </Notice>
     );
   }
+  if (!knowsGestures && !moved) {
+    return (
+      <Notice text={GESTURES[gestures]}>
+        <button
+          className="button"
+          onClick={() => {
+            store(GESTURES_KEY, "1");
+            onShortcuts();
+          }}
+        >
+          Ver los atajos
+        </button>
+        <button className="button primary" onClick={() => store(GESTURES_KEY, "1")}>
+          Entendido
+        </button>
+      </Notice>
+    );
+  }
   if (stillLeaves && !explained) {
     return (
       <Notice text="Windows tiene las animaciones reducidas, así que las hojas no giran solas. Puedes arrastrarlas.">
@@ -85,8 +121,7 @@ export function Notices({ stillLeaves, noBook, guest, onGuest, timer, onFinish, 
         <button
           className="button"
           onClick={() => {
-            localStorage.setItem(STILL_LEAVES_KEY, "1");
-            setExplained(true);
+            store(STILL_LEAVES_KEY, "1");
           }}
         >
           Así está bien

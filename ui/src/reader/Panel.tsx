@@ -5,6 +5,7 @@ import { FITS, type Fit, type PageTransition } from "../preferences";
 import { BookControls } from "./book/BookControls";
 import type { BookLook } from "./book/look";
 import { Choice } from "../controls/Choice";
+import { useReturnFocus } from "../controls/popup";
 import { Slider } from "../controls/Slider";
 import { DIM, STRIP_GAP } from "../settings/settings";
 import { Switch } from "../controls/Switch";
@@ -61,6 +62,7 @@ interface Props {
 
 export function Panel(props: Props) {
   const { tab, onTab, onClose } = props;
+  useReturnFocus();
   return (
     <aside className="panel surface" aria-label="Opciones del lector">
       <div className="panel-head">
@@ -75,7 +77,7 @@ export function Panel(props: Props) {
           ]}
           onChange={onTab}
         />
-        <button className="button icon-only" aria-label="Cerrar" title="Cerrar" onClick={onClose}>
+        <button className="button icon-only" aria-label="Cerrar" title="Cerrar (Esc)" onClick={onClose}>
           <X />
         </button>
       </div>

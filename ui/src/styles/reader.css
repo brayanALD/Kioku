@@ -165,6 +165,21 @@
   font-weight: 700;
 }
 
+.book-controls .fold {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.book-controls .fold-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.book-controls .fold-body h4:not(:first-child) {
+  margin-top: 0.5rem;
+}
+
 .lights {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
@@ -324,6 +339,11 @@
 .page-number:hover {
   border-color: var(--line);
   background: var(--raised);
+}
+
+.page-number:active {
+  background: var(--sunken);
+  color: var(--accent);
 }
 
 .page-jump {
@@ -498,9 +518,13 @@
   flex: 0 1 auto;
 }
 
-/* No encoge por debajo de sus botones: con un título largo, es el título el que se corta. */
+/* No encoge: con un título largo, es el título el que se corta, no la barra de páginas. */
 .docked .bar-pages {
   flex: 1 0 auto;
+}
+
+.docked .scrubber {
+  min-width: clamp(6rem, 16cqi, 26rem);
 }
 
 .docked .bar-tools {
@@ -550,18 +574,13 @@
   }
 }
 
-@container bars (max-width: 66rem) {
-  /* Las flechas del teclado y los lados de la página hacen lo mismo. */
-  .page-steps > .button {
-    display: none;
-  }
-
-  .bar-view > .button {
+@container bars (max-width: 78rem) {
+  :is(.bar-view, .bar-fit) > .button {
     width: 38px;
     padding: 0;
   }
 
-  .bar-view > .button span {
+  :is(.bar-view, .bar-fit) > .button span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -570,22 +589,14 @@
   }
 }
 
-@container bars (max-width: 58rem) {
+@container bars (max-width: 66rem) {
+  /* Las flechas del teclado y los lados de la página hacen lo mismo. */
+  .page-steps > .button {
+    display: none;
+  }
+
   .bar-pages {
     gap: 0.5rem;
-  }
-
-  .bar-fit > .button {
-    width: 38px;
-    padding: 0;
-  }
-
-  .bar-fit > .button span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 
@@ -656,8 +667,22 @@
 }
 
 @media (max-width: 66rem) {
-  .bars:not(.docked) .bar-pages > .bar-switch {
+  .bars:not(.docked) .bar-pages > .bar-switch,
+  .bars:not(.docked) .zoom > .round {
     display: none;
+  }
+
+  .bars:not(.docked) :is(.bar-view, .bar-fit) > .button {
+    width: 44px;
+    padding: 0;
+  }
+
+  .bars:not(.docked) :is(.bar-view, .bar-fit) > .button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -812,8 +837,9 @@
   color: #fff;
 }
 
+
 .shortcuts {
-  margin: 0.75rem 0;
+  margin: 0.375rem 0 0.75rem;
   padding: 0;
   list-style: none;
 }
@@ -825,6 +851,22 @@
   gap: 0.75rem;
   padding: 0.3125rem 0;
   font-size: 0.875rem;
+}
+
+.shortcut-groups {
+  margin-top: 0.875rem;
+}
+
+.shortcut-group h3 {
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.375rem;
 }
 
 .shortcuts .button {
@@ -850,8 +892,25 @@
   bottom: 6rem;
   left: 50%;
   width: max-content;
-  max-width: calc(100% - 2rem);
+  max-width: min(48rem, 100% - 2rem);
+  flex-wrap: wrap;
+  justify-content: flex-end;
   translate: -50% 0;
+}
+
+.reader-message > p:first-child {
+  flex: 1 1 16rem;
+}
+
+/* Con las barras arriba, abajo no hay nada que esquivar. */
+.with-place :is(.reader-message, .reader-hint) {
+  bottom: 1.25rem;
+}
+
+/* El panel no tapa los avisos: se centran en lo que queda libre. */
+.with-panel :is(.reader-message, .reader-hint) {
+  left: calc((100% - 21rem - 16px) / 2);
+  max-width: min(48rem, 100% - 21rem - 48px);
 }
 
 /* Fin de tomo: la última página se adivina detrás. */

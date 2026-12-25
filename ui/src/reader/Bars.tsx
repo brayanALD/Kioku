@@ -35,6 +35,7 @@ import type { Light } from "./book/look";
 import { FIT_NAMES, STRIP_FIT_NAMES, VIEW_NAMES } from "./names";
 import type { PanelTab } from "./Panel";
 import { Scrubber } from "./Scrubber";
+import { keyName, withKey, type Action, type Shortcuts } from "./shortcuts";
 import { STRIP_FITS, type StripFit } from "./strip/StripView";
 import { ZOOM_STEP } from "./zoom";
 
@@ -61,7 +62,20 @@ const VIEW_ICONS: Record<PageView, LucideIcon> = {
   strip: GalleryVertical,
 };
 
+/** Atajo que elige cada vista. */
+const VIEW_ACTIONS: Record<PageView, Action> = { single: "doublePage", double: "doublePage", book: "book", strip: "strip" };
+const LIGHT_ACTIONS: Record<Light, Action> = {
+  neutral: "lightNeutral",
+  day: "lightDay",
+  night: "lightNight",
+  lamp: "lightLamp",
+  oil: "lightOil",
+  candle: "lightCandle",
+  fire: "lightFire",
+};
+
 interface Props {
+  shortcuts: Shortcuts;
   /** Tienen su propio sitio; si no, flotan sobre la página. */
   docked: boolean;
   openedId: number;
@@ -103,7 +117,10 @@ interface Props {
 
 /** Controles del lector: una sola barra arriba o tres grupos flotantes. */
 export function Bars(props: Props) {
-  const { docked, volumes, onVolume, shown, page, pageCount, view, fit, zoom, marked, panel, fullscreen } = props;
+  const { docked, volumes, onVolume, shown, page, pageCount, view, fit, zoom, marked, panel, fullscreen, shortcuts } = props;
+  /** Los nombres enseñan su atajo: así se aprenden sin abrir la lista. */
+  const hint = (name: string, action: Action) => withKey(name, shortcuts, action);
+  const keysOf = (action: Action) => (shortcuts[action][0] === undefined ? undefined : keyName(shortcuts[action][0]));
   const group = (name: string, children: ReactNode) => (
     <div className={docked ? `bar-group ${name}` : `bar-group ${name} surface`}>{children}</div>
   );
@@ -112,12 +129,12 @@ export function Bars(props: Props) {
       {group(
         "bar-title",
         <>
-          <BarButton icon={ArrowLeft} label="Volver" onClick={props.onClose} />
+          <BarButton icon={ArrowLeft} label="Volver" title="Volver a la biblioteca (Esc)" onClick={props.onClose} />
           <h1 title={props.title}>{props.title}</h1>
           {(volumes.previous || volumes.next) && (
             <div className="volumes" role="group" aria-label="Tomos de la serie">
-              <VolumeButton icon={SkipBack} name="Anterior" volume={volumes.previous} onOpen={onVolume} />
-              <VolumeButton icon={SkipForward} name="Siguiente" volume={volumes.next} onOpen={onVolume} />
+              <VolumeButton icon={SkipBack} name="Anterior" volume={volumes.previous} keys={keysOf("previousVolume")} onOpen={onVolume} />
+              <VolumeButton icon={SkipForward} name="Siguiente" volume={volumes.next} keys={keysOf("nextVolume")} onOpen={onVolume} />
             </div>
           )}
         </>,
@@ -134,13 +151,13 @@ export function Bars(props: Props) {
             onPage={props.onPage}
           />
           <div className="page-steps" role="group" aria-label="Páginas">
-            <PageStep side={-1} rightToLeft={props.rightToLeft} onStep={props.onStep} />
-            <button className="page-number" title="Ir a una página (G)" onClick={props.onJump}>
+            <PageStep side={-1} rightToLeft={props.rightToLeft} title={hint} onStep={props.onStep} />
+            <button className="page-number" title={hint("Ir a una página", "goTo")} onClick={props.onJump}>
               <output>
                 {shown} / {pageCount}
               </output>
             </button>
-            <PageStep side={1} rightToLeft={props.rightToLeft} onStep={props.onStep} />
+            <PageStep side={1} rightToLeft={props.rightToLeft} title={hint} onStep={props.onStep} />
           </div>
           <Menu
             className="bar-view"
@@ -151,6 +168,8 @@ export function Bars(props: Props) {
               icon: VIEW_ICONS[option],
               label: name,
               checked: option === view,
+              // Una y dos páginas comparten tecla: se enseña en la que se elegiría.
+              keys: option === view ? undefined : keysOf(VIEW_ACTIONS[option]),
               onSelect: () => props.onView(option),
             }))}
           />
@@ -162,7 +181,7 @@ export function Bars(props: Props) {
               className="bar-fit"
               icon={STRIP_FIT_ICONS[props.stripFit]}
               label={SHORT_STRIP_FITS[props.stripFit]}
-              title="Ancho de la tira"
+              title={hint("Ancho de la tira", "fit")}
               items={STRIP_FITS.map((option) => ({
                 icon: STRIP_FIT_ICONS[option],
                 label: STRIP_FIT_NAMES[option],
@@ -181,6 +200,7 @@ export function Bars(props: Props) {
                 icon,
                 label: name,
                 checked: light === props.light,
+                keys: keysOf(LIGHT_ACTIONS[light]),
                 onSelect: () => props.onLight(light),
               }))}
             />
@@ -190,7 +210,7 @@ export function Bars(props: Props) {
               className="bar-fit"
               icon={FIT_ICONS[fit]}
               label={SHORT_FITS[fit]}
-              title="Ajuste de página"
+              title={hint("Ajuste de página", "fit")}
               items={FITS.map((option) => ({
                 icon: FIT_ICONS[option],
                 label: FIT_NAMES[option],
@@ -200,23 +220,23 @@ export function Bars(props: Props) {
             />
           )}
           <div className="zoom" role="group" aria-label="Zoom">
-            <button className="button icon-only round" aria-label="Alejar" onClick={() => props.onZoom(1 / ZOOM_STEP)}>
+            <button className="button icon-only round" aria-label="Alejar" title={hint("Alejar", "zoomOut")} onClick={() => props.onZoom(1 / ZOOM_STEP)}>
               <ZoomOut />
             </button>
             <Menu
               label={`${Math.round(zoom * 100)} %`}
               title="Zoom y lupa"
               items={[
-                { icon: ZoomIn, label: "Acercar", onSelect: () => props.onZoom(ZOOM_STEP) },
-                { icon: ZoomOut, label: "Alejar", onSelect: () => props.onZoom(1 / ZOOM_STEP) },
-                { icon: RotateCcw, label: "Quitar el zoom", onSelect: props.onZoomReset },
-                { icon: Search, label: "Lupa", onSelect: props.onLoupe },
+                { icon: ZoomIn, label: "Acercar", keys: keysOf("zoomIn"), onSelect: () => props.onZoom(ZOOM_STEP) },
+                { icon: ZoomOut, label: "Alejar", keys: keysOf("zoomOut"), onSelect: () => props.onZoom(1 / ZOOM_STEP) },
+                { icon: RotateCcw, label: "Quitar el zoom", keys: keysOf("zoomReset"), onSelect: props.onZoomReset },
+                { icon: Search, label: "Lupa", keys: keysOf("loupe"), onSelect: props.onLoupe },
                 ...(view === "single" || view === "double"
-                  ? [{ icon: PanelsTopLeft, label: "Viñeta a viñeta", onSelect: props.onPanels }]
+                  ? [{ icon: PanelsTopLeft, label: "Viñeta a viñeta", keys: keysOf("panels"), onSelect: props.onPanels }]
                   : []),
               ]}
             />
-            <button className="button icon-only round" aria-label="Acercar" onClick={() => props.onZoom(ZOOM_STEP)}>
+            <button className="button icon-only round" aria-label="Acercar" title={hint("Acercar", "zoomIn")} onClick={() => props.onZoom(ZOOM_STEP)}>
               <ZoomIn />
             </button>
           </div>
@@ -229,12 +249,14 @@ export function Bars(props: Props) {
             icon={Bookmark}
             filled={marked}
             label={marked ? "Marcada" : "Marcar"}
+            title={hint(marked ? "Quitar el marcador" : "Marcar la página", "bookmark")}
             aria-pressed={marked}
             onClick={props.onMark}
           />
           <BarButton
             icon={Images}
             label="Páginas"
+            title={hint("Páginas", "pages")}
             aria-expanded={panel === "pages"}
             onClick={() => props.onPanel("pages")}
           />
@@ -247,6 +269,7 @@ export function Bars(props: Props) {
           <BarButton
             icon={fullscreen ? Minimize : Maximize}
             label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+            title={hint(fullscreen ? "Salir de pantalla completa" : "Pantalla completa", "fullscreen")}
             onClick={props.onFullscreen}
           />
         </>,
@@ -259,14 +282,15 @@ interface PageStepProps {
   /** Lado de la barra: la izquierda (-1) avanza en los manga. */
   side: -1 | 1;
   rightToLeft: boolean;
+  title: (name: string, action: Action) => string;
   onStep: (step: -1 | 1) => void;
 }
 
-function PageStep({ side, rightToLeft, onStep }: PageStepProps) {
+function PageStep({ side, rightToLeft, title, onStep }: PageStepProps) {
   const step = rightToLeft ? ((-side) as -1 | 1) : side;
   const label = step > 0 ? "Página siguiente" : "Página anterior";
   return (
-    <button className="button icon-only round" aria-label={label} title={label} onClick={() => onStep(step)}>
+    <button className="button icon-only round" aria-label={label} title={title(label, side < 0 ? "left" : "right")} onClick={() => onStep(step)}>
       {side < 0 ? <ChevronLeft /> : <ChevronRight />}
     </button>
   );
@@ -292,13 +316,20 @@ interface VolumeButtonProps {
   icon: LucideIcon;
   name: string;
   volume: Volume | null;
+  keys: string | undefined;
   onOpen: (volume: Volume | null) => void;
 }
 
-function VolumeButton({ icon: Icon, name, volume, onOpen }: VolumeButtonProps) {
+function VolumeButton({ icon: Icon, name, volume, keys, onOpen }: VolumeButtonProps) {
   const label = volume ? `${name}: ${volume.comic.title}` : `${name}: no hay`;
   return (
-    <button className="button icon-only" aria-label={label} title={label} disabled={!volume} onClick={() => onOpen(volume)}>
+    <button
+      className="button icon-only"
+      aria-label={label}
+      title={volume && keys ? `${label} (${keys})` : label}
+      disabled={!volume}
+      onClick={() => onOpen(volume)}
+    >
       <Icon />
     </button>
   );

@@ -56,7 +56,7 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
               <button
                 className="button icon-only"
                 aria-label="Resultado anterior"
-                title="Resultado anterior (Mayús + Enter)"
+                title="Resultado anterior (Mayús + Intro)"
                 onClick={() => onHit((current - 1 + hits.length) % hits.length)}
               >
                 <ChevronUp />
@@ -64,7 +64,7 @@ export function TextPanel({ text, pageCount, onHit }: Props) {
               <button
                 className="button icon-only"
                 aria-label="Resultado siguiente"
-                title="Resultado siguiente (Enter)"
+                title="Resultado siguiente (Intro)"
                 onClick={() => onHit((current + 1) % hits.length)}
               >
                 <ChevronDown />

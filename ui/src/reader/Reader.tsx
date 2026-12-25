@@ -215,7 +215,7 @@ export function Reader(props: Props) {
   }
   function togglePanels(at: Point) {
     if (panels.active) panels.stop();
-    else if (view === "book" || inStrip) say("Las viñetas se siguen en las vistas Una y Dos");
+    else if (view === "book" || inStrip) say("Las viñetas se siguen con una o dos páginas a la vista");
     else void panels.start(at);
   }
 
@@ -409,7 +409,7 @@ export function Reader(props: Props) {
     }
     const key = keyOf(event);
     // Espacio sobre un control con foco debe pulsar ese control.
-    const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement;
+    const onControl = event.target instanceof Element && event.target.matches("button, input, summary");
     if (!key || (onControl && key.endsWith(" ")) || isTyping(event.target)) return;
     const action = actionFor(shortcuts, key);
     if (!action) return;
@@ -455,6 +455,7 @@ export function Reader(props: Props) {
   const showBars = floating || !bare;
   const classes = [
     "reader",
+    docked && "with-place",
     docked && !bare && "with-bars",
     floating && !activity.controls && !panel && "controls-hidden",
     !activity.pointer && !panel && "pointer-hidden",
@@ -483,7 +484,7 @@ export function Reader(props: Props) {
       }}
       onMouseDown={(event) => {
         // Un botón pulsado con el ratón no se queda con el teclado.
-        if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+        if (event.target instanceof Element && event.target.closest("button, summary")) event.preventDefault();
       }}
     >
       {view === "book" ? (
@@ -544,6 +545,7 @@ export function Reader(props: Props) {
 
       {showBars && (
         <Bars
+          shortcuts={shortcuts}
           docked={docked}
           openedId={comic.id}
           title={comic.title}
@@ -644,6 +646,10 @@ export function Reader(props: Props) {
       <Notices
         stillLeaves={view === "book" && !leavesTurn(settings.book) && settings.book.turning === "system"}
         noBook={bookFails}
+        // Quien ya ha pasado una página no necesita que se lo expliquen.
+        gestures={inStrip ? "strip" : "pages"}
+        moved={page !== comic.startPage}
+        onShortcuts={() => setPanel("shortcuts")}
         guest={guest}
         onGuest={onGuest}
         timer={timer}
