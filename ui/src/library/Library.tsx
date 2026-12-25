@@ -6,6 +6,7 @@ import { isTyping, useSteps } from "../navigation/inputs";
 import type { Navigation } from "../navigation/useNavigation";
 import { useCoverSize, usePreference } from "../preferences";
 import type { Section } from "../settings/SettingsScreen";
+import { useSettings } from "../settings/store";
 import { BentoGrid } from "./bento/BentoGrid";
 import { automaticTiles, board, comicContents, contentOf, flow, groupContents, readShelf, type Item } from "./bento/content";
 import { DEFAULTS, moveTile, putTile, stepTile, targetKey } from "./bento/layout";
@@ -14,11 +15,13 @@ import { useLayouts } from "./bento/useLayouts";
 import { arrange, SORTS, type Order } from "./collection";
 import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
+import { MaybeManga, TurnedNotice, type Turned } from "./DirectionNotices";
 import { Empty, EmptyPlace } from "./Empty";
 import { FilterBar } from "./FilterBar";
-import { filtersKey, hasFilters, NO_FILTERS, toggleFilter } from "./filters";
+import { filtersKey, hasFilters, MAYBE_MANGA, NO_FILTERS, toggleFilter } from "./filters";
 import { ImportStatus } from "./ImportStatus";
 import { LostComic, LostComics } from "./LostComic";
+import { maybeManga } from "./manga";
 import { NameDialog } from "./NameDialog";
 import { moveBefore } from "./order";
 import { comicsIn, FIELDS, groupBy, placeKey, type Field, type Place } from "./places";
@@ -70,6 +73,9 @@ export function Library(props: Props) {
   const [size, setSize] = useCoverSize();
   const [standing, setStanding] = usePreference("standing", STANDINGS);
   const selection = useSelection();
+  const [turned, setTurned] = useState<Turned | null>(null);
+  // Quien ya abre todo de derecha a izquierda no necesita que se le proponga.
+  const { rightToLeft: mangaByDefault } = useSettings().reader;
   const searchBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -135,6 +141,7 @@ export function Library(props: Props) {
     [onBoard, layout, shelf, shown, groups, key, narrowed],
   );
   const entries = useMemo(() => sections(comics ?? []), [comics]);
+  const maybe = useMemo(() => (mangaByDefault ? [] : ids(everything.filter(maybeManga))), [everything, mangaByDefault]);
 
   useSteps({
     onStep(step) {
@@ -280,6 +287,21 @@ export function Library(props: Props) {
     void change(request);
   };
 
+  /** Cambia el sentido de unos cómics y lo dice, porque en la biblioteca no se nota. */
+  function turnComics(comics: number[], rightToLeft: boolean, undoable: boolean) {
+    const undo = () => {
+      setTurned(null);
+      void change(engine.setDirection(comics, null));
+    };
+    const request = engine.setDirection(comics, rightToLeft);
+    void change(request);
+    // Si falla, ya lo cuenta `change`.
+    request.then(
+      () => setTurned({ count: comics.length, rightToLeft, undo: undoable ? undo : null }),
+      () => setTurned(null),
+    );
+  }
+
   const importButtons = (
     <>
       <button className="button primary" disabled={running} onClick={() => void importer.run("folder")}>
@@ -399,6 +421,18 @@ export function Library(props: Props) {
           </div>
         )}
         <ImportStatus importer={importer} onSeeLost={onSeeLost} />
+        {turned && <TurnedNotice turned={turned} onClose={() => setTurned(null)} />}
+        {maybe.length > 0 && !running && (
+          <MaybeManga
+            count={maybe.length}
+            seen={filtersKey(filters) === filtersKey(MAYBE_MANGA)}
+            onSee={() => goTo({ kind: "all" }, "", MAYBE_MANGA)}
+            onDecide={(rightToLeft) => {
+              if (filtersKey(filters) === filtersKey(MAYBE_MANGA)) navigation.refine({ filters: NO_FILTERS });
+              turnComics(maybe, rightToLeft, true);
+            }}
+          />
+        )}
         {filters.file && lostCount > 0 && !importer.state && (
           <LostComics count={lostCount} onSearchFolder={searchFolder} />
         )}
@@ -444,7 +478,10 @@ export function Library(props: Props) {
                 onClear={unselect}
                 onRead={(read) => act(engine.setRead(ids(chosen), read))}
                 onFavorite={(favorite) => act(engine.setFavorite(ids(chosen), favorite))}
-                onDirection={(rightToLeft) => act(engine.setDirection(ids(chosen), rightToLeft))}
+                onDirection={(rightToLeft) => {
+                  unselect();
+                  turnComics(ids(chosen), rightToLeft, false);
+                }}
                 onAdd={(id) => act(engine.addToCollection(id, ids(chosen)))}
                 onLeave={(id) => act(engine.removeFromCollection(id, ids(chosen)))}
                 onNewCollection={() => setNaming({ kind: "create", comics: ids(chosen) })}

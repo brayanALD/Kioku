@@ -161,6 +161,8 @@ pub struct ComicSummary {
     finished: bool,
     /// Se lee de derecha a izquierda.
     manga: bool,
+    /// Alguien eligió su sentido, o lo dice su archivo.
+    direction_known: bool,
     favorite: bool,
     /// Se buscó su archivo y no estaba, con su unidad conectada.
     lost: bool,
@@ -200,6 +202,7 @@ impl From<Comic> for ComicSummary {
             read_at: comic.read_at,
             finished: comic.finished,
             manga: comic.manga,
+            direction_known: comic.direction_known,
             favorite: comic.favorite,
             lost: comic.lost,
         }
@@ -300,7 +303,7 @@ pub fn set_read(state: State<'_, AppState>, comics: Vec<i64>, read: bool) -> Res
 pub fn set_direction(
     state: State<'_, AppState>,
     comics: Vec<i64>,
-    right_to_left: bool,
+    right_to_left: Option<bool>,
 ) -> Result<(), String> {
     with_library(&state, |library| {
         library.set_direction(&comics, right_to_left)

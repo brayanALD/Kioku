@@ -92,7 +92,12 @@ impl Library {
     }
 
     /// Cambia solo el sentido de varios cómics. Los que aún no tenían vista siguen sin ella.
-    pub fn set_direction(&self, ids: &[i64], right_to_left: bool) -> Result<(), LibraryError> {
+    /// Con `None`, vuelve a no haberlo elegido nadie.
+    pub fn set_direction(
+        &self,
+        ids: &[i64],
+        right_to_left: Option<bool>,
+    ) -> Result<(), LibraryError> {
         self.for_each(
             ids,
             "UPDATE comics SET right_to_left = ?2, first_alone = COALESCE(first_alone, 1)
@@ -203,7 +208,13 @@ mod tests {
             trim: true,
         };
         library.set_reading_mode(&[book], mode).unwrap();
-        library.set_direction(&[fresh, book], true).unwrap();
+        let known = || -> Vec<bool> {
+            let comics = library.comics().unwrap();
+            comics.iter().map(|comic| comic.direction_known).collect()
+        };
+        assert_eq!(known(), [false, true]);
+        library.set_direction(&[fresh, book], Some(true)).unwrap();
+        assert_eq!(known(), [true, true]);
         let right_to_left = |mode| ReadingMode {
             right_to_left: Some(true),
             ..mode
@@ -214,6 +225,14 @@ mod tests {
         );
         assert_eq!(library.reading_mode(book).unwrap(), right_to_left(mode));
         assert!(library.comics().unwrap().iter().all(|comic| comic.manga));
+
+        library.set_direction(&[fresh], None).unwrap();
+        assert_eq!(known(), [false, true]);
+        assert_eq!(
+            library.reading_mode(fresh).unwrap(),
+            ReadingMode::default(),
+            "deshacer lo deja como si nadie hubiera elegido"
+        );
     }
 
     #[test]

@@ -1,6 +1,7 @@
 // Filtros combinables de la biblioteca. No conoce React.
 import type { Collection, Comic } from "../engine";
 import { collator, isFinished } from "./collection";
+import { maybeManga } from "./manga";
 import { FIELDS, plain, valuesOf, type Field } from "./places";
 
 export const CRITERIA = ["state", "favorite", "file", "kind", "format", "collection", ...FIELDS] as const;
@@ -38,7 +39,7 @@ const NAMES: Partial<Record<Criterion, Record<string, string>>> = {
   state: Object.fromEntries(STATES),
   favorite: { yes: "Favoritos" },
   file: { lost: "No están en su sitio" },
-  kind: { manga: "Manga", western: "Occidental" },
+  kind: { manga: "Manga", western: "Occidental", maybe: "Parecen manga" },
 };
 
 /** Empezado es haberlo abierto; terminado, haber llegado al final alguna vez. */
@@ -101,7 +102,7 @@ function valuesFor(comic: Comic, criterion: Criterion, membership: Membership): 
     case "file":
       return comic.lost ? named("lost") : [];
     case "kind":
-      return named(comic.manga ? "manga" : "western");
+      return [...named(comic.manga ? "manga" : "western"), ...(maybeManga(comic) ? named("maybe") : [])];
     case "format":
       return named(formatOf(comic));
     case "collection":
@@ -115,6 +116,9 @@ const used = (filters: Filters) => CRITERIA.filter((criterion) => (filters[crite
 
 /** Los cómics cuyo archivo falta. */
 export const LOST: Filters = { file: ["lost"] };
+
+/** Los que parecen manga y nadie lo ha confirmado. */
+export const MAYBE_MANGA: Filters = { kind: ["maybe"] };
 
 export const hasFilters = (filters: Filters) => used(filters).length > 0;
 

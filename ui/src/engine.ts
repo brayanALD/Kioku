@@ -73,6 +73,8 @@ export interface Comic {
   finished: boolean;
   /** Se lee de derecha a izquierda. */
   manga: boolean;
+  /** Alguien eligió su sentido, o lo dice su archivo. */
+  directionKnown: boolean;
   favorite: boolean;
   /** Se buscó su archivo y no estaba, con su unidad conectada. */
   lost: boolean;
@@ -262,7 +264,9 @@ export const engine = {
   editSharedDetails: (comics: number[], change: SharedDetails) => invoke<void>("edit_shared_details", { comics, change }),
   setFavorite: (comics: number[], favorite: boolean) => invoke<void>("set_favorite", { comics, favorite }),
   setRead: (comics: number[], read: boolean) => invoke<void>("set_read", { comics, read }),
-  setDirection: (comics: number[], rightToLeft: boolean) => invoke<void>("set_direction", { comics, rightToLeft }),
+  /** Con `null`, vuelve a no haberlo elegido nadie. */
+  setDirection: (comics: number[], rightToLeft: boolean | null) =>
+    invoke<void>("set_direction", { comics, rightToLeft }),
   collections: () => invoke<Collection[]>("collections"),
   createCollection: (name: string, comics: number[]) => invoke<number>("create_collection", { name, comics }),
   renameCollection: (id: number, name: string) => invoke<void>("rename_collection", { id, name }),

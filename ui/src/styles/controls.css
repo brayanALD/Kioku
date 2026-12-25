@@ -496,6 +496,11 @@ kbd {
   margin: 0;
 }
 
+.notice-note {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
 .notice .button {
   flex: none;
 }

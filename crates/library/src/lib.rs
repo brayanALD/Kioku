@@ -86,6 +86,8 @@ pub struct Comic {
     pub finished: bool,
     /// Se lee de derecha a izquierda, porque se eligió o porque lo dice su archivo.
     pub manga: bool,
+    /// El sentido se eligió o lo dice su archivo. Si no, `manga` es solo el valor inicial.
+    pub direction_known: bool,
     pub details: Details,
     /// Sus datos se corrigieron a mano.
     pub edited: bool,
@@ -118,7 +120,8 @@ pub struct Library {
 }
 
 const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished, \
-     COALESCE(right_to_left, detected_rtl), page_offset, lost";
+     COALESCE(right_to_left, detected_rtl), page_offset, lost, \
+     right_to_left IS NOT NULL OR detected_rtl";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -302,7 +305,8 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         manga: row.get(10)?,
         page_offset: row.get(11)?,
         lost: row.get(12)?,
-        details: read_details(row, 13)?,
+        direction_known: row.get(13)?,
+        details: read_details(row, 14)?,
     })
 }
 
