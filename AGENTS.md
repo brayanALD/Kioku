@@ -18,6 +18,7 @@ de forma sencilla y en español.
 | `src-tauri/installer-hooks.nsh` | Añadidos al instalador de Windows |
 | `scripts` | Tareas de mantenimiento |
 | `ui` | Interfaz React. Habla con Rust solo a través de `ui/src/engine.ts` |
+| `ui/src/navigation` | Historial de Atrás y Adelante, y las teclas y botones que lo recorren |
 | `ui/src/library` | Biblioteca: cuadrícula, lista y, en `bento/`, el tablero de tarjetas |
 | `ui/src/reader` | Lector: vista plana y, en `book/`, el libro en WebGL2 |
 | `ui/src/window` | Pantalla completa: ventana, aplicación o lector |
@@ -74,6 +75,12 @@ de forma sencilla y en español.
   reparte solo. Van en SQLite para que se vayan con su cómic o su colección.
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
+- El orden de los tomos está en `ui/src/library/series.ts`. Si no está claro, no propone nada.
+- Se cambia de lugar siempre a través de `navigation`: así Atrás recupera la búsqueda y la
+  posición. Quien use `Esc` llama a `preventDefault`, para que no suba además un nivel.
+- Las listas son una sola parada de Tab; dentro se usan las flechas (`roving.ts`).
+- Los controles del lector no tapan la página en ventana: ocupan su propia barra.
+- Configuración guarda al momento y se deshace con `undo.ts`. No añadas botones de "Aplicar".
 - La vista (una, dos o libro) y el sentido se guardan por cómic; el resto de ajustes, por equipo.
 - Los ajustes están en `ui/src/settings/settings.ts`: tipos, valores iniciales y lectura
   tolerante a datos dañados. Al añadir uno, inclúyelo en su prueba de ida y vuelta. `ui/src/theme/apply.ts` los convierte en variables CSS.

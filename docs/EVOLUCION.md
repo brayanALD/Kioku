@@ -3,7 +3,8 @@
 Diagnóstico y plan a partir de la auditoría independiente del 24-12-2026 (Kioku 0.10.0,
 commit `0b94f90`) y de la comparación con Folio.
 
-**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fase 2 en marcha.
+**Estado:** plan aprobado el 25-12-2026, con las seis decisiones de la sección 9. Fase 2
+terminada; resultados en la sección 10. Siguiente: Fase 3.
 
 ## 1. Cómo se ha comprobado
 
@@ -101,25 +102,25 @@ Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la 
 
 | ID | Problema | Archivos | Solución | Prioridad | Tam. | Fase | Estado |
 |---|---|---|---|---|---|---|---|
-| P01 | Manga heredado | `library/reading.rs`, `library/schema.rs`, `state.rs`, `Panel.tsx`, `mode.ts` | Columna aparte para lo detectado; orden: elegido, detectado, general. Sin carpeta. Botón «Aplicar a toda la serie» | Crítica | M | 2 | Pendiente |
-| P02 | PDF grandes | `pdf_source.rs`, `pdf_worker.rs`, `memory.rs`, `error.rs` | Proyectar el archivo dentro del proceso lector; si no se puede, reservar el tamaño exacto. Errores siempre en español | Alta | M | 2 | Pendiente |
-| N1 | «Leído» se pierde | `library/schema.rs`, `library/lib.rs`, `collections.rs`, `collection.ts` | Guardar el estado de terminado; releer no lo borra | Alta | S | 2 | Pendiente |
-| P04 | Sin Atrás | nuevo `library/history.ts`, `App.tsx`, `Library.tsx`, `Reader.tsx` | Historial de lugares con teclado, ratón y botones | Alta | M | 2 | Pendiente |
-| P15 | Búsqueda perdida | los de P04 | Cada entrada del historial guarda su búsqueda, filtros y posición | Media | — | 2 | Pendiente |
-| P09 | Fin de tomo | nuevo `library/series.ts`, `Reader.tsx`, `App.tsx` | Tarjeta final con el siguiente; tomos anterior y siguiente en la barra | Alta | M | 2 | Pendiente |
-| P05 | Controles que tapan | `Reader.tsx`, `reader.css` | En ventana, la página deja sitio a barras más finas; a pantalla completa, flotan | Media | M | 2 | Pendiente |
-| P06 | Ajuste sin indicador | `Reader.tsx`, `Panel.tsx` | Botón con el nombre del ajuste y aviso breve al cambiarlo | Media | S | 2 | Pendiente |
-| P08 | Giro y Windows | `preferences.ts`, `Panel.tsx`, `SettingsScreen.tsx` | Ajuste propio «Girar la hoja», y aviso con botón la primera vez | Media | S | 2 | Pendiente |
-| P13 | «Lupa» | `zoom.ts`, `Reader.tsx` | Lupa circular nítida; el zoom momentáneo toma otro nombre | Baja | M | 2 | Pendiente |
-| P14 | Clic central | `Stage.tsx`, `BookView.tsx` | Tres zonas: atrás, controles, adelante | Baja | S | 2 | Pendiente |
-| P10 | Cabeceras | `Library.tsx`, `library.css` | Una fila siempre; lo que no cabe pasa a icono o a menú | Baja | S | 2 | Pendiente |
-| P11 | Iconos iguales | `views.ts` | Icono de Bento con piezas desiguales | Baja | S | 2 | Pendiente |
-| P12 | Bento recorta | `bento.css`, `BentoTile.tsx`, `layout.ts` | Portada entera y título siempre visible | Baja | M | 2 | Pendiente |
-| P16 | Aplicar temas | `SettingsScreen.tsx`, `Appearance.tsx` | Todo al momento, con «Deshacer» | Baja | M | 2 | Pendiente |
-| P17 | Barra de Organizar | `Organizer.tsx`, `bento.css` | Tamaños en un selector compacto; quitar siempre en la misma fila | Baja | S | 2 | Pendiente |
-| P18 | Teclado | `VirtualGrid.tsx`, `ComicList.tsx`, `BentoGrid.tsx` | Una parada de Tab por lista y flechas dentro | Baja | M | 2 | Pendiente |
-| P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Pendiente |
-| P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Pendiente |
+| P01 | Manga heredado | `library/reading.rs`, `library/schema.rs`, `state.rs`, `Panel.tsx`, `mode.ts` | Columna aparte para lo detectado; orden: elegido, detectado, general. Sin carpeta. Botón «Aplicar a toda la serie» | Crítica | M | 2 | Resuelto |
+| P02 | PDF grandes | `pdf_source.rs`, `pdf_worker.rs`, `memory.rs`, `error.rs` | Proyectar el archivo dentro del proceso lector; si no se puede, reservar el tamaño exacto. Errores siempre en español | Alta | M | 2 | Resuelto |
+| N1 | «Leído» se pierde | `library/schema.rs`, `library/lib.rs`, `collections.rs`, `collection.ts` | Guardar el estado de terminado; releer no lo borra | Alta | S | 2 | Resuelto |
+| P04 | Sin Atrás | nuevo `library/history.ts`, `App.tsx`, `Library.tsx`, `Reader.tsx` | Historial de lugares con teclado, ratón y botones | Alta | M | 2 | Resuelto |
+| P15 | Búsqueda perdida | los de P04 | Cada entrada del historial guarda su búsqueda, filtros y posición | Media | — | 2 | Resuelto |
+| P09 | Fin de tomo | nuevo `library/series.ts`, `Reader.tsx`, `App.tsx` | Tarjeta final con el siguiente; tomos anterior y siguiente en la barra | Alta | M | 2 | Resuelto |
+| P05 | Controles que tapan | `Reader.tsx`, `reader.css` | En ventana, la página deja sitio a barras más finas; a pantalla completa, flotan | Media | M | 2 | Resuelto |
+| P06 | Ajuste sin indicador | `Reader.tsx`, `Panel.tsx` | Botón con el nombre del ajuste y aviso breve al cambiarlo | Media | S | 2 | Resuelto |
+| P08 | Giro y Windows | `preferences.ts`, `Panel.tsx`, `SettingsScreen.tsx` | Ajuste propio «Girar la hoja», y aviso con botón la primera vez | Media | S | 2 | Resuelto |
+| P13 | «Lupa» | `zoom.ts`, `Reader.tsx` | Lupa circular nítida; el zoom momentáneo toma otro nombre | Baja | M | 2 | Resuelto |
+| P14 | Clic central | `Stage.tsx`, `BookView.tsx` | Tres zonas: atrás, controles, adelante | Baja | S | 2 | Resuelto |
+| P10 | Cabeceras | `Library.tsx`, `library.css` | Una fila siempre; lo que no cabe pasa a icono o a menú | Baja | S | 2 | Resuelto |
+| P11 | Iconos iguales | `views.ts` | Icono de Bento con piezas desiguales | Baja | S | 2 | Resuelto |
+| P12 | Bento recorta | `bento.css`, `BentoTile.tsx`, `layout.ts` | Portada entera y título siempre visible | Baja | M | 2 | Resuelto |
+| P16 | Aplicar temas | `SettingsScreen.tsx`, `Appearance.tsx` | Todo al momento, con «Deshacer» | Baja | M | 2 | Resuelto |
+| P17 | Barra de Organizar | `Organizer.tsx`, `bento.css` | Tamaños en un selector compacto; quitar siempre en la misma fila | Baja | S | 2 | Resuelto |
+| P18 | Teclado | `VirtualGrid.tsx`, `ComicList.tsx`, `BentoGrid.tsx` | Una parada de Tab por lista y flechas dentro | Baja | M | 2 | Resuelto |
+| P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Resuelto |
+| P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Aviso hecho; revisión en la 6 |
 | N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 4 | Pendiente |
 | P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Pendiente |
 | P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Pendiente |
@@ -238,3 +239,30 @@ Se medirán en el mismo equipo y con los mismos guiones. Superarlos detiene el p
    desaconseja en un lector de cómics; si se hacen, serán lápiz, resaltador y goma, en su propia
    tabla.
 6. **Estantería en dos dimensiones** con portadas reales, no una escena 3D como la de Folio.
+
+## 10. Resultados de la Fase 2
+
+Comprobado en la ventana real con teclado y ratón simulados, con los 288 cómics de la auditoría y
+sobre una copia de una biblioteca real de 217. Pruebas automáticas: 86 de Rust y 88 de la interfaz.
+
+| Medida | Auditoría | Ahora | Límite |
+|---|---|---|---|
+| Arranque | 2,27 s | 2,1 s en frío; 0,9–1,1 s después | 2,5 s |
+| Cambio de página, mediana y p95 | 14 y 22 ms | 15–17 y 21–25 ms | 16 y 25 ms |
+| Desplazar la cuadrícula, mediana y p95 | 14 y 28 ms | 14 y 28 ms | 16 ms |
+| Pasar hojas del libro, mediana y p95 | 13,9 y 14,2 ms | 13,9 y 14,6 ms | — |
+| Memoria total con el PDF de 341 MB | 1.126 MB | 424 MB | 700 MB |
+| PDF de 682 MB | error | abre; 538 MB en total | abre |
+| PDF de 1,3 y 4,7 GB | no probado | abren en 1,2 y 17 s | — |
+| CPU en reposo | 0,0–0,1 % | 0,1–0,5 %, en muestras de 5 s justo tras usarla | 0,2 % |
+
+- **Cambio de página:** con el mismo guion, la 0.10.0 dio 21 y 45 ms, y esta versión, 15 y 25. La
+  variación es de la medida, no del cambio.
+- **Primera página:** la primera apertura tras arrancar tardó 342 ms y las siguientes, 56–72 ms;
+  la 0.10.0, con el mismo guion, 57–81 ms.
+- **PDF de más de 2 GB:** la biblioteca de PDF no acepta índices tan grandes y recorre el archivo
+  entero para rehacerlos. Por eso tarda, pero abre.
+
+Sin comprobar: desconectar una memoria USB con un PDF abierto (hay una prueba que lo simula
+cerrando el proceso lector), el diálogo de «Localizar» manejado a mano, y un ratón con botones
+laterales físicos.

@@ -2,6 +2,24 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
+## Sin publicar
+
+- Cada cómic conserva su propio sentido de lectura: un manga ya no cambia a los demás de su
+  carpeta. Se puede aplicar a toda la serie a petición.
+- Abre PDF de varios GB sin cargarlos en memoria.
+- Al terminar un tomo ofrece el siguiente; también se cambia de tomo desde la barra.
+- Atrás y Adelante en toda la aplicación, con teclado, ratón y botones.
+- La búsqueda se hace en la sección que se está viendo y se puede ampliar a toda la biblioteca.
+- Los controles del lector ya no tapan la página. Un clic en el centro los aparta.
+- El ajuste de página se ve y se cambia en la barra.
+- La lupa es una lente que sigue al ratón.
+- Girar las hojas del libro tiene su propio ajuste.
+- "Leído" se conserva al volver a leer un cómic.
+- Si un cómic se ha movido, se puede localizar sin perder su progreso.
+- Configuración guarda al momento y se puede deshacer.
+- La biblioteca se recorre con las flechas, y las portadas se ven enteras.
+- Los errores del sistema se explican en español.
+
 ## 0.10.0
 
 - Diseño nuevo de toda la interfaz.

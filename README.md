@@ -79,10 +79,12 @@ tus series y tus colecciones.
 | Acción | Tecla o ratón |
 |---|---|
 | Pasar página | `←` `→`, `Re Pág` `Av Pág`, rueda o clic a cada lado |
+| Mostrar u ocultar los controles | Clic en el centro |
+| Tomo anterior o siguiente | `Mayús + Re Pág`, `Mayús + Av Pág`, o seguir tras la última página |
 | Bajar por la página y avanzar | `Espacio` (`Mayús + Espacio` para volver) |
 | Primera o última página | `Inicio`, `Fin` |
 | Zoom | `+`, `-`, `0`, o `Ctrl` + rueda. Arrastra para moverte |
-| Lupa | Mantén `Z` y mueve el ratón |
+| Lupa | Mantén `Z`, o púlsala para dejarla fija. La rueda cambia su aumento |
 | Cambiar el ajuste de página | `A` |
 | Una o dos páginas | `D` |
 | Modo libro | `L`. Arrastra una hoja para pasarla |
@@ -93,8 +95,22 @@ tus series y tus colecciones.
 | Pantalla completa | `F` o `F11`. En la biblioteca también funciona |
 | Cerrar el panel, salir de pantalla completa o volver a la biblioteca | `Esc` |
 
-En modo manga, `←` avanza. Las teclas se cambian en Configuración → Atajos. En la biblioteca,
-`Ctrl+F` busca sin distinguir acentos.
+En modo manga, `←` avanza. El sentido y la vista son de cada cómic; en Ajustes puedes
+aplicarlos a toda su serie. Las teclas se cambian en Configuración → Atajos.
+
+## Moverse por Kioku
+
+| Acción | Tecla o ratón |
+|---|---|
+| Atrás | `Alt + ←`, `Retroceso` o el botón lateral del ratón |
+| Adelante | `Alt + →` o el otro botón lateral |
+| Subir un nivel, o cerrar lo que esté abierto | `Esc` |
+| Buscar en lo que se está viendo | `Ctrl + F` |
+| Recorrer los cómics | Flechas, `Inicio`, `Fin`, `Re Pág` y `Av Pág` |
+| Ver los detalles de un cómic | Clic derecho o la tecla de menú |
+| Deshacer un cambio en Configuración | `Ctrl + Z` |
+
+Atrás y Adelante recuerdan la sección, la búsqueda y la altura a la que estabas.
 
 ## Modo libro
 
@@ -102,7 +118,7 @@ La luz neutra muestra los colores exactos del cómic. Lámpara, Vela y Ventana l
 elegir cuánto en **Conservar los colores**. Las páginas apaisadas ocupan las dos caras.
 
 Si Windows tiene las animaciones reducidas, la hoja no gira sola: arrástrala, o elige
-**Deslizar** en Configuración → Lectura → Transición al pasar página.
+**Girar siempre** en Configuración → Libro.
 
 El modo libro necesita una tarjeta gráfica compatible con WebGL2. Si no la hay, Kioku muestra
 dos páginas a la vez.
