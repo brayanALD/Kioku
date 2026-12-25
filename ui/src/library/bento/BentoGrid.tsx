@@ -9,6 +9,7 @@ import {
 } from "react";
 import { motionAllowed } from "../../settings/store";
 import type { Place } from "../places";
+import { moveInBoard, useRoving } from "../roving";
 import { useContentSize } from "../VirtualGrid";
 import { BentoTile, shapeOf } from "./BentoTile";
 import { contentName, type Item } from "./content";
@@ -182,6 +183,16 @@ export function BentoGrid(props: Props) {
 
   const top = band * BAND - MARGIN;
   const bottom = (band + 1) * BAND + height + MARGIN;
+  const roving = useRoving(list, {
+    rendered: boxes.flatMap((box, index) => (box.y + box.height < top || box.y > bottom ? [] : [index])),
+    move: (key, index) => moveInBoard(key, index, boxes, height),
+    reveal(index) {
+      const [box, view] = [boxes[index], scroller.current];
+      if (!box || !view) return;
+      if (box.y < view.scrollTop) view.scrollTop = box.y - gap;
+      else if (box.y + box.height > view.scrollTop + height) view.scrollTop = box.y + box.height - height + gap;
+    },
+  });
   return (
     <div
       className="comics-scroll bento"
@@ -199,6 +210,7 @@ export function BentoGrid(props: Props) {
         onPointerMove={followPointer}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        {...roving.handlers}
       >
         {items.map((item, index) => {
           const box = boxes[index];
@@ -213,6 +225,7 @@ export function BentoGrid(props: Props) {
           return (
             <li
               key={item.key}
+              data-index={index}
               className={`tile tile-${shape}`}
               data-size={item.size}
               data-featured={item.featured || undefined}
@@ -228,6 +241,12 @@ export function BentoGrid(props: Props) {
               <button
                 className="tile-open"
                 title={contentName(content)}
+                tabIndex={roving.tabIndex(index)}
+                onContextMenu={(event) => {
+                  if (organizing || content.kind !== "comic") return;
+                  event.preventDefault();
+                  props.onDetails(content.comic.id);
+                }}
                 aria-pressed={organizing ? selected : undefined}
                 onClick={() => {
                   if (organizing) organizing.onSelect(item);
@@ -252,6 +271,8 @@ export function BentoGrid(props: Props) {
                 <button
                   className="comic-details button on-picture"
                   aria-label={`Detalles de ${content.comic.title}`}
+                  title="Detalles (clic derecho o tecla de menú)"
+                  tabIndex={-1}
                   onClick={() => props.onDetails(content.comic.id)}
                 >
                   Detalles

@@ -9,6 +9,8 @@ interface Props {
   src: string;
   /** Ancho que Kioku nunca supera al crear esta imagen. */
   maxWidth?: number;
+  /** Tamaño de la imagen, en cuanto se conoce. */
+  onSize?: (width: number, height: number) => void;
   onError?: () => void;
 }
 
@@ -16,7 +18,7 @@ interface Props {
  * Portada o miniatura. Kioku las entrega reducidas, salvo en formatos que solo
  * sabe leer la ventana, como AVIF: esas se reducen aquí para no ocupar memoria.
  */
-export function SmallImage({ src, maxWidth = REDUCED_WIDTH, onError }: Props) {
+export function SmallImage({ src, maxWidth = REDUCED_WIDTH, onSize, onError }: Props) {
   const [box, setBox] = useState<Box | null>(null);
   if (box) {
     return (
@@ -37,9 +39,10 @@ export function SmallImage({ src, maxWidth = REDUCED_WIDTH, onError }: Props) {
       draggable={false}
       onError={onError}
       onLoad={({ currentTarget: image }) => {
+        onSize?.(image.naturalWidth, image.naturalHeight);
         if (image.naturalWidth <= maxWidth) return;
-        // Conserva la proporción y cubre todo el hueco.
-        const scale = Math.max(
+        // Conserva la proporción y cabe en el hueco.
+        const scale = Math.min(
           image.clientWidth / image.naturalWidth,
           image.clientHeight / image.naturalHeight,
         );

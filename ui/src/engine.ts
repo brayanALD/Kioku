@@ -23,6 +23,8 @@ export interface OpenedComic {
   id: number;
   /** Ficha en la biblioteca, o `null` si no se pudo guardar. */
   comicId: number | null;
+  /** Se ha añadido a la biblioteca al abrirlo. */
+  added: boolean;
   title: string;
   pageCount: number;
   startPage: number;
@@ -120,6 +122,9 @@ export interface ImportSummary {
 
 export type ImportKind = "files" | "folder";
 
+/** Archivo elegido para un cómic perdido: es el mismo, o su contenido es otro. */
+export type Located = { kind: "same" } | { kind: "different"; pages: number };
+
 export const engine = {
   startupComic: () => invoke<OpenedComic | null>("startup_comic"),
   /** Avisa cuando se abre un cómic desde Windows. Devuelve cómo dejar de escuchar. */
@@ -129,6 +134,12 @@ export const engine = {
   },
   libraryComics: () => invoke<Comic[]>("library_comics"),
   openComic: (id: number) => invoke<OpenedComic>("open_comic", { id }),
+  /** De esos cómics, los que ya no están en su sitio. */
+  missingComics: (comics: number[]) => invoke<number[]>("missing_comics", { comics }),
+  /** Pide el archivo de un cómic perdido. `null` si se cancela. */
+  locateComic: (id: number) => invoke<Located | null>("locate_comic", { id }),
+  /** Acepta el archivo elegido aunque su contenido sea otro. */
+  useLocatedComic: (id: number) => invoke<void>("use_located_comic", { id }),
   removeComic: (id: number) => invoke<void>("remove_comic", { id }),
   editDetails: (id: number, details: ComicDetails) => invoke<void>("edit_details", { id, details }),
   detectDetails: (id: number) => invoke<void>("detect_details", { id }),

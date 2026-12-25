@@ -30,6 +30,8 @@ pub enum LibraryError {
     NewerSchema,
     #[error("La ruta del archivo contiene caracteres no válidos.")]
     InvalidPath,
+    #[error("Ese archivo ya está en tu biblioteca: {0}.")]
+    RepeatedPath(String),
     #[error("Escribe un nombre.")]
     EmptyName,
     #[error("Ese nombre ya está en uso.")]
@@ -139,6 +141,29 @@ impl Library {
             .comic(id)?
             .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
         Ok((comic, outcome))
+    }
+
+    /// Lleva un cómic a otra ruta y conserva su progreso, sus marcadores y sus datos.
+    pub fn relocate(
+        &self,
+        id: i64,
+        path: &Path,
+        fingerprint: &str,
+        page_count: usize,
+    ) -> Result<(), LibraryError> {
+        let text = path_text(path)?;
+        if let Some(other) = self.find("path = ?1", text)?
+            && other.id != id
+        {
+            return Err(LibraryError::RepeatedPath(other.details.label(&other.path)));
+        }
+        self.connection.execute(
+            "UPDATE comics SET path = ?2, fingerprint = ?3, page_count = ?4,
+                 page = MIN(page, ?4 - 1)
+             WHERE id = ?1",
+            params![id, text, fingerprint, page_count as i64],
+        )?;
+        Ok(())
     }
 
     /// Busca el mismo contenido registrado en una ruta que ya no existe.
@@ -295,6 +320,27 @@ mod tests {
         let (copied, outcome) = library.add(&copy, "huella", 10).unwrap();
         assert_eq!(outcome, AddOutcome::Added);
         assert_eq!(copied.page, 0);
+    }
+
+    #[test]
+    fn a_located_file_keeps_its_progress_and_never_replaces_another_comic() {
+        let dir = TempDir::new().unwrap();
+        let library = library(&dir);
+        let id = library.add(Path::new("C:/a.cbz"), "a", 20).unwrap().0.id;
+        library.save_progress(id, 15).unwrap();
+        library.set_bookmark(id, 3, true).unwrap();
+        library
+            .relocate(id, Path::new("D:/a.cbz"), "otra", 12)
+            .unwrap();
+        let comic = library.comic(id).unwrap().unwrap();
+        assert_eq!((comic.page, comic.path), (11, PathBuf::from("D:/a.cbz")));
+        assert_eq!(library.bookmarks(id).unwrap(), [3]);
+
+        let other = library.add(Path::new("C:/b.cbz"), "b", 5).unwrap().0.id;
+        assert!(matches!(
+            library.relocate(other, Path::new("D:/a.cbz"), "a", 5),
+            Err(LibraryError::RepeatedPath(_))
+        ));
     }
 
     #[test]

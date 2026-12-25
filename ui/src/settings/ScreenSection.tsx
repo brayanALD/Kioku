@@ -72,6 +72,12 @@ export function ScreenSection({ reader, onChange }: Props) {
         unit="s"
         onChange={(hideAfter) => set({ hideAfter })}
       />
+      <Switch
+        label="Guardar los archivos abiertos desde Windows"
+        hint="Se añaden a la biblioteca al abrirlos. Si no, solo se leen."
+        checked={reader.keepOpened}
+        onChange={(keepOpened) => set({ keepOpened })}
+      />
       <p>Fuera del lector, F11 pone toda la aplicación a pantalla completa.</p>
     </section>
   );

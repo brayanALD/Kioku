@@ -10,14 +10,13 @@ let current = parseSettings(localStorage.getItem(STORAGE_KEY), {
   theme: localStorage.getItem(OLD_THEME_KEY),
   transition: localStorage.getItem("kioku.pageTransition"),
 });
-let preview: Settings | null = null;
 const listeners = new Set<() => void>();
 
 const systemTone = window.matchMedia("(prefers-color-scheme: dark)");
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function refresh() {
-  applyAppearance(preview ?? current, { dark: systemTone.matches, calm: systemMotion.matches });
+  applyAppearance(current, { dark: systemTone.matches, calm: systemMotion.matches });
   for (const listener of listeners) listener();
 }
 
@@ -31,12 +30,6 @@ export function startSettings() {
 export function saveSettings(next: Settings) {
   current = next;
   localStorage.setItem(STORAGE_KEY, serializeSettings(next));
-  refresh();
-}
-
-/** Muestra unos ajustes sin guardarlos. `null` vuelve a los guardados. */
-export function previewSettings(next: Settings | null) {
-  preview = next;
   refresh();
 }
 

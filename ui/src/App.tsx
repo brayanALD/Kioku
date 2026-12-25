@@ -18,23 +18,32 @@ export function App() {
   const [opened, setOpened] = useState<OpenedComic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  /** Cómic que no se pudo abrir porque su archivo ya no está. */
+  const [lost, setLost] = useState<number | null>(null);
+  /** Cómic abierto desde Windows que no estaba en la biblioteca, y si se queda en ella. */
+  const [guest, setGuest] = useState<{ id: number; stays: boolean } | null>(null);
   const busy = useRef(false);
   const library = useLibrary();
   const navigation = useNavigation();
 
+  const { reader } = useSettings();
+
   const report = (reason: unknown) => setError(String(reason));
 
   /** Abre un cómic y lo muestra. Devuelve `null` si no se pudo o no había nada que abrir. */
-  const open = useCallback(async (request: () => Promise<OpenedComic | null>) => {
+  const open = useCallback(async (request: () => Promise<OpenedComic | null>, id?: number) => {
     if (busy.current) return null;
     busy.current = true;
     setOpening(true);
     setError(null);
+    setLost(null);
     try {
       const comic = await request();
       if (comic) setOpened(comic);
       return comic;
     } catch (reason) {
+      const missing = id === undefined ? [] : await engine.missingComics([id]).catch(() => []);
+      if (id !== undefined && missing.includes(id)) setLost(id);
       setError(String(reason));
       // El aviso se muestra en la biblioteca.
       setConfiguring(false);
@@ -46,12 +55,14 @@ export function App() {
   }, []);
 
   const read = async (id: number) => {
-    if (await open(() => engine.openComic(id))) navigation.opened(id);
+    if (await open(() => engine.openComic(id), id)) navigation.opened(id);
   };
 
   const openRequested = useEffectEvent(async () => {
     const comic = await open(engine.startupComic);
-    if (comic?.comicId != null) navigation.opened(comic.comicId);
+    if (comic?.comicId == null) return;
+    navigation.opened(comic.comicId);
+    if (comic.added) setGuest({ id: comic.comicId, stays: reader.keepOpened });
   });
   useEffect(() => {
     void openRequested();
@@ -65,7 +76,7 @@ export function App() {
   /** Atrás o Adelante. Volver a un cómic lo abre otra vez. */
   async function step(by: -1 | 1) {
     const stop = navigation.beside(by);
-    if (stop?.kind === "comic" && !(await open(() => engine.openComic(stop.id)))) return;
+    if (stop?.kind === "comic" && !(await open(() => engine.openComic(stop.id), stop.id))) return;
     navigation.move(by);
   }
 
@@ -89,11 +100,12 @@ export function App() {
 
   function closeReader() {
     setOpened(null);
+    if (guest && !guest.stays) void library.change(engine.removeComic(guest.id));
+    setGuest(null);
     if (navigation.reading) navigation.move(-1);
   }
 
   const reading = opened !== null;
-  const { reader } = useSettings();
   const enter = useEffectEvent(() =>
     changeScreen((mode) => whenOpened(mode, reader.fullscreen), reader.screen).catch(report),
   );
@@ -125,6 +137,8 @@ export function App() {
         volumes={volumes}
         series={series}
         error={error}
+        guest={guest?.id === opened.comicId ? guest : null}
+        onGuest={(stays) => setGuest(guest && { ...guest, stays })}
         onClose={closeReader}
         onVolume={(volume) => void changeVolume(volume)}
       />
@@ -145,7 +159,11 @@ export function App() {
         data={library}
         navigation={navigation}
         openError={error}
-        onDismissError={() => setError(null)}
+        lost={lost}
+        onDismissError={() => {
+          setError(null);
+          setLost(null);
+        }}
         onOpen={(id) => void read(id)}
         onStep={(by) => void step(by)}
         onSettings={() => setConfiguring(true)}

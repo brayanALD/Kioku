@@ -29,6 +29,8 @@ pub struct OpenBook {
     pub start_page: usize,
     /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
     pub comic_id: Result<i64, String>,
+    /// No estaba en la biblioteca: se ha añadido al abrirlo.
+    pub added: bool,
     source: Mutex<Box<dyn ComicSource>>,
     /// Miniaturas ya creadas. Pesan unos KB cada una y se liberan al cerrar.
     thumbnails: Mutex<HashMap<usize, Vec<u8>>>,
@@ -102,6 +104,16 @@ pub struct AppState {
     /// Limita cuántas imágenes se reducen a la vez, y con ello la memoria.
     pub cover_turns: Turns,
     pub import: ImportControl,
+    /// Archivo elegido para un cómic perdido, a la espera de confirmación.
+    located: Mutex<Option<(i64, NewComic)>>,
+}
+
+/// Resultado de buscar el archivo de un cómic perdido.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum Located {
+    Same,
+    Different { pages: usize },
 }
 
 /// Evita dos importaciones a la vez y permite detener la que está en curso.
@@ -160,6 +172,7 @@ impl AppState {
             covers_dir: cache_dir.join("covers"),
             cover_turns: Turns::new(COVERS_AT_ONCE),
             import: ImportControl::default(),
+            located: Mutex::default(),
         }
     }
 
@@ -195,6 +208,48 @@ impl AppState {
         save().map_err(|error| error.to_string())
     }
 
+    /// De esos cómics, los que ya no están en su sitio.
+    pub fn missing(&self, ids: &[i64]) -> Result<Vec<i64>, String> {
+        let mut missing = Vec::new();
+        for id in ids {
+            let path = self.comic(*id)?.path;
+            // Una unidad que no responde tampoco permite leerlo.
+            if !matches!(path.try_exists(), Ok(true)) {
+                missing.push(*id);
+            }
+        }
+        Ok(missing)
+    }
+
+    /// Asocia un cómic perdido con el archivo elegido. Si su contenido no es el mismo,
+    /// lo guarda en espera hasta que se confirme con [`Self::use_located`].
+    pub fn locate(&self, id: i64, path: &Path) -> Result<Located, String> {
+        let known = self.comic(id)?.fingerprint;
+        let path = absolute(path)?;
+        let mut source = open_source(&path).map_err(|error| error.to_string())?;
+        let comic = NewComic::read(&path, &mut *source)?;
+        if known.is_some_and(|known| known != comic.fingerprint) {
+            let pages = comic.page_count;
+            *lock(&self.located) = Some((id, comic));
+            return Ok(Located::Different { pages });
+        }
+        self.relocate(id, &comic)?;
+        Ok(Located::Same)
+    }
+
+    pub fn use_located(&self, id: i64) -> Result<(), String> {
+        let Some((_, comic)) = lock(&self.located).take_if(|(waiting, _)| *waiting == id) else {
+            return Err("Vuelve a elegir el archivo.".into());
+        };
+        self.relocate(id, &comic)
+    }
+
+    fn relocate(&self, id: i64, comic: &NewComic) -> Result<(), String> {
+        self.library()?
+            .relocate(id, &comic.path, &comic.fingerprint, comic.page_count)
+            .map_err(|error| error.to_string())
+    }
+
     /// Descarta las correcciones de un cómic y vuelve a detectar sus datos.
     pub fn detect_details(&self, id: i64) -> Result<(), String> {
         let path = self.comic(id)?.path;
@@ -213,17 +268,20 @@ impl AppState {
         let path = absolute(path)?;
         let mut source = open_source(&path).map_err(|error| error.to_string())?;
         let page_count = source.page_count();
-        let (comic_id, start_page, title) =
-            match NewComic::read(&path, &mut *source).and_then(|comic| self.register(&comic)) {
-                Ok((comic, _)) => (Ok(comic.id), start_of(&comic), comic.details.label(&path)),
-                Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
-            };
+        let registered =
+            NewComic::read(&path, &mut *source).and_then(|comic| self.register(&comic));
+        let added = matches!(registered, Ok((_, AddOutcome::Added)));
+        let (comic_id, start_page, title) = match registered {
+            Ok((comic, _)) => (Ok(comic.id), start_of(&comic), comic.details.label(&path)),
+            Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
+        };
         let book = Arc::new(OpenBook {
             id: new_id(),
             title,
             page_count,
             start_page,
             comic_id,
+            added,
             source: Mutex::new(source),
             thumbnails: Mutex::default(),
             sizes: OnceLock::new(),
@@ -372,6 +430,36 @@ mod tests {
     fn ids_never_repeat() {
         let ids: Vec<u64> = (0..100).map(|_| new_id()).collect();
         assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn a_lost_comic_is_found_and_another_one_needs_confirmation() {
+        use crate::test_support::{cbz, state};
+        let dir = tempfile::TempDir::new().unwrap();
+        let state = state(&dir);
+        let [old, new, other] = ["a.cbz", "b.cbz", "c.cbz"].map(|name| dir.path().join(name));
+        fs::write(&old, cbz(&["1.png", "2.png"])).unwrap();
+        let book = state.open_book(&old).unwrap();
+        assert!(book.added);
+        let id = book.comic_id.clone().unwrap();
+        state.save_progress(book.id, 1).unwrap();
+        assert!(!state.open_book(&old).unwrap().added);
+        assert!(state.missing(&[id]).unwrap().is_empty());
+
+        fs::rename(&old, &new).unwrap();
+        fs::write(&other, cbz(&["1.png", "2.png", "3.png"])).unwrap();
+        assert_eq!(state.missing(&[id]).unwrap(), [id]);
+        assert_eq!(state.locate(id, &new).unwrap(), Located::Same);
+        assert_eq!(state.comic(id).unwrap().path, new);
+
+        let different = state.locate(id, &other).unwrap();
+        assert_eq!(different, Located::Different { pages: 3 });
+        assert_eq!(state.comic(id).unwrap().path, new, "aún no cambia");
+        assert!(state.use_located(id + 1).is_err());
+        state.use_located(id).unwrap();
+        let comic = state.comic(id).unwrap();
+        assert_eq!((comic.path, comic.page, comic.page_count), (other, 1, 3));
+        assert!(state.use_located(id).is_err());
     }
 
     #[test]

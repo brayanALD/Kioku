@@ -16,6 +16,7 @@ import { ComicList, GroupList } from "./ComicList";
 import { Details } from "./Details";
 import { Empty, EmptyPlace } from "./Empty";
 import { ImportStatus, type ImportState } from "./ImportStatus";
+import { LostComic } from "./LostComic";
 import { NameDialog } from "./NameDialog";
 import { comicsIn, FIELDS, groupBy, placeKey, search, type Place } from "./places";
 import { FIELD_NAMES, Sidebar, type NavEntry } from "./Sidebar";
@@ -30,6 +31,8 @@ interface Props {
   data: LibraryData;
   navigation: Navigation;
   openError: string | null;
+  /** Cómic que no se pudo abrir porque su archivo ya no está. */
+  lost: number | null;
   onDismissError: () => void;
   onOpen: (id: number) => void;
   onStep: (step: -1 | 1) => void;
@@ -38,7 +41,7 @@ interface Props {
 }
 
 export function Library(props: Props) {
-  const { data, navigation, openError, onDismissError, onOpen, onStep, onSettings, onFullscreen } = props;
+  const { data, navigation, openError, lost, onDismissError, onOpen, onStep, onSettings, onFullscreen } = props;
   const { comics, collections, refresh, change, error, setError } = data;
   const { query, scrollOffset, stop } = navigation;
   const [importing, setImporting] = useState<ImportState>(null);
@@ -152,6 +155,7 @@ export function Library(props: Props) {
   const selected = comics.find((comic) => comic.id === selectedId);
   const running = importing?.kind === "running";
   const message = openError ?? error;
+  const lostComic = comics.find(({ id }) => id === lost);
   const collection = place.kind === "collection" ? collections.find(({ id }) => id === place.id) : undefined;
   const showGroups = groups !== null;
   const title = placeName(place, collection);
@@ -286,7 +290,23 @@ export function Library(props: Props) {
           }
         />
 
-        {message && (
+        {lostComic && (
+          <LostComic
+            key={lostComic.id}
+            id={lostComic.id}
+            title={lostComic.title}
+            onFound={() => {
+              onDismissError();
+              void refresh().then(() => onOpen(lostComic.id));
+            }}
+            onRemove={() => {
+              onDismissError();
+              void change(engine.removeComic(lostComic.id));
+            }}
+            onClose={onDismissError}
+          />
+        )}
+        {message && !lostComic && (
           <div className="notice error" role="alert">
             <p>{message}</p>
             <button

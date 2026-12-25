@@ -51,7 +51,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
             {isUnderway(comic) ? "Seguir leyendo" : "Leer"}
           </span>
         </span>
-        <Cover key={comic.id} comic={comic} large={large} />
+        <Cover key={comic.id} comic={comic} large={large} fitted />
       </span>
     );
   }
@@ -73,7 +73,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
   const status = content.kind === "comic" ? readingStatus(content.comic) : groupStatus(content.comics);
   return (
     <>
-      {comic && <Cover key={comic.id} comic={comic} plain={content.kind === "group"} large={large} />}
+      {comic && <Cover key={comic.id} comic={comic} plain={content.kind === "group"} large={large} fitted={shape !== "portrait"} />}
       {content.kind === "group" && shape === "small" && <span className="tile-count">{content.comics.length}</span>}
       <span className="tile-text">
         {title}
@@ -90,7 +90,7 @@ function Fan({ comics }: { comics: Comic[] }) {
   const others = comics.filter((comic) => comic !== next).slice(0, 2);
   return (
     <span className="tile-fan">
-      {[...others, next].map((comic) => comic && <Cover key={comic.id} comic={comic} plain />)}
+      {[...others, next].map((comic) => comic && <Cover key={comic.id} comic={comic} plain fitted />)}
     </span>
   );
 }

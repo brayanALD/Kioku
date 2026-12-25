@@ -1,6 +1,28 @@
-import { ArrowLeft, ArrowRight, BookOpen, Check, Folder, Layers, Pencil, Pin, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Folder,
+  Layers,
+  Maximize2,
+  Pencil,
+  Pin,
+  RectangleHorizontal,
+  RectangleVertical,
+  RotateCcw,
+  Save,
+  Scaling,
+  Search,
+  Square,
+  StretchHorizontal,
+  StretchVertical,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo, useState } from "react";
-import { Choice } from "../../controls/Choice";
+import { Menu } from "../../controls/Menu";
 import { Slider } from "../../controls/Slider";
 import { Switch } from "../../controls/Switch";
 import type { Tile, TileSize, TileTarget } from "../../engine";
@@ -11,13 +33,13 @@ import { CELL_RANGE, DEFAULTS, GAP_RANGE, putTile, removeTile, stepTile, targetK
 import type { Layouts } from "./useLayouts";
 
 const SIZE_OPTIONS = [
-  ["small", "Pequeña"],
-  ["medium", "Media"],
-  ["portrait", "Vertical"],
-  ["tall", "Alta"],
-  ["wide", "Ancha"],
-  ["large", "Grande"],
-] as const satisfies readonly (readonly [TileSize, string])[];
+  ["small", "Pequeña", Square],
+  ["medium", "Media", RectangleHorizontal],
+  ["portrait", "Vertical", RectangleVertical],
+  ["tall", "Alta", StretchVertical],
+  ["wide", "Ancha", StretchHorizontal],
+  ["large", "Grande", Maximize2],
+] as const satisfies readonly (readonly [TileSize, string, LucideIcon])[];
 
 interface PanelProps {
   layouts: Layouts;
@@ -275,11 +297,16 @@ export function TileToolbar({ layouts, selected, onRemoved }: ToolbarProps) {
   return (
     <div className="surface tile-toolbar" role="toolbar" aria-label="Tarjeta elegida">
       <strong>{selected.key === "continue" ? "Continuar leyendo" : contentName(selected.content)}</strong>
-      <Choice
-        label="Tamaño"
-        value={tile.size}
-        options={SIZE_OPTIONS}
-        onChange={(size) => change((tiles) => putTile(tiles, { ...tile, size }))}
+      <Menu
+        icon={Scaling}
+        label={SIZE_OPTIONS.find(([size]) => size === tile.size)?.[1] ?? "Tamaño"}
+        title="Tamaño"
+        items={SIZE_OPTIONS.map(([size, name, icon]) => ({
+          icon,
+          label: name,
+          checked: size === tile.size,
+          onSelect: () => change((tiles) => putTile(tiles, { ...tile, size })),
+        }))}
       />
       <button
         className="button icon-only"

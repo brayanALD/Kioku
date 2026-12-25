@@ -27,11 +27,21 @@ export function ComicList(props: ComicListProps) {
       view={view}
       scrollOffset={scrollOffset}
       restartKey={restartKey}
-      render={(comic) => {
+      render={(comic, tabIndex) => {
         const day = showDay ? readingDay(comic) : null;
         return (
           <>
-            <button className="comic-open" title={comic.title} onClick={() => onOpen(comic.id)}>
+            <button
+              className="comic-open"
+              title={comic.title}
+              tabIndex={tabIndex}
+              onClick={() => onOpen(comic.id)}
+              // También con la tecla de menú: así los detalles no son otra parada de Tab.
+              onContextMenu={(event) => {
+                event.preventDefault();
+                onDetails(comic.id);
+              }}
+            >
               <Cover comic={comic} />
               <span className="comic-text">
                 <span className="comic-title">{comic.title}</span>
@@ -41,6 +51,8 @@ export function ComicList(props: ComicListProps) {
             <button
               className="comic-details button"
               aria-label={`Detalles de ${comic.title}`}
+              title="Detalles (clic derecho o tecla de menú)"
+              tabIndex={-1}
               onClick={() => onDetails(comic.id)}
             >
               Detalles
@@ -77,10 +89,10 @@ export function GroupList({ groups, view, onOpen, scrollOffset }: GroupListProps
       itemKey={(group) => group.name}
       view={view}
       scrollOffset={scrollOffset}
-      render={({ name, comics }) => {
+      render={({ name, comics }, tabIndex) => {
         const next = nextIn(comics);
         return (
-          <button className="comic-open group-open" title={name} onClick={() => onOpen(name)}>
+          <button className="comic-open group-open" title={name} tabIndex={tabIndex} onClick={() => onOpen(name)}>
             {next && <Cover key={next.id} comic={next} plain />}
             <span className="comic-text">
               <span className="comic-title">{name}</span>

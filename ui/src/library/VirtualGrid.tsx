@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { moveInGrid, useRoving } from "./roving";
 
 export type View = "grid" | "list";
 
@@ -12,7 +13,8 @@ interface Props<T> {
   items: T[];
   itemKey: (item: T) => string | number;
   isSelected?: (item: T) => boolean;
-  render: (item: T) => ReactNode;
+  /** El primer botón lleva `tabIndex`; los demás no reciben el Tab. */
+  render: (item: T, tabIndex: number) => ReactNode;
   view: View;
   scrollOffset: RefObject<number>;
   /** Al cambiar, la lista vuelve al principio sin crearse de nuevo. */
@@ -53,6 +55,22 @@ export function VirtualGrid<T>(props: Props<T>) {
     scroller.current.scrollTop = 0;
   }, [restartKey]);
 
+  const list = useRef<HTMLUListElement>(null);
+  const visible = rows.getVirtualItems();
+  const rendered = visible.flatMap((row) =>
+    Array.from({ length: columns }, (_, column) => row.index * columns + column).filter((index) => index < items.length),
+  );
+  const roving = useRoving(list, {
+    rendered,
+    move: (key, index) =>
+      moveInGrid(key, index, {
+        count: items.length,
+        columns,
+        rows: Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / rowHeight)),
+      }),
+    reveal: (index) => rows.scrollToIndex(Math.floor(index / columns)),
+  });
+
   return (
     <div
       className="comics-scroll"
@@ -61,11 +79,12 @@ export function VirtualGrid<T>(props: Props<T>) {
         if (restored.current) scrollOffset.current = event.currentTarget.scrollTop;
       }}
     >
-      <ul className={`comics comics-${view}`} style={{ height: rows.getTotalSize() }}>
-        {rows.getVirtualItems().flatMap((row) =>
+      <ul ref={list} className={`comics comics-${view}`} style={{ height: rows.getTotalSize() }} {...roving.handlers}>
+        {visible.flatMap((row) =>
           items.slice(row.index * columns, (row.index + 1) * columns).map((item, column) => (
             <li
               key={itemKey(item)}
+              data-index={row.index * columns + column}
               className={isSelected?.(item) ? "comic selected" : "comic"}
               style={{
                 width: cardWidth,
@@ -73,7 +92,7 @@ export function VirtualGrid<T>(props: Props<T>) {
                 transform: `translate(${column * (cardWidth + GAP)}px, ${row.start}px)`,
               }}
             >
-              {render(item)}
+              {render(item, roving.tabIndex(row.index * columns + column))}
             </li>
           )),
         )}

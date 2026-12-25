@@ -36,6 +36,8 @@ export interface ReaderSettings {
   screen: string | null;
   controls: Controls;
   hideAfter: number;
+  /** Un archivo abierto desde Windows se queda en la biblioteca. */
+  keepOpened: boolean;
 }
 
 /** Velocidad de las animaciones de la interfaz; el libro tiene la suya. */
@@ -86,7 +88,7 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
-    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5 },
+    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5, keepOpened: true },
     book: defaultLook(),
   };
 }
@@ -148,6 +150,7 @@ function parseReader(saved: unknown, initial: ReaderSettings): ReaderSettings {
     screen: typeof data.screen === "string" ? data.screen : initial.screen,
     controls: oneOf(CONTROLS, data.controls, initial.controls),
     hideAfter: number(data.hideAfter, HIDE_AFTER, initial.hideAfter),
+    keepOpened: boolean(data.keepOpened, initial.keepOpened),
   };
 }
 

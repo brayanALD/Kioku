@@ -36,12 +36,16 @@ interface Props {
   series: number[];
   /** Motivo por el que no se pudo abrir otro tomo. */
   error: string | null;
+  /** Se abrió desde Windows y no estaba en la biblioteca. `stays`: se queda en ella. */
+  guest: { stays: boolean } | null;
+  onGuest: (stays: boolean) => void;
   onClose: () => void;
   /** Cambia a otro tomo sin salir del lector. */
   onVolume: (volume: Comic) => void;
 }
 
-export function Reader({ comic, volumes, series, error: openError, onClose, onVolume }: Props) {
+export function Reader(props: Props) {
+  const { comic, volumes, series, error: openError, guest, onGuest, onClose, onVolume } = props;
   const lastPage = comic.pageCount - 1;
   const [page, setPage] = useState(comic.startPage);
   const [bookmarks, setBookmarks] = useState(comic.bookmarks);
@@ -74,6 +78,7 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
 
   const [bookFails, setBookFails] = useState(false);
   const [bookNotice, setBookNotice] = useState(false);
+  const [guestNotice, setGuestNotice] = useState(guest !== null);
   const [explained, setExplained] = useState(() => localStorage.getItem(STILL_LEAVES_KEY) !== null);
   const view: PageView = mode.view === "book" && bookFails ? "double" : mode.view;
   const paired = view !== "single";
@@ -471,6 +476,17 @@ export function Reader({ comic, volumes, series, error: openError, onClose, onVo
             }}
           >
             Así está bien
+          </button>
+        </div>
+      )}
+      {guest && guestNotice && (
+        <div className="notice reader-message" role="status">
+          <p>{guest.stays ? "Se ha añadido a tu biblioteca." : "Al cerrarlo no quedará en tu biblioteca."}</p>
+          <button className="button" onClick={() => onGuest(!guest.stays)}>
+            {guest.stays ? "No guardarlo" : "Guardarlo"}
+          </button>
+          <button className="button primary" onClick={() => setGuestNotice(false)}>
+            Entendido
           </button>
         </div>
       )}

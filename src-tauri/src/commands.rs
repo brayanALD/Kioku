@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use comic_core::Details;
+use comic_core::{ComicFormat, Details};
 use comic_library::{Collection, Comic, Library, LibraryError, PageView, ReadingMode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, ipc::Channel};
@@ -17,10 +17,11 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::{
     import::{self, ImportProgress, ImportSummary},
-    state::{AppState, PageSize},
+    state::{AppState, Located, PageSize},
 };
 
 const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
+const COMIC_EXTENSIONS: &[&str] = &["cbz", "zip", "cbr", "rar", "cbt", "cb7", "7z", "pdf"];
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +29,8 @@ pub struct OpenedComic {
     id: u64,
     /// Ficha en la biblioteca, o `null` si no se pudo guardar.
     comic_id: Option<i64>,
+    /// Se ha añadido a la biblioteca al abrirlo.
+    added: bool,
     title: String,
     page_count: usize,
     start_page: usize,
@@ -198,6 +201,41 @@ pub fn open_comic(state: State<'_, AppState>, id: i64) -> Result<OpenedComic, St
     open(&state, &path)
 }
 
+/// De esos cómics, los que ya no están en su sitio.
+#[tauri::command(async)]
+pub fn missing_comics(state: State<'_, AppState>, comics: Vec<i64>) -> Result<Vec<i64>, String> {
+    state.missing(&comics)
+}
+
+/// Pide el archivo, o la carpeta de imágenes, de un cómic perdido. Devuelve `None` si se
+/// cancela el diálogo.
+#[tauri::command(async)]
+pub fn locate_comic(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<Option<Located>, String> {
+    let lost = state.comic(id)?.path;
+    let dialog = app.dialog().file().set_title("Localizar el cómic");
+    let chosen = if ComicFormat::from_path(&lost).is_some() {
+        dialog
+            .add_filter("Cómics", COMIC_EXTENSIONS)
+            .blocking_pick_file()
+    } else {
+        dialog.blocking_pick_folder()
+    };
+    let Some(chosen) = chosen else {
+        return Ok(None);
+    };
+    state.locate(id, &into_path(chosen)?).map(Some)
+}
+
+/// Acepta el archivo elegido aunque su contenido no sea el que se conocía.
+#[tauri::command(async)]
+pub fn use_located_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    state.use_located(id)
+}
+
 /// Quita la ficha y el progreso. El archivo del cómic no se toca.
 #[tauri::command(async)]
 pub fn remove_comic(state: State<'_, AppState>, id: i64) -> Result<(), String> {
@@ -297,10 +335,7 @@ pub fn import_files(
         .dialog()
         .file()
         .set_title("Importar cómics")
-        .add_filter(
-            "Cómics",
-            &["cbz", "zip", "cbr", "rar", "cbt", "cb7", "7z", "pdf"],
-        )
+        .add_filter("Cómics", COMIC_EXTENSIONS)
         .blocking_pick_files()
     else {
         return Ok(None);
@@ -388,6 +423,7 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     Ok(OpenedComic {
         id: book.id,
         comic_id: book.comic_id.as_ref().ok().copied(),
+        added: book.added,
         title: book.title.clone(),
         page_count: book.page_count,
         start_page: book.start_page,

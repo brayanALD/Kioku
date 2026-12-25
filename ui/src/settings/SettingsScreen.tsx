@@ -1,12 +1,12 @@
-import { ArrowLeft, BookOpen, FileText, Keyboard, LibraryBig, Monitor, Palette, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, BookOpen, FileText, Keyboard, LibraryBig, Monitor, Palette, Undo2, type LucideIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Choice } from "../controls/Choice";
 import { Slider } from "../controls/Slider";
 import { engine, type SavedLayout } from "../engine";
 import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
-import { useSteps } from "../navigation/inputs";
+import { isTyping, useSteps } from "../navigation/inputs";
 import { FITS, useFit, usePageTransition, usePreference } from "../preferences";
 import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
@@ -15,7 +15,8 @@ import { Appearance } from "./Appearance";
 import { BookSection } from "./BookSection";
 import { ScreenSection } from "./ScreenSection";
 import { DIM, type ReaderSettings, type Settings } from "./settings";
-import { previewSettings, saveSettings, useSettings } from "./store";
+import { saveSettings, useSettings } from "./store";
+import { difference, nothingToUndo, remember, takeBack, type Undo } from "./undo";
 
 type Section = "appearance" | "library" | "reading" | "book" | "screen" | "shortcuts";
 
@@ -28,30 +29,42 @@ const SECTIONS: readonly (readonly [Section, string, LucideIcon])[] = [
   ["shortcuts", "Atajos", Keyboard],
 ];
 
-/** Configuración de Kioku. La apariencia se ve antes de aplicarla. */
+/** Configuración de Kioku. Todo se aplica y se guarda al momento, y se puede deshacer. */
 export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const saved = useSettings();
-  const [draft, setDraft] = useState<Settings>(saved);
   const [section, setSection] = useState<Section>("appearance");
-  const [leaving, setLeaving] = useState(false);
-  const changed = JSON.stringify(draft) !== JSON.stringify(saved);
+  const [undo, setUndo] = useState<Undo<Settings>>(nothingToUndo);
+  useSteps({ onStep: (step) => step < 0 && onClose(), onEscape: onClose });
 
-  useEffect(() => previewSettings(draft), [draft]);
-  useEffect(() => () => previewSettings(null), []);
-
-  /** Guarda al momento lo que no necesita vista previa, sin aplicar la apariencia pendiente. */
   function change(part: Partial<Settings>) {
-    saveSettings({ ...saved, ...part });
-    setDraft((current) => ({ ...current, ...part }));
+    const next = { ...saved, ...part };
+    const what = difference(saved, next);
+    if (what === "") return;
+    setUndo(remember(undo, saved, what, performance.now()));
+    saveSettings(next);
   }
 
-  const leave = () => (changed ? setLeaving(true) : onClose());
-  useSteps({ onStep: (step) => step < 0 && leave(), onEscape: leave });
+  function goBack() {
+    const last = takeBack(undo);
+    if (!last) return;
+    setUndo(last.undo);
+    saveSettings(last.value);
+  }
+  const onUndoKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!event.ctrlKey || event.shiftKey || event.key.toLowerCase() !== "z" || isTyping(event.target)) return;
+    event.preventDefault();
+    goBack();
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onUndoKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   return (
     <div className="settings">
       <nav className="sidebar surface" aria-label="Configuración">
-        <button className="nav-item" onClick={leave}>
+        <button className="nav-item" onClick={onClose}>
           <ArrowLeft />
           <strong>Biblioteca</strong>
         </button>
@@ -69,43 +82,16 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
+        <div className="sidebar-foot">
+          <p>Los cambios se guardan al momento.</p>
+          <button className="button" disabled={undo.steps.length === 0} title="Deshacer (Ctrl + Z)" onClick={goBack}>
+            <Undo2 />
+            Deshacer
+          </button>
+        </div>
       </nav>
       <main className="settings-main">
-        {leaving && changed && (
-          <div className="notice" role="alert">
-            <p>Tienes cambios de apariencia sin aplicar.</p>
-            <div className="dialog-actions">
-              <button className="button" onClick={onClose}>
-                Descartar
-              </button>
-              <button
-                className="button primary"
-                autoFocus
-                onClick={() => {
-                  saveSettings(draft);
-                  onClose();
-                }}
-              >
-                Aplicar
-              </button>
-            </div>
-          </div>
-        )}
-        {section === "appearance" && (
-          <Appearance
-            draft={draft}
-            changed={changed}
-            onChange={setDraft}
-            onApply={() => {
-              saveSettings(draft);
-              setLeaving(false);
-            }}
-            onDiscard={() => {
-              setDraft(saved);
-              setLeaving(false);
-            }}
-          />
-        )}
+        {section === "appearance" && <Appearance settings={saved} onChange={change} />}
         {section === "library" && <LibrarySection />}
         {section === "reading" && <Reading reader={saved.reader} onChange={(reader) => change({ reader })} />}
         {section === "book" && <BookSection look={saved.book} onChange={(book) => change({ book })} />}
