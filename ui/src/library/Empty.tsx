@@ -1,4 +1,4 @@
-import { FilterX, LibraryBig } from "lucide-react";
+import { BookCopy, FilterX, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "../Logo";
 import type { Place } from "./places";
@@ -14,17 +14,18 @@ interface Props {
   everywhere: number;
   onEverywhere: () => void;
   onUnfilter: () => void;
+  onClearSearch: () => void;
 }
 
 /** Explica por qué no se ve nada y qué se puede hacer. */
 export function EmptyPlace(props: Props) {
-  const { place, name, query, filtered, nothingLost, everywhere, onEverywhere, onUnfilter } = props;
+  const { place, name, query, filtered, nothingLost, everywhere, onEverywhere, onUnfilter, onClearSearch } = props;
   if (nothingLost) {
     return (
       <Empty title="No falta ningún cómic">
         <p>Todos están en su sitio, según la última revisión.</p>
         <button className="button primary" onClick={onUnfilter}>
-          <LibraryBig />
+          <BookCopy />
           Ver la biblioteca
         </button>
       </Empty>
@@ -41,8 +42,14 @@ export function EmptyPlace(props: Props) {
         <div className="empty-actions">
           {everywhere > 0 && (
             <button className="button primary" onClick={onEverywhere}>
-              <LibraryBig />
+              <BookCopy />
               Ver {everywhere === 1 ? "el único" : `los ${everywhere}`} de toda la biblioteca
+            </button>
+          )}
+          {query !== "" && (
+            <button className="button" onClick={onClearSearch}>
+              <X />
+              Borrar la búsqueda
             </button>
           )}
           {filtered && (

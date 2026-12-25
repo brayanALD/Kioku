@@ -64,7 +64,8 @@ export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
             <input
               ref={tools.searchBox}
               type="search"
-              placeholder="Buscar (Ctrl+F)"
+              placeholder="Buscar"
+              title="Buscar (Ctrl + F)"
               aria-label={`Buscar en ${title}`}
               value={tools.query}
               onChange={(event) => tools.onQuery(event.target.value)}
@@ -75,6 +76,7 @@ export function Toolbar({ title, parent, canStep, onStep, tools }: Props) {
                 else event.currentTarget.blur();
               }}
             />
+            {tools.query === "" && <kbd aria-hidden="true">Ctrl + F</kbd>}
           </label>
           <Choice label="Vista" value={tools.view} options={VIEW_OPTIONS} onChange={tools.onView} />
           {tools.onOrganize && (

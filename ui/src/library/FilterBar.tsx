@@ -1,5 +1,6 @@
 import { ListChecks, SlidersHorizontal, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { moveFocus, useInsideWindow } from "../controls/popup";
 import type { Comic } from "../engine";
 import {
   activeFilters,
@@ -105,6 +106,8 @@ function FilterPanel({ comics, filters, membership, onChange, count }: PanelProp
   const [open, setOpen] = useState(false);
   const [criterion, setCriterion] = useState<Criterion>("format");
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useInsideWindow(panel, open);
 
   useEffect(() => {
     if (!open) return;
@@ -147,8 +150,8 @@ function FilterPanel({ comics, filters, membership, onChange, count }: PanelProp
         {count > 0 && <small className="chip-count">{count}</small>}
       </button>
       {open && (
-        <div className="filter-panel" role="dialog" aria-label="Más filtros">
-          <div className="filter-criteria" role="group" aria-label="Criterio">
+        <div ref={panel} className="filter-panel" role="dialog" aria-label="Más filtros">
+          <div className="filter-criteria" role="group" aria-label="Criterio" onKeyDown={moveFocus}>
             {available.map((name) => (
               <button key={name} aria-pressed={name === current} onClick={() => setCriterion(name)}>
                 {CRITERION_NAMES[name]}

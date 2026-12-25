@@ -6,6 +6,7 @@ import "./styles/themes.css";
 import "./styles/base.css";
 import "./styles/controls.css";
 import "./styles/library.css";
+import "./styles/comics.css";
 import "./styles/bento.css";
 import "./styles/shelf.css";
 import "./styles/settings.css";

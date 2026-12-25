@@ -18,7 +18,6 @@ import {
   StretchHorizontal,
   StretchVertical,
   Trash2,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -86,7 +85,7 @@ export function OrganizerPanel({ layouts, shelf, onAdd, onClose, onError }: Pane
           ))}
           {deleting && name !== undefined ? (
             <div className="organizer-confirm" role="alert">
-              <p>¿Borrar "{name}"? Tus cómics no cambian.</p>
+              <p>¿Eliminar «{name}»? Tus cómics no cambian.</p>
               <button
                 className="button danger"
                 onClick={() => {
@@ -94,7 +93,7 @@ export function OrganizerPanel({ layouts, shelf, onAdd, onClose, onError }: Pane
                   layouts.remove().catch(onError);
                 }}
               >
-                Borrar
+                Eliminar
               </button>
               <button className="button" autoFocus onClick={() => setDeleting(false)}>
                 Cancelar
@@ -118,8 +117,8 @@ export function OrganizerPanel({ layouts, shelf, onAdd, onClose, onError }: Pane
                   </button>
                   <button
                     className="button icon-only"
-                    aria-label="Borrar distribución"
-                    title="Borrar distribución"
+                    aria-label="Eliminar distribución"
+                    title="Eliminar distribución"
                     onClick={() => setDeleting(true)}
                   >
                     <Trash2 />
@@ -335,15 +334,15 @@ export function TileToolbar({ layouts, selected, onRemoved }: ToolbarProps) {
       </button>
       <button
         className="button icon-only"
-        aria-label="Quitar"
-        title={placed ? "Quitar" : "Quitar (forma parte del resto de la biblioteca)"}
+        aria-label="Quitar la tarjeta"
+        title={placed ? "Quitar la tarjeta" : "Quitar la tarjeta (forma parte del resto de la biblioteca)"}
         disabled={!placed}
         onClick={() => {
           change((tiles) => removeTile(tiles, tile.target));
           onRemoved();
         }}
       >
-        <X />
+        <Trash2 />
       </button>
     </div>
   );

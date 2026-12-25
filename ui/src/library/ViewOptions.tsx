@@ -1,5 +1,6 @@
-import { LibraryBig, Pencil, Trash2 } from "lucide-react";
+import { BookCopy, Pencil, Trash2 } from "lucide-react";
 import { Choice } from "../controls/Choice";
+import { Select } from "../controls/Select";
 import { COVER_SIZE } from "../preferences";
 import type { Order } from "./collection";
 import type { Suggestion } from "./search";
@@ -46,31 +47,20 @@ export function ViewOptions(props: Props) {
           {results.text}
         </p>
       )}
-      {everywhere > 0 && (
-        <button className="chip" onClick={onEverywhere}>
-          <LibraryBig />
-          Ver los {everywhere} de toda la biblioteca
-        </button>
-      )}
-      {suggestions.map((suggestion) => (
-        <button
-          key={`${suggestion.criterion}-${suggestion.key}`}
-          className="chip"
-          title={`Filtrar por ${suggestion.label}`}
-          onClick={() => onSuggestion(suggestion)}
-        >
-          <span className="chip-name">{suggestion.label}</span> <small>{suggestion.count}</small>
-        </button>
-      ))}
       {collection && (
         <>
-          <button className="chip" onClick={collection.onRename}>
+          <button className="chip" aria-label="Renombrar la colección" title="Renombrar la colección" onClick={collection.onRename}>
             <Pencil />
-            Renombrar
+            <span className="chip-name">Renombrar</span>
           </button>
-          <button className="chip" title="Eliminar la colección. Sus cómics se quedan" onClick={collection.onDelete}>
+          <button
+            className="chip"
+            aria-label="Eliminar la colección"
+            title="Eliminar la colección. Sus cómics se quedan"
+            onClick={collection.onDelete}
+          >
             <Trash2 />
-            Eliminar
+            <span className="chip-name">Eliminar</span>
           </button>
         </>
       )}
@@ -79,13 +69,12 @@ export function ViewOptions(props: Props) {
           {standing && <Choice label="Libros" value={standing} options={STANDING_OPTIONS} onChange={onStanding} />}
           {order && (
             <label>
-              <span>Ordenar por</span>
-              <select
-                className="select"
-                aria-label="Ordenar por"
+              <span className="order-label">Ordenar por</span>
+              <Select
+                label="Ordenar por"
                 title={movable ? "Arrastra un cómic a su sitio, o muévelo con Ctrl y las flechas" : undefined}
                 value={order}
-                onChange={(event) => onOrder(event.target.value as Order)}
+                onChange={onOrder}
               >
                 {byHand && <option value="manual">{movable ? "A mano: arrástralos" : "A mano"}</option>}
                 {SORT_OPTIONS.map(([name, text]) => (
@@ -93,7 +82,7 @@ export function ViewOptions(props: Props) {
                     {text}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {size !== null && (
@@ -108,6 +97,26 @@ export function ViewOptions(props: Props) {
               onChange={(event) => onSize(Number(event.target.value))}
             />
           )}
+        </div>
+      )}
+      {(everywhere > 0 || suggestions.length > 0) && (
+        <div className="suggestions" role="group" aria-label="Sugerencias de la búsqueda">
+          {everywhere > 0 && (
+            <button className="chip" onClick={onEverywhere}>
+              <BookCopy />
+              Ver los {everywhere} de toda la biblioteca
+            </button>
+          )}
+          {suggestions.map((suggestion) => (
+            <button
+              key={`${suggestion.criterion}-${suggestion.key}`}
+              className="chip"
+              title={`Filtrar por ${suggestion.label}`}
+              onClick={() => onSuggestion(suggestion)}
+            >
+              <span className="chip-name">{suggestion.label}</span> <small>{suggestion.count}</small>
+            </button>
+          ))}
         </div>
       )}
     </div>

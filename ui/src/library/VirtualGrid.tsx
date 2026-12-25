@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { COVER_SIZE } from "../preferences";
+import { useTextScale } from "../settings/store";
 import { lettersOf, useTyping } from "./letters";
 import { PickBox } from "./PickBox";
 import { moveInGrid, useRoving, type Box } from "./roving";
@@ -12,6 +13,8 @@ export type View = "grid" | "list";
 const GAP = 24;
 const CARD_TEXT_HEIGHT = 74;
 const LIST_ROW_HEIGHT = 88;
+/** Lo que ocupan sobre la primera fila los nombres de las columnas y el margen de la lista. */
+const ABOVE_LIST = 56;
 /** Ancho que cubre bien la portada normal, en píxeles de pantalla. */
 const COVER_PIXELS = 440;
 
@@ -36,6 +39,8 @@ interface Props<T> {
   isSelected?: (item: T) => boolean;
   /** El primer botón lleva `tabIndex`; los demás no reciben el Tab. */
   render: (item: T, slot: Slot) => ReactNode;
+  /** Nombres de las columnas de la lista. */
+  headings: readonly string[];
   view: View;
   /** Ancho mínimo de una portada. */
   size: number;
@@ -53,19 +58,22 @@ interface Props<T> {
 /** Solo crea en pantalla las filas visibles: así miles de cómics no pesan. */
 export function VirtualGrid<T>(props: Props<T>) {
   const { items, itemKey, itemName, itemComics, onOpen, isSelected, render, view, size, picker } = props;
-  const { alphabetical, onMove = null, scrollOffset, restartKey } = props;
+  const { headings, alphabetical, onMove = null, scrollOffset, restartKey } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const { width } = useContentSize(scroller);
+  const textHeight = CARD_TEXT_HEIGHT * useTextScale();
 
   const columns = view === "list" ? 1 : Math.max(1, Math.floor((width + GAP) / (size + GAP)));
   const cardWidth = (width - GAP * (columns - 1)) / columns;
-  const rowHeight = view === "list" ? LIST_ROW_HEIGHT : Math.round(cardWidth * 1.5) + CARD_TEXT_HEIGHT + GAP;
+  const rowHeight = view === "list" ? LIST_ROW_HEIGHT : Math.round(cardWidth * 1.5 + textHeight) + GAP;
 
   const rows = useVirtualizer({
     count: width > 0 ? Math.ceil(items.length / columns) : 0,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
     overscan: 2,
+    // Empuja las filas hacia abajo: sin contarlo, la última quedaría cortada al llegar con el teclado.
+    scrollPaddingEnd: view === "list" ? ABOVE_LIST : 0,
     initialOffset: () => scrollOffset.current,
   });
   useLayoutEffect(() => rows.measure(), [rows, rowHeight]);
@@ -165,6 +173,14 @@ export function VirtualGrid<T>(props: Props<T>) {
           if (restored.current) scrollOffset.current = event.currentTarget.scrollTop;
         }}
       >
+        {view === "list" && (
+          // Cada fila ya dice sus datos con palabras: esto es solo para la vista.
+          <div className="list-headings" aria-hidden="true">
+            {headings.map((name) => (
+              <span key={name}>{name}</span>
+            ))}
+          </div>
+        )}
         <ul
           ref={list}
           className={`comics comics-${view}`}

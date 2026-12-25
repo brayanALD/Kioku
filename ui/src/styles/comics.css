@@ -1,0 +1,454 @@
+/* Cuadrícula y lista de cómics, y sus portadas. */
+.comics-frame {
+  flex: 1;
+  display: flex;
+  gap: 0.25rem;
+  min-height: 0;
+}
+
+/* Iniciales a la derecha de una lista larga. */
+.letters {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* Compensa el margen de la lista. */
+  margin: 0 -10px 0 8px;
+}
+
+.letters button {
+  flex: 0 1 24px;
+  min-height: 0;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.letters button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.letters button:active {
+  color: var(--accent);
+}
+
+@media (max-height: 34rem) {
+  .letters {
+    display: none;
+  }
+}
+
+.comics-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* Deja sitio a las sombras y al contorno de lo elegido. */
+  margin: -8px -12px calc(-1 * var(--gutter));
+  padding: 8px 6px var(--gutter) 12px;
+  overflow-y: scroll;
+}
+
+/* En cristal, los textos pequeños necesitan una superficie detrás. */
+:root[data-theme^="glass"] .comics-scroll {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass);
+}
+
+.comics {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comic {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.comic-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.comic-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.comic-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.comic-status {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cover {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--line);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 22%);
+  transition: transform calc(200ms * var(--pace)), box-shadow calc(200ms * var(--pace));
+}
+
+.cover img,
+.cover .small-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Entera, aunque su proporción no sea la habitual: recortarla se come los títulos. */
+  object-fit: contain;
+}
+
+.comics-grid .comic-open:hover .cover {
+  box-shadow: 0 12px 26px rgb(0 0 0 / 30%);
+  transform: translateY(-3px);
+}
+
+.comics-grid .comic-open:active .cover {
+  box-shadow: 0 3px 8px rgb(0 0 0 / 30%);
+  transform: none;
+}
+
+.comic.selected .cover {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Falta su archivo: la portada se apaga, sin dejar de reconocerse. */
+[data-lost] > :is(img, .small-image) {
+  opacity: 0.4;
+}
+
+.cover-lost {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  padding: 0.5rem;
+  border-radius: 50%;
+  background: rgb(14 14 18 / 86%);
+  color: #fff;
+  translate: -50% -50%;
+}
+
+/* Sin imagen se ve el título: la marca se aparta. */
+.cover-fallback + .cover-lost {
+  top: 28%;
+}
+
+.cover-fallback {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  padding: 0.5rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.cover-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.cover-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent-solid);
+}
+
+.cover .small-image,
+.thumbnail .small-image {
+  /* Manda el hueco disponible, no el tamaño del dibujo. */
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Leído: se reconoce de un vistazo, sin leer el texto. */
+.cover-read {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.875rem;
+  display: grid;
+  padding: 0.3125rem;
+  border-radius: 50%;
+  background: rgb(14 14 18 / 86%);
+  color: #fff;
+}
+
+.cover-read .lucide {
+  stroke-width: 3;
+}
+
+.cover-favorite {
+  position: absolute;
+  bottom: 0.875rem;
+  left: 0.5rem;
+  display: flex;
+  padding: 0.3125rem;
+  border-radius: 9px;
+  background: rgb(14 14 18 / 86%);
+  color: #ffcf4d;
+}
+
+/* Casilla para elegir. Sale al acercarse o mientras se está eligiendo. */
+.pick {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: rgb(14 14 18 / 78%);
+  color: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.pick .lucide {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 3;
+}
+
+:is(.comic, .tile):hover .pick,
+:is(.comic, .tile):focus-within .pick,
+.picking .pick {
+  opacity: 1;
+}
+
+.pick:not([aria-checked="false"]) {
+  border-color: #fff;
+  background: var(--accent-solid);
+  color: #fff;
+  opacity: 1;
+}
+
+.comic[data-picked] .cover,
+.tile[data-picked] .tile-open {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* En la lista va sobre la portada: así no reserva un hueco vacío. */
+.comics-list .pick {
+  top: 50%;
+  left: 24px;
+  translate: -50% -50%;
+}
+
+/* Un grupo se ve como varias portadas apiladas. */
+.comics-grid .group-open .cover {
+  box-shadow: 4px -4px 0 -1px var(--control-bottom), 4px -4px 0 0 var(--control-line),
+    8px -8px 0 -2px var(--control-bottom), 8px -8px 0 -1px var(--control-line);
+}
+
+.comic-details {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  opacity: 0;
+}
+
+.comic:hover .comic-details,
+.comic:focus-within .comic-details {
+  opacity: 1;
+}
+
+.comics-grid .comic-details {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+/* Los mismos anchos en los nombres de las columnas y en cada fila. */
+.comics-scroll {
+  --list-columns: 48px minmax(0, 1fr);
+  --list-button: 5.75rem;
+}
+
+.comics-list .comic {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.comics-list .comic:hover {
+  background: linear-gradient(90deg, transparent, var(--raised) 4rem calc(100% - 4rem), transparent);
+}
+
+.comics-list .comic-open {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--list-columns);
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.comics-list .comic-details {
+  flex: none;
+  width: var(--list-button);
+}
+
+.list-headings,
+.comic-fact {
+  display: none;
+}
+
+@container library (min-width: 52rem) {
+  .comics-scroll:has(.comics-list) {
+    --list-columns: 48px minmax(0, 1fr) 8.5rem 3.75rem 4rem 6.5rem;
+    scroll-padding-top: 36px;
+  }
+
+  .comics-scroll:has(.group-open) {
+    --list-columns: 48px minmax(0, 1fr) 9.5rem 4.5rem;
+    --list-button: -1rem;
+  }
+
+  /* El título tiene la fila para él: cabe en tres renglones. */
+  .comics-list .comic-title {
+    -webkit-line-clamp: 3;
+  }
+
+  .list-headings {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: var(--list-columns);
+    align-items: center;
+    gap: 1rem;
+    height: 36px;
+    padding-right: calc(var(--list-button) + 1rem);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+
+  .list-headings span:first-child {
+    grid-column: 1 / 3;
+  }
+
+  .comics-list .comic-status {
+    display: none;
+  }
+
+  .comic-fact {
+    display: block;
+    overflow: hidden;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .comic-fact.number {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* «hoy» y «ayer» van aquí solos. */
+  .comic-fact::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+/* El cristal deja ver lo que pasa por debajo: aquí hace falta un fondo liso. */
+:root[data-theme^="glass"] .list-headings {
+  margin-inline: -8px;
+  padding-inline-start: 8px;
+  border-radius: 10px;
+  background: var(--control-bottom);
+}
+
+.comic-fact .lucide {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-right: 0.375rem;
+  color: var(--accent);
+  stroke-width: 3;
+  vertical-align: -0.125rem;
+}
+
+.comic-fact .cover-progress {
+  position: static;
+  display: block;
+  width: 7rem;
+  height: 5px;
+  margin-top: 0.3125rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--sunken);
+}
+
+/* A este tamaño taparía la portada, y el estado ya está escrito al lado. */
+.comics-list .cover-read {
+  display: none;
+}
+
+.comics-list .cover {
+  width: 48px;
+  border-radius: 8px;
+}
+
+.comics-list .cover-favorite {
+  bottom: 8px;
+  left: 2px;
+  padding: 2px;
+}

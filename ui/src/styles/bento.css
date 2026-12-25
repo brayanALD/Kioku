@@ -146,6 +146,22 @@
   flex: 1;
 }
 
+/* En una tarjeta estrecha, antes que partir una palabra, se escribe más pequeña. */
+@container (max-width: 12rem) {
+  .tile-medium .tile-open {
+    gap: 0.625rem;
+    padding: 8px;
+  }
+
+  .tile-medium .tile-title {
+    font-size: 0.8125rem;
+  }
+
+  .tile-medium .tile-note {
+    font-size: 0.75rem;
+  }
+}
+
 .tile-portrait .tile-open {
   flex-direction: column;
 }

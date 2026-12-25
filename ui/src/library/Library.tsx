@@ -21,7 +21,7 @@ import { ImportStatus } from "./ImportStatus";
 import { LostComic, LostComics } from "./LostComic";
 import { NameDialog } from "./NameDialog";
 import { moveBefore } from "./order";
-import { comicsIn, FIELDS, groupBy, placeKey, type Place } from "./places";
+import { comicsIn, FIELDS, groupBy, placeKey, type Field, type Place } from "./places";
 import { useSelection } from "./selection";
 import { SelectionBar } from "./SelectionBar";
 import { shelfGroups } from "./shelf/groups";
@@ -404,7 +404,7 @@ export function Library(props: Props) {
         )}
         {deleting && collection && (
           <div className="notice error" role="alert">
-            <p>¿Eliminar la colección "{collection.name}"? Sus cómics seguirán en la biblioteca.</p>
+            <p>¿Eliminar la colección «{collection.name}»? Sus cómics seguirán en la biblioteca.</p>
             <button
               className="button danger"
               onClick={() => {
@@ -462,7 +462,7 @@ export function Library(props: Props) {
               />
             )}
             <ViewOptions
-              results={onBoard ? null : { text: describeResults(count, showGroups), corrected, query: query.trim() }}
+              results={onBoard ? null : { text: describeResults(count, place), corrected, query: query.trim() }}
               suggestions={suggestions}
               onSuggestion={({ criterion, key: value }) =>
                 navigation.refine({ query: "", filters: toggleFilter(filters, criterion, value) })
@@ -493,6 +493,10 @@ export function Library(props: Props) {
                 everywhere={place.kind === "all" ? 0 : everywhere}
                 onEverywhere={seeEverywhere}
                 onUnfilter={() => navigation.refine({ filters: NO_FILTERS })}
+                onClearSearch={() => {
+                  navigation.refine({ query: "" });
+                  searchBox.current?.focus();
+                }}
               />
             ) : view === "bento" ? (
               bento
@@ -585,11 +589,18 @@ const NO_COMICS: Comic[] = [];
 const NO_IDS: number[] = [];
 const ids = (comics: Comic[]) => comics.map((comic) => comic.id);
 
-function describeResults(count: number, groups: boolean): string {
+function describeResults(count: number, place: Place): string {
   if (count === 0) return "";
-  if (groups) return "";
-  return count === 1 ? "1 cómic" : `${count} cómics`;
+  const [one, many] = place.kind === "groups" ? FIELD_COUNTS[place.field] : ["cómic", "cómics"];
+  return `${count} ${count === 1 ? one : many}`;
 }
+
+const FIELD_COUNTS: Record<Field, readonly [one: string, many: string]> = {
+  series: ["serie", "series"],
+  author: ["autor", "autores"],
+  publisher: ["editorial", "editoriales"],
+  genre: ["género", "géneros"],
+};
 
 /** Secciones de la barra lateral. Autores y similares solo salen si hay alguno. */
 function sections(comics: Comic[]): NavEntry[] {

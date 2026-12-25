@@ -1,7 +1,9 @@
+import { Check } from "lucide-react";
 import type { RefObject } from "react";
 import type { Comic } from "../engine";
-import { isFinished, readingDay, readingStatus } from "./collection";
-import { Cover } from "./Cover";
+import { isFinished, isUnderway, partRead, readingDay, readingStatus, stateOf } from "./collection";
+import { Cover, ProgressBar } from "./Cover";
+import { formatOf } from "./filters";
 import type { Group } from "./places";
 import type { Picker } from "./selection";
 import type { Reorder } from "./useReorder";
@@ -30,11 +32,13 @@ interface ComicListProps extends ListProps {
 const comicId = (comic: Comic) => comic.id;
 const comicIds = (comic: Comic) => [comic.id];
 const comicTitle = (comic: Comic) => comic.title;
+const COMIC_COLUMNS = ["Título", "Estado", "Páginas", "Formato", "Última lectura"];
 
 export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...list }: ComicListProps) {
   return (
     <VirtualGrid
       {...list}
+      headings={COMIC_COLUMNS}
       items={comics}
       itemKey={comicId}
       itemName={comicTitle}
@@ -62,6 +66,7 @@ export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...l
                 <span className="comic-title">{comic.title}</span>
                 <span className="comic-status">{[readingStatus(comic), day].filter(Boolean).join(" · ")}</span>
               </span>
+              {list.view === "list" && <ComicFacts comic={comic} />}
             </button>
             {pick}
             <button
@@ -77,6 +82,25 @@ export function ComicList({ comics, showDay, selectedId, onOpen, onDetails, ...l
         );
       }}
     />
+  );
+}
+
+/** Columnas de la lista. Con poco sitio las sustituye el renglón que va bajo el título. */
+function ComicFacts({ comic }: { comic: Comic }) {
+  const part = partRead(comic);
+  return (
+    <>
+      <span className="comic-fact state">
+        {isFinished(comic) && !isUnderway(comic) && !comic.lost && <Check />}
+        {stateOf(comic)}
+        {part !== null && <ProgressBar part={part} />}
+      </span>
+      <span className="comic-fact number">
+        {comic.pageCount} <span className="spoken">páginas</span>
+      </span>
+      <span className="comic-fact">{formatOf(comic)}</span>
+      <span className="comic-fact">{readingDay(comic)}</span>
+    </>
   );
 }
 
@@ -96,6 +120,7 @@ interface GroupListProps extends ListProps {
 }
 
 const groupName = (group: Group) => group.name;
+const GROUP_COLUMNS = ["Nombre", "Leídos", "Cómics"];
 const groupIds = (group: Group) => group.comics.map((comic) => comic.id);
 
 /** Series, autores, editoriales o géneros, con la portada de lo próximo por leer. */
@@ -103,6 +128,7 @@ export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
   return (
     <VirtualGrid
       {...list}
+      headings={GROUP_COLUMNS}
       items={groups}
       itemKey={groupName}
       itemName={groupName}
@@ -111,6 +137,7 @@ export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
       onOpen={({ name }) => onOpen(name)}
       render={({ name, comics }, { tabIndex, large, onPress, onKeyDown, pick }) => {
         const next = nextIn(comics);
+        const read = comics.filter(isFinished).length;
         return (
           <>
             <button
@@ -125,6 +152,19 @@ export function GroupList({ groups, onOpen, ...list }: GroupListProps) {
                 <span className="comic-title">{name}</span>
                 <span className="comic-status">{groupStatus(comics)}</span>
               </span>
+              {list.view === "list" && (
+                <>
+                  <span className="comic-fact state">
+                    {read === comics.length && <Check />}
+                    {read === 0 ? "Ninguno" : read === comics.length ? "Todos" : `${read} de ${comics.length}`}{" "}
+                    <span className="spoken">leídos</span>
+                    {read > 0 && read < comics.length && <ProgressBar part={read / comics.length} />}
+                  </span>
+                  <span className="comic-fact number">
+                    {comics.length} <span className="spoken">cómics</span>
+                  </span>
+                </>
+              )}
             </button>
             {pick}
           </>

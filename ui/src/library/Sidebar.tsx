@@ -1,9 +1,9 @@
 import {
+  BookCopy,
   Building2,
   Clock,
   Folder,
   Layers,
-  LibraryBig,
   PenTool,
   Maximize,
   Minimize,
@@ -56,7 +56,7 @@ interface Props {
 
 function iconOf(place: Place): LucideIcon {
   if (place.kind === "groups" || place.kind === "group") return FIELD_ICONS[place.field];
-  return { all: LibraryBig, favorites: Star, recent: Clock, collection: Folder }[place.kind];
+  return { all: BookCopy, favorites: Star, recent: Clock, collection: Folder }[place.kind];
 }
 
 export function Sidebar(props: Props) {

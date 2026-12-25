@@ -34,6 +34,16 @@ function progressOf(comic: Comic): string {
   return isUnderway(comic) ? `Leído · releyendo, pág. ${comic.page + 1}` : "Leído";
 }
 
+/** Estado sin las páginas, donde ya tienen su propia columna. */
+export function stateOf(comic: Comic): string {
+  if (comic.lost) return "Falta su archivo";
+  if (isUnderway(comic)) return `${comic.finished ? "Releyendo, pág." : "Página"} ${comic.page + 1}`;
+  return comic.finished ? "Leído" : "Sin leer";
+}
+
+/** Parte leída, de 0 a 1, de un cómic a medias; `null` en los demás. */
+export const partRead = (comic: Comic): number | null => (isUnderway(comic) ? comic.page / comic.pageCount : null);
+
 const dayFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric" });
 
 /** Día de la última lectura: "hoy", "ayer" o la fecha. */

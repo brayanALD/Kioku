@@ -1,8 +1,8 @@
-import { FileX, Star } from "lucide-react";
+import { Check, FileX, Star } from "lucide-react";
 import { useState } from "react";
 import { coverUrl, type Comic } from "../engine";
 import { LARGE_WIDTH, SmallImage } from "../SmallImage";
-import { isFinished } from "./collection";
+import { isFinished, partRead } from "./collection";
 
 interface Props {
   comic: Comic;
@@ -31,13 +31,20 @@ export function useCoverRatio(id: number) {
   return [ratio, onSize] as const;
 }
 
+/** Cuánto se lleva leído. El texto de al lado ya lo dice. */
+export const ProgressBar = ({ part }: { part: number }) => (
+  <span className="cover-progress" aria-hidden="true">
+    <span style={{ width: `${part * 100}%` }} />
+  </span>
+);
+
 /** Portada con avance de lectura. Si no se puede crear, muestra el título. */
 export function Cover({ comic, plain = false, large = false, fitted = false }: Props) {
   const [ratio, onSize] = useCoverRatio(comic.id);
   // Se recuerda la ruta: si el archivo reaparece en otra, se vuelve a intentar.
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const failed = failedPath === comic.path;
-  const progress = isFinished(comic) ? 1 : comic.page / comic.pageCount;
+  const part = plain ? null : partRead(comic);
   return (
     <span className="cover" data-cover={comic.id} data-lost={comic.lost || undefined} style={fitted && ratio ? { aspectRatio: ratio } : undefined}>
       {failed ? (
@@ -61,11 +68,12 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
           <Star fill="currentColor" />
         </span>
       )}
-      {!plain && comic.readOrder !== null && (
-        <span className="cover-progress" aria-hidden="true">
-          <span style={{ width: `${progress * 100}%` }} />
+      {!plain && isFinished(comic) && (
+        <span className="cover-read" title="Leído">
+          <Check />
         </span>
       )}
+      {part !== null && <ProgressBar part={part} />}
     </span>
   );
 }
