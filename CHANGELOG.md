@@ -2,7 +2,10 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
-## Sin publicar
+## 0.11.0
+
+La primera vez que se abre actualiza la biblioteca y deja al lado una copia de la anterior. La 0.10.0
+no puede abrir la ya actualizada.
 
 - Cada cómic conserva su propio sentido de lectura: un manga ya no cambia a los demás de su
   carpeta. Se puede aplicar a toda la serie a petición.
