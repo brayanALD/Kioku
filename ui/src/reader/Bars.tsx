@@ -30,6 +30,8 @@ import { Switch } from "../controls/Switch";
 import type { PageView } from "../engine";
 import type { Neighbours, Volume } from "../library/series";
 import { FITS, type Fit } from "../preferences";
+import { LIGHT_OPTIONS } from "./book/BookControls";
+import type { Light } from "./book/look";
 import { FIT_NAMES, STRIP_FIT_NAMES, VIEW_NAMES } from "./names";
 import type { PanelTab } from "./Panel";
 import { Scrubber } from "./Scrubber";
@@ -84,6 +86,8 @@ interface Props {
   onFit: (fit: Fit) => void;
   stripFit: StripFit;
   onStripFit: (fit: StripFit) => void;
+  light: Light;
+  onLight: (light: Light) => void;
   zoom: number;
   onZoom: (factor: number) => void;
   onZoomReset: () => void;
@@ -164,6 +168,20 @@ export function Bars(props: Props) {
                 label: STRIP_FIT_NAMES[option],
                 checked: option === props.stripFit,
                 onSelect: () => props.onStripFit(option),
+              }))}
+            />
+          )}
+          {view === "book" && (
+            <Menu
+              className="bar-fit"
+              icon={LIGHT_OPTIONS.find(([light]) => light === props.light)?.[2]}
+              label={LIGHT_OPTIONS.find(([light]) => light === props.light)?.[1] ?? ""}
+              title="Luz"
+              items={LIGHT_OPTIONS.map(([light, name, icon]) => ({
+                icon,
+                label: name,
+                checked: light === props.light,
+                onSelect: () => props.onLight(light),
               }))}
             />
           )}

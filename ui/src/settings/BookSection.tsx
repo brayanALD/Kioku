@@ -9,6 +9,9 @@ import { loadSample, SAMPLE_PAGES } from "./samplePages";
 const SPREADS = Array.from({ length: SAMPLE_PAGES / 2 }, (_, index) => [index * 2, index * 2 + 1]);
 const SIZES = Array.from({ length: SAMPLE_PAGES }, () => [800, 1200] as [number, number]);
 
+/** Tela granate, a juego con las páginas de muestra. */
+const COVER = [0.42, 0.14, 0.16] as const;
+
 interface Props {
   look: BookLook;
   onChange: (look: BookLook) => void;
@@ -39,6 +42,7 @@ export function BookSection({ look, onChange }: Props) {
               sizes={SIZES}
               rightToLeft={false}
               look={look}
+              cover={COVER}
               animated={animated}
               lively={motionAllowed()}
               zoom={1}

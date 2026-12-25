@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
 import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView, type Progress } from "../engine";
+import type { Rect } from "../flight";
 import type { Neighbours, Volume } from "../library/series";
+import { useCloth } from "../library/shelf/cloth";
 import { isTyping, useSteps } from "../navigation/inputs";
 import { loadPage, type LoadPage } from "../pageImages";
 import { FITS, turnEffect, useFit, usePageTransition, usePreference, type Fit } from "../preferences";
-import { leavesTurn, motionAllowed, saveSettings, useSettings } from "../settings/store";
+import { bookOpens, leavesTurn, motionAllowed, saveSettings, useSettings } from "../settings/store";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
 import { useActivity } from "./activity";
 import { Bars } from "./Bars";
-import { BookView } from "./book/BookView";
+import { BookView, type BookHandle } from "./book/BookView";
+import type { Light } from "./book/look";
 import { canScroll, type Zone } from "./gestures";
 import { useHint } from "./hint";
 import { Loupe } from "./Loupe";
@@ -25,6 +28,7 @@ import type { Spot } from "./strip/layout";
 import { STRIP_FITS, StripView, type Jump, type StripFit } from "./strip/StripView";
 import type { Mark } from "./text";
 import { useTimer } from "./timer";
+import { useCeremony, type Entrance } from "./useCeremony";
 import { useLoupe } from "./useLoupe";
 import { usePanels } from "./usePanels";
 import { useTextSearch } from "./useTextSearch";
@@ -45,7 +49,14 @@ interface Props {
   /** Se abrió desde Windows y no estaba en la biblioteca. `stays`: se queda en ella. */
   guest: { stays: boolean } | null;
   onGuest: (stays: boolean) => void;
-  onClose: () => void;
+  /** `null` si aparece ya abierto. */
+  entrance: Entrance | null;
+  /** El lector ya tapa la biblioteca. */
+  onLanded: () => void;
+  /** La portada está volviendo: el lector se desvanece. */
+  leaving: boolean;
+  /** `exit` es dónde queda la tapa si el libro se ha cerrado. */
+  onClose: (exit: Rect | null) => void;
   /** Cambia a otro tomo sin salir del lector. */
   onVolume: (volume: Comic) => void;
 }
@@ -81,7 +92,7 @@ export function Reader(props: Props) {
   const view: PageView = mode.view === "book" && bookFails ? "double" : mode.view;
   const inStrip = view === "strip";
   const paired = view === "double" || view === "book";
-  const sizes = usePageSizes(comic.id, paired || inStrip);
+  const { sizes, known: sizesKnown } = usePageSizes(comic.id, paired || inStrip);
   const [stripFit, setStripFit] = usePreference<StripFit>("stripFit", STRIP_FITS);
   /** Último sitio de la tira al que se ha pedido ir. */
   const [jump, setJump] = useState<Jump>({ page: comic.startPage, offset: comic.startOffset });
@@ -102,6 +113,9 @@ export function Reader(props: Props) {
     [comic.id, mode.trim],
   );
   const loupe = useLoupe({ stage, zoom, zoomTo, book: view === "book" });
+  const book = useRef<BookHandle>(null);
+  const ceremony = useCeremony(book, { entrance: props.entrance, settled: sizesKnown, onLanded: props.onLanded });
+  const cloth = useCloth(comic.comicId === null ? null : { id: comic.comicId, pageCount: comic.pageCount });
 
   const saver = useMemo(
     () =>
@@ -301,10 +315,21 @@ export function Reader(props: Props) {
     say(next === "edges" ? "Sin distracciones: los controles salen junto a los bordes" : "Controles a la vista");
   }
 
+  const isClosing = useRef(false);
   async function close() {
+    if (isClosing.current) return;
+    isClosing.current = true;
     await save();
-    onClose();
+    // Un libro ampliado no se ve entero: cerrarlo no se entendería.
+    const closes = view === "book" && zoom === 1 && bookOpens(settings.book);
+    if (closes) setPanel(null);
+    onClose(closes ? await ceremony.leave() : null);
     engine.closeComic(comic.id).catch(console.error);
+  }
+
+  function changeLight(light: Light) {
+    if (view !== "book") return say("Las luces son de la vista Libro");
+    saveSettings({ ...settings, book: { ...settings.book, light } });
   }
 
   const forwardSide = mode.rightToLeft && !inStrip ? -1 : 1;
@@ -337,6 +362,13 @@ export function Reader(props: Props) {
     doublePage: () => changeView(view === "double" ? "single" : "double"),
     book: () => changeView(view === "book" ? "double" : "book"),
     strip: () => changeView(inStrip ? "single" : "strip"),
+    lightNeutral: () => changeLight("neutral"),
+    lightDay: () => changeLight("day"),
+    lightNight: () => changeLight("night"),
+    lightLamp: () => changeLight("lamp"),
+    lightOil: () => changeLight("oil"),
+    lightCandle: () => changeLight("candle"),
+    lightFire: () => changeLight("fire"),
     trim: () => changeTrim(!mode.trim),
     goTo: () => setJumping(true),
     direction: () => changeDirection(!mode.rightToLeft),
@@ -436,6 +468,8 @@ export function Reader(props: Props) {
     <main
       className={classes.filter(Boolean).join(" ")}
       data-theme="glass-dark"
+      data-light={view === "book" ? settings.book.light : undefined}
+      data-phase={props.leaving ? "leaving" : ceremony.phase}
       style={{ "--page-light": 1 - settings.reader.dim / 100 } as CSSProperties}
       onMouseMove={(event) => {
         loupe.onPointer({ x: event.clientX, y: event.clientY });
@@ -455,12 +489,15 @@ export function Reader(props: Props) {
       {view === "book" ? (
         <BookView
           ref={stage}
+          handle={book}
+          startsClosed={["flying", "waiting"].includes(ceremony.phase)}
           load={load}
           spreads={spreads}
           position={position}
           sizes={sizes}
           rightToLeft={mode.rightToLeft}
           look={settings.book}
+          cover={cloth}
           animated={leavesTurn(settings.book)}
           lively={motionAllowed()}
           zoom={zoom}
@@ -527,6 +564,8 @@ export function Reader(props: Props) {
           onFit={changeFit}
           stripFit={stripFit}
           onStripFit={changeStripFit}
+          light={settings.book.light}
+          onLight={changeLight}
           zoom={zoom}
           onZoom={freeZoom}
           onZoomReset={endZoom}
@@ -615,13 +654,25 @@ export function Reader(props: Props) {
   );
 }
 
+interface PageSizes {
+  sizes: (PageSize | null)[];
+  /** Ya no van a cambiar. */
+  known: boolean;
+}
+
 /** Tamaños de las páginas; solo se piden si hacen falta para colocarlas. */
-function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
-  const [sizes, setSizes] = useState<(PageSize | null)[]>([]);
+function usePageSizes(openedId: number, needed: boolean): PageSizes {
+  const [found, setFound] = useState<PageSizes>({ sizes: [], known: false });
   useEffect(() => {
     if (!needed) return;
-    // Sin tamaños también se puede leer: solo se emparejan todas las páginas.
-    engine.pageSizes(openedId).then(setSizes, console.error);
+    engine.pageSizes(openedId).then(
+      (sizes) => setFound({ sizes, known: true }),
+      (reason) => {
+        // Sin tamaños también se puede leer: solo se emparejan todas las páginas.
+        console.error(reason);
+        setFound({ sizes: [], known: true });
+      },
+    );
   }, [openedId, needed]);
-  return sizes;
+  return found;
 }

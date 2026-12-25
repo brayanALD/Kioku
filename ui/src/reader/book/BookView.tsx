@@ -1,8 +1,21 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type Ref,
+  type RefObject,
+} from "react";
 import type { PageSize } from "../../engine";
+import type { Rect } from "../../flight";
 import { DRAG_START_PX, pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "../gestures";
 import type { BookLook } from "./look";
 import { openings, usualHeight } from "./pages";
+import type { Color } from "./renderer";
 import { BookStage, type BookState } from "./stage";
 import type { LoadPage } from "../../pageImages";
 
@@ -11,8 +24,22 @@ const USUAL_HEIGHT = 1.5;
 /** Parte del ancho que hay que recorrer para girar una hoja del todo. */
 const DRAG_WIDTH = 0.72;
 
+/** Abrir y cerrar el libro entero. */
+export interface BookHandle {
+  /** Lugar que ocupa cerrado, o `null` si no se puede ver así. */
+  closedRect: () => Rect | null;
+  /** `drawn` avisa de que la tapa ya está dibujada; se abre en cuanto están sus páginas. */
+  open: (drawn: () => void) => void;
+  /** Avisa al terminar, y de si llegó a cerrarse. */
+  close: (done: (closed: boolean) => void) => void;
+  skip: () => void;
+}
+
 interface Props {
   ref: RefObject<HTMLDivElement | null>;
+  handle?: Ref<BookHandle>;
+  /** Empieza cerrado y espera a `open`. */
+  startsClosed?: boolean;
   /** Debe ser siempre la misma función para un mismo cómic. */
   load: LoadPage;
   spreads: readonly (readonly number[])[];
@@ -20,6 +47,8 @@ interface Props {
   sizes: readonly (PageSize | null)[];
   rightToLeft: boolean;
   look: BookLook;
+  /** Color de la tapa. */
+  cover: Color;
   /** Al pasar página, la hoja gira. */
   animated: boolean;
   /** Se permiten animaciones que no dependen de pasar página, como la vela. */
@@ -34,7 +63,8 @@ interface Props {
 
 /** El cómic como un libro abierto. Recibe y avisa de lo mismo que la vista plana. */
 export function BookView(props: Props) {
-  const { ref, load, spreads, position, sizes, rightToLeft, look, animated, lively, zoom, onTurn, onPress, onZoom } = props;
+  const { ref, load, spreads, position, sizes, rightToLeft, look, cover, animated, lively, zoom } = props;
+  const { onTurn, onPress, onZoom } = props;
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<BookStage | null>(null);
   const [ready, setReady] = useState(false);
@@ -42,7 +72,7 @@ export function BookView(props: Props) {
 
   const pages = useMemo(() => openings(spreads, sizes, rightToLeft), [spreads, sizes, rightToLeft]);
   const pageHeight = useMemo(() => usualHeight(sizes) ?? USUAL_HEIGHT, [sizes]);
-  const state: BookState = { openings: pages, position, pageHeight, rightToLeft, look, animated, lively, zoom };
+  const state: BookState = { openings: pages, position, pageHeight, rightToLeft, look, cover, animated, lively, zoom };
   const latest = useRef(state);
   latest.current = state;
   const unavailable = useEffectEvent(props.onUnavailable);
@@ -50,10 +80,12 @@ export function BookView(props: Props) {
   useLayoutEffect(() => {
     if (!host.current || !ref.current) return;
     try {
-      stage.current = new BookStage(host.current, ref.current, load, latest.current, {
+      const events = {
         onReady: setReady,
-        onError: (page) => setFailed((current) => new Set(current).add(page)),
-      });
+        onError: (page: number) => setFailed((current) => new Set(current).add(page)),
+        onUnavailable: () => unavailable(),
+      };
+      stage.current = new BookStage(host.current, ref.current, load, latest.current, events, props.startsClosed);
     } catch (reason) {
       console.warn("No se puede dibujar el libro:", reason);
       unavailable();
@@ -66,8 +98,14 @@ export function BookView(props: Props) {
 
   useLayoutEffect(
     () => stage.current?.update(latest.current),
-    [pages, position, pageHeight, rightToLeft, look, animated, lively, zoom],
+    [pages, position, pageHeight, rightToLeft, look, cover, animated, lively, zoom],
   );
+  useImperativeHandle(props.handle, () => ({
+    closedRect: () => (stage.current?.closes ? stage.current.closedRect() : null),
+    open: (drawn) => (stage.current ? stage.current.open(drawn) : drawn()),
+    close: (done) => (stage.current?.closes ? stage.current.close(done) : done(false)),
+    skip: () => stage.current?.skip(),
+  }));
 
   useWheel(ref, onTurn, onZoom);
   const scroll = useDragScroll();

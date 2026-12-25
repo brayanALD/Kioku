@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { flame } from "./book/look";
+import { glowAt, LIGHTS } from "./book/look";
 import { startMode } from "./mode";
 import { minutesLeft } from "./timer";
 
@@ -31,9 +31,11 @@ test("el temporizador nunca dice cero antes de tiempo", () => {
   expect(minutesLeft(end, end + 99_999)).toBe(0);
 });
 
-test("la llama tiembla poco y no cambia el brillo medio", () => {
-  const values = Array.from({ length: 5000 }, (_, index) => flame(index * 33));
-  expect(Math.min(...values)).toBeGreaterThan(0.88);
-  expect(Math.max(...values)).toBeLessThan(1.12);
-  expect(values.reduce((sum, value) => sum + value, 0) / values.length).toBeCloseTo(1, 2);
+test.each(LIGHTS)("la luz %s se mueve poco y no cambia el brillo medio", (light) => {
+  const values = Array.from({ length: 5000 }, (_, index) => glowAt(light, index * 33));
+  const strengths = values.map(({ strength }) => strength);
+  expect(Math.min(...strengths)).toBeGreaterThan(0.8);
+  expect(Math.max(...strengths)).toBeLessThan(1.2);
+  expect(strengths.reduce((sum, value) => sum + value, 0) / values.length).toBeCloseTo(1, 2);
+  expect(Math.max(...values.flatMap(({ shift }) => shift.map(Math.abs)))).toBeLessThan(0.2);
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { PageSize } from "../../engine";
+import { Detail } from "./detail";
 import { camera, leafReach, mirrored, project, SEGMENTS, sheet, turningSheet, type Profile } from "./geometry";
 import { grain, GRAIN_SIZE } from "./grain";
 import { defaultLook, LOOK_RANGES, parseLook } from "./look";
@@ -208,4 +209,34 @@ test("el aspecto guardado tolera datos dañados", () => {
   });
   const own = { ...initial, light: "candle" as const, shadow: 10, thickness: false };
   expect(parseLook(JSON.parse(JSON.stringify(own)))).toEqual(own);
+  // Así se llamaba la luz de día.
+  expect(parseLook({ ...own, light: "window" }).light).toBe("day");
+});
+
+describe("detalle mientras el libro se mueve", () => {
+  const turn = (ms: number) => Array.from({ length: 40 }, () => ms);
+
+  test("no baja si va fluido ni por un tirón suelto", () => {
+    const detail = new Detail();
+    detail.learn(turn(16.7));
+    detail.learn([...turn(14), 80, 90, 100]);
+    detail.learn([50, 50, 50]);
+    expect(detail.scale).toBe(1);
+  });
+
+  test("baja lo justo hasta que va fluido", () => {
+    const detail = new Detail();
+    detail.learn(turn(40));
+    expect(detail.scale).toBe(0.75);
+    detail.learn(turn(26));
+    expect(detail.scale).toBe(0.56);
+    detail.learn(turn(17));
+    expect(detail.scale).toBe(0.56);
+  });
+
+  test("si bajarlo no sirve de nada, vuelve y no insiste", () => {
+    const detail = new Detail();
+    for (let count = 0; count < 5; count++) detail.learn(turn(33.3));
+    expect(detail.scale).toBe(1);
+  });
 });

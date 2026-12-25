@@ -47,9 +47,13 @@ export function useSettings(): Settings {
 /** Multiplicador de la duración de las animaciones. */
 export const animationPace = () => PACE[current.speed];
 
+const allowed = (choice: BookLook["turning"]) => choice === "on" || (choice === "system" && motionAllowed());
+
 /** Indica si las hojas del libro giran solas al pasar página. */
-export const leavesTurn = ({ turning }: Pick<BookLook, "turning">): boolean =>
-  turning === "on" || (turning === "system" && motionAllowed());
+export const leavesTurn = ({ turning }: Pick<BookLook, "turning">): boolean => allowed(turning);
+
+/** Indica si el libro se abre al entrar y se cierra al salir. */
+export const bookOpens = ({ opening }: Pick<BookLook, "opening">): boolean => allowed(opening);
 
 /** Indica si toca animar, según el ajuste y la preferencia de Windows. */
 export function motionAllowed(): boolean {

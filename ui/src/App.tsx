@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { engine, type Comic, type OpenedComic } from "./engine";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { coverUrl, engine, type Comic, type OpenedComic } from "./engine";
+import { coverAppears, coverInSight, fly, onImpatience, rectOf, type Rect } from "./flight";
 import { Library } from "./library/Library";
 import { neighbours, seriesOf } from "./library/series";
 import { useLibrary } from "./library/useLibrary";
 import { isTyping } from "./navigation/inputs";
 import { useNavigation } from "./navigation/useNavigation";
+import { startMode } from "./reader/mode";
 import { Reader } from "./reader/Reader";
 import { actionFor, keyOf, loadShortcuts } from "./reader/shortcuts";
+import type { Entrance } from "./reader/useCeremony";
 import { SettingsScreen } from "./settings/SettingsScreen";
-import { useSettings } from "./settings/store";
-import { changeScreen, toggled, whenClosed, whenOpened } from "./window/fullscreen";
+import { bookOpens, useSettings } from "./settings/store";
+import { changeScreen, toggled, useScreenMode, whenClosed, whenOpened } from "./window/fullscreen";
 
 const toggleApp = () => changeScreen((mode) => toggled(mode, false)).catch(console.error);
 
@@ -22,24 +25,45 @@ export function App() {
   const [lost, setLost] = useState<number | null>(null);
   /** Cómic abierto desde Windows que no estaba en la biblioteca, y si se queda en ella. */
   const [guest, setGuest] = useState<{ id: number; stays: boolean } | null>(null);
+  const [entrance, setEntrance] = useState<Entrance | null>(null);
+  /**
+   * La biblioteca sigue detrás del lector mientras la portada va (`in`), mientras se prepara
+   * para recibirla (`waiting`) y mientras vuelve (`out`).
+   */
+  const [passing, setPassing] = useState<"in" | "waiting" | "out" | null>(null);
   const busy = useRef(false);
   const library = useLibrary();
   const navigation = useNavigation();
 
-  const { reader } = useSettings();
+  const { reader, book } = useSettings();
+  const screenMode = useScreenMode();
 
   const report = (reason: unknown) => setError(String(reason));
 
-  /** Abre un cómic y lo muestra. Devuelve `null` si no se pudo o no había nada que abrir. */
-  const open = useCallback(async (request: () => Promise<OpenedComic | null>, id?: number) => {
+  /** Muestra un cómic. Si se ve como un libro, primero aparece cerrado. */
+  function enter(comic: OpenedComic, home: HTMLElement | null) {
+    const staged = startMode(comic.mode, reader, comic.strip).view === "book" && bookOpens(book);
+    // Si la ventana va a cambiar de tamaño, la portada llegaría a otro sitio.
+    const travels = home !== null && whenOpened(screenMode, reader.fullscreen) === screenMode;
+    setEntrance(staged ? { cover: coverUrl(comic.comicId ?? 0), home: travels ? home : null } : null);
+    setPassing(staged && travels ? "in" : null);
+    setOpened(comic);
+  }
+
+  /**
+   * Abre un cómic y lo muestra. Devuelve `null` si no se pudo o no había nada que abrir.
+   * `show` sustituye a la entrada normal, por ejemplo al cambiar de tomo.
+   */
+  async function open(request: () => Promise<OpenedComic | null>, id?: number, show = enter) {
     if (busy.current) return null;
     busy.current = true;
+    const home = id === undefined ? null : coverInSight(id);
     setOpening(true);
     setError(null);
     setLost(null);
     try {
       const comic = await request();
-      if (comic) setOpened(comic);
+      if (comic) show(comic, home);
       return comic;
     } catch (reason) {
       const missing = id === undefined ? [] : await engine.missingComics([id]).catch(() => []);
@@ -52,7 +76,7 @@ export function App() {
       busy.current = false;
       setOpening(false);
     }
-  }, []);
+  }
 
   const read = async (id: number) => {
     if (await open(() => engine.openComic(id), id)) navigation.opened(id);
@@ -95,23 +119,46 @@ export function App() {
       const comic = await engine.openComic(volume.id);
       return backwards ? { ...comic, startPage: comic.pageCount - 1 } : comic;
     };
-    if (await open(request)) navigation.changedComic(volume.id);
+    // Quien pasa de un tomo a otro sigue leyendo: no hay portada que vuelva a abrirse.
+    const goOn = (comic: OpenedComic) => {
+      setEntrance(null);
+      setOpened(comic);
+    };
+    if (await open(request, undefined, goOn)) navigation.changedComic(volume.id);
   }
 
-  function closeReader() {
+  /** La portada vuelve a su sitio de la biblioteca, si ese sitio está a la vista. */
+  async function flyHome(id: number, exit: Rect) {
+    setPassing("waiting");
+    await refresh();
+    const home = await coverAppears(id);
+    if (!home) return;
+    const flight = fly(coverUrl(id), exit, rectOf(home), home);
+    const calm = onImpatience(flight.skip);
+    setPassing("out");
+    await flight.landed;
+    calm();
+    flight.remove();
+  }
+
+  async function closeReader(exit: Rect | null) {
+    const stays = !guest || guest.stays;
+    // Al salir de la pantalla completa, la biblioteca cambia de tamaño y con ella su sitio.
+    if (exit && current !== null && stays && whenClosed(screenMode) === screenMode) await flyHome(current, exit);
+    setPassing(null);
     setOpened(null);
-    if (guest && !guest.stays) void library.change(engine.removeComics([guest.id]));
+    if (guest && !stays) void library.change(engine.removeComics([guest.id]));
     setGuest(null);
     if (navigation.reading) navigation.move(-1);
   }
 
   const reading = opened !== null;
-  const enter = useEffectEvent(() =>
+  const fillScreen = useEffectEvent(() =>
     changeScreen((mode) => whenOpened(mode, reader.fullscreen), reader.screen).catch(report),
   );
   useEffect(() => {
     if (!reading) return;
-    enter();
+    fillScreen();
     return () => void changeScreen(whenClosed).catch(console.error);
   }, [reading]);
 
@@ -129,47 +176,48 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [reading]);
 
-  if (opened) {
-    return (
-      <Reader
-        key={opened.id}
-        comic={opened}
-        volumes={volumes}
-        series={series}
-        error={error}
-        guest={guest?.id === opened.comicId ? guest : null}
-        onGuest={(stays) => setGuest(guest && { ...guest, stays })}
-        onClose={closeReader}
-        onVolume={(volume) => void changeVolume(volume)}
-      />
-    );
-  }
-  if (configuring) {
-    return (
-      <>
-        <div className="backdrop" aria-hidden="true" />
-        <SettingsScreen onClose={() => setConfiguring(false)} />
-      </>
-    );
-  }
   return (
     <>
-      <div className="backdrop" aria-hidden="true" />
-      <Library
-        data={library}
-        navigation={navigation}
-        openError={error}
-        lost={lost}
-        onDismissError={() => {
-          setError(null);
-          setLost(null);
-        }}
-        onOpen={(id) => void read(id)}
-        onStep={(by) => void step(by)}
-        onSettings={() => setConfiguring(true)}
-        onFullscreen={toggleApp}
-      />
-      {opening && (
+      {(!opened || passing !== null) && (
+        <div className="behind" inert={opened !== null}>
+          <div className="backdrop" aria-hidden="true" />
+          {configuring ? (
+            <SettingsScreen onClose={() => setConfiguring(false)} />
+          ) : (
+            <Library
+              data={library}
+              navigation={navigation}
+              openError={error}
+              lost={lost}
+              onDismissError={() => {
+                setError(null);
+                setLost(null);
+              }}
+              onOpen={(id) => void read(id)}
+              onStep={(by) => void step(by)}
+              onSettings={() => setConfiguring(true)}
+              onFullscreen={toggleApp}
+            />
+          )}
+        </div>
+      )}
+      {opened && (
+        <Reader
+          key={opened.id}
+          comic={opened}
+          volumes={volumes}
+          series={series}
+          error={error}
+          guest={guest?.id === opened.comicId ? guest : null}
+          onGuest={(stays) => setGuest(guest && { ...guest, stays })}
+          entrance={entrance}
+          onLanded={() => setPassing(null)}
+          leaving={passing === "out"}
+          onClose={(exit) => void closeReader(exit)}
+          onVolume={(volume) => void changeVolume(volume)}
+        />
+      )}
+      {opening && !opened && (
         <p className="opening" role="status">
           Abriendo…
         </p>

@@ -36,7 +36,7 @@ const keyOf = (stop: Stop) =>
   stop.kind === "comic" ? `comic ${stop.id}` : [placeKey(stop.place), stop.query, filtersKey(stop.filters)].join(" ");
 
 /** Posición de la biblioteca que se ve, o que hay detrás del cómic abierto. */
-function libraryAt({ stops, at }: History): number {
+export function libraryAt({ stops, at }: History): number {
   let index = at;
   while (index > 0 && stops[index]?.kind !== "library") index--;
   return index;

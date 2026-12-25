@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { NO_FILTERS, type Filters } from "../library/filters";
 import { loadPlace, savePlace, type Place } from "../library/places";
-import { beside, changeComic, changeLibrary, goUp, libraryStop, move, shownLibrary, start, visit, type History } from "./history";
+import { beside, changeComic, changeLibrary, goUp, libraryAt, libraryStop, move, shownLibrary, start, visit, type History } from "./history";
 
 /** Lugar que se ve y camino recorrido. Se recuerda el lugar al reabrir Kioku. */
 export function useNavigation() {
@@ -24,7 +24,7 @@ export function useNavigation() {
     query,
     filters,
     /** Distinto en cada parada: la lista se crea de nuevo y recupera su posición. */
-    stop: history.at,
+    stop: libraryAt(history),
     scrollOffset,
     goTo: (next: Place, { query: text = "", filters: chosen = NO_FILTERS } = {}) =>
       show((from) => visit(from, libraryStop(next, text, chosen))),

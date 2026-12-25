@@ -5,9 +5,61 @@
   --glass-blur: 24px;
   position: fixed;
   inset: 0;
+  z-index: 5;
   overflow: hidden;
   background: #0a0a0c;
   color: var(--ink);
+}
+
+/* La biblioteca, mientras la portada va o viene. No es una caja: nada cambia de sitio. */
+.behind {
+  display: contents;
+}
+
+/*
+ * Al entrar, la habitación se oscurece mientras viaja la portada; al salir, se desvanece.
+ * Se ha pedido en los ajustes del libro, aunque lo demás no se mueva.
+ */
+.reader[data-phase="flying"] {
+  animation: room 420ms ease-in both !important;
+}
+
+.reader[data-phase="leaving"] {
+  animation: room 380ms ease-out reverse both !important;
+  pointer-events: none;
+}
+
+.reader:is([data-phase="flying"], [data-phase="closed"], [data-phase="leaving"]) :is(.book, .bars) {
+  transition: opacity 240ms !important;
+}
+
+.reader:is([data-phase="flying"], [data-phase="leaving"]) :is(.book, .bars),
+.reader[data-phase="waiting"] .book-canvas {
+  opacity: 0;
+}
+
+@keyframes room {
+  from {
+    background: transparent;
+  }
+}
+
+/* Portada en camino, estirada desde un cuadrado. */
+.flight {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  transform-origin: 0 0;
+  border-radius: 1px;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 40%);
+  pointer-events: none;
+}
+
+[data-taken] {
+  visibility: hidden;
 }
 
 .reader.pointer-hidden .stage {
@@ -99,8 +151,18 @@
   gap: 1.5rem;
 }
 
+.book-controls section {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .book-controls h3 {
   font-size: 0.9375rem;
+}
+
+.book-controls h4 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .lights {
@@ -111,6 +173,14 @@
 
 .lights .button {
   padding-inline: 0.625rem;
+}
+
+.swatch {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: var(--table);
 }
 
 /* Hoja: la página y lo que se resalta en ella. */
@@ -418,8 +488,9 @@
   gap: 1rem;
   height: var(--bar-height);
   padding-inline: 8px;
-  border-bottom: 1px solid var(--line);
-  background: #15151a;
+  border-bottom: 1px solid var(--bar-line, var(--line));
+  background: var(--bar, #15151a);
+  transition: background-color calc(300ms * var(--pace)), border-color calc(300ms * var(--pace));
   container: bars / inline-size;
 }
 
@@ -673,7 +744,7 @@
   font-size: 0.9375rem;
 }
 
-.panel-field .segmented {
+:is(.panel-field, .book-controls) .segmented {
   flex-wrap: wrap;
 }
 
@@ -682,7 +753,7 @@
   flex-basis: 45%;
 }
 
-.panel-field .segmented:has(> :nth-child(3):last-child) button {
+:is(.panel-field, .panel .book-controls) .segmented:has(> :nth-child(3):last-child) button {
   flex-basis: 28%;
   padding-inline: 0.25rem;
 }

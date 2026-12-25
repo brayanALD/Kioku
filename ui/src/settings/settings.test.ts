@@ -33,19 +33,22 @@ describe("ajustes", () => {
         keepOpened: false,
       },
       book: {
-        light: "window",
+        light: "day",
+        table: "oak",
         strength: 90,
         angle: 20,
         shadow: 10,
         keepColor: 5,
         paper: 0,
         gloss: 50,
+        through: 80,
         curve: 40,
         thickness: false,
         flicker: false,
         tilt: 0,
         duration: 500,
         turning: "off",
+        opening: "on",
       },
     };
     const differ = (a: object, b: object) => {

@@ -19,15 +19,27 @@ const ratios = new Map<number, number>();
 /** Fuera de aquí no parece una portada: se queda con la habitual. */
 const USUAL = { min: 0.55, max: 1 };
 
+/** Ancho de una portada respecto a su alto, cuando se conoce, y cómo anotarlo. */
+export function useCoverRatio(id: number) {
+  const [ratio, setRatio] = useState(ratios.get(id));
+  const onSize = (width: number, height: number) => {
+    const next = width / height;
+    if (next < USUAL.min || next > USUAL.max) return;
+    ratios.set(id, next);
+    setRatio(next);
+  };
+  return [ratio, onSize] as const;
+}
+
 /** Portada con avance de lectura. Si no se puede crear, muestra el título. */
 export function Cover({ comic, plain = false, large = false, fitted = false }: Props) {
-  const [ratio, setRatio] = useState(ratios.get(comic.id));
+  const [ratio, onSize] = useCoverRatio(comic.id);
   // Se recuerda la ruta: si el archivo reaparece en otra, se vuelve a intentar.
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const failed = failedPath === comic.path;
   const progress = isFinished(comic) ? 1 : comic.page / comic.pageCount;
   return (
-    <span className="cover" style={fitted && ratio ? { aspectRatio: ratio } : undefined}>
+    <span className="cover" data-cover={comic.id} style={fitted && ratio ? { aspectRatio: ratio } : undefined}>
       {failed ? (
         <span className="cover-fallback">{comic.title}</span>
       ) : (
@@ -35,12 +47,7 @@ export function Cover({ comic, plain = false, large = false, fitted = false }: P
           key={large ? "large" : "normal"}
           src={coverUrl(comic.id, large)}
           maxWidth={large ? LARGE_WIDTH : undefined}
-          onSize={(width, height) => {
-            const next = width / height;
-            if (next < USUAL.min || next > USUAL.max) return;
-            ratios.set(comic.id, next);
-            setRatio(next);
-          }}
+          onSize={onSize}
           onError={() => setFailedPath(comic.path)}
         />
       )}

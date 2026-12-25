@@ -139,3 +139,57 @@
     transform: translate(6%, 5%);
   }
 }
+
+/* Las barras del lector toman algo del color de la luz del libro: lo justo para no parecer ajenas. */
+.reader[data-light="day"] {
+  --bar: #1c1d22;
+  --bar-line: #3b3c42;
+}
+
+.reader[data-light="night"] {
+  --bar: #0c111d;
+  --bar-line: #26314a;
+}
+
+.reader[data-light="lamp"] {
+  --bar: #1a1612;
+  --bar-line: #3d332a;
+}
+
+.reader[data-light="oil"] {
+  --bar: #1b140b;
+  --bar-line: #432f18;
+}
+
+.reader[data-light="candle"] {
+  --bar: #160f0b;
+  --bar-line: #3b261a;
+}
+
+.reader[data-light="fire"] {
+  --bar: #190d09;
+  --bar-line: #452016;
+}
+
+/* Mesas del libro, como muestra de color en sus botones. */
+[data-table="walnut"] {
+  --table: #5d3d29;
+}
+
+[data-table="oak"] {
+  --table: #b08d62;
+}
+
+[data-table="cloth"] {
+  --table: #324a46;
+}
+
+[data-table="plain"] {
+  --table: #55555a;
+}
+
+/* Canto de las hojas de un libro. */
+:root {
+  --paper-edge: #cfc8ba;
+  --paper-edge-dark: #8f897d;
+}
