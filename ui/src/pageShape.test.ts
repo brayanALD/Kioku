@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { panelAt, panelsOf, WHOLE, withoutMargins, type Sample } from "./pageShape";
+import { WHOLE, withoutMargins, type Sample } from "./pageShape";
 
 type Box = [x: number, y: number, width: number, height: number];
 
@@ -11,8 +11,6 @@ function page(width: number, height: number, boxes: Box[], paper = 250, ink = 40
   }
   return { data, width, height };
 }
-/** Viñeta vacía por dentro: solo su marco. */
-const frame = ([x, y, w, h]: Box): Box[] => [[x, y, w, 2], [x, y + h - 2, w, 2], [x, y, 2, h], [x + w - 2, y, 2, h]];
 const round = (value: number) => Math.round(value * 100) / 100;
 
 describe("márgenes", () => {
@@ -43,37 +41,5 @@ describe("márgenes", () => {
   test("una mota no cuenta como dibujo", () => {
     const { y } = withoutMargins(page(400, 600, [[40, 100, 320, 440], [200, 10, 1, 1]]));
     expect(y).toBeGreaterThan(0.1);
-  });
-});
-
-describe("viñetas", () => {
-  // Una ancha arriba, dos en medio y una abajo, con número de página.
-  const boxes: Box[] = [[20, 20, 360, 160], [20, 200, 170, 160], [210, 200, 170, 160], [20, 380, 360, 160], [190, 570, 20, 10]];
-  const comic = page(400, 600, boxes);
-
-  test("salen en orden de lectura y sin el número de página", () => {
-    const corners = (rightToLeft: boolean) => panelsOf(comic, rightToLeft).map(({ x, y }) => [x * 400, y * 600].map(Math.round));
-    expect(corners(false)).toEqual([[20, 20], [20, 200], [210, 200], [20, 380]]);
-    expect(corners(true)).toEqual([[20, 20], [210, 200], [20, 200], [20, 380]]);
-  });
-
-  test("una viñeta clara por dentro no se parte", () => {
-    const light = page(400, 600, boxes.slice(0, 4).flatMap(frame));
-    expect(panelsOf(light, false)).toHaveLength(4);
-  });
-
-  test("columnas de distinta altura", () => {
-    const uneven = page(400, 600, [[20, 20, 170, 560], [210, 20, 170, 270], [210, 310, 170, 270]]);
-    expect(panelsOf(uneven, false).map(({ x, y }) => [Math.round(x * 400), Math.round(y * 600)])).toEqual([[20, 20], [210, 20], [210, 310]]);
-  });
-
-  test("si no se distinguen, no inventa ninguna", () => {
-    expect(panelsOf(page(400, 600, [[20, 20, 360, 560]]), false)).toEqual([]);
-    expect(panelsOf(page(400, 600, [[0, 0, 400, 600]]), false)).toEqual([]);
-  });
-
-  test("encuentra la de un punto, y en la calle la más cercana", () => {
-    const panels = panelsOf(comic, false);
-    expect([panelAt(panels, 0.1, 0.4), panelAt(panels, 0.9, 0.4), panelAt(panels, 0.49, 0.45), panelAt(panels, 0.5, 0.99)]).toEqual([1, 2, 1, 3]);
   });
 });

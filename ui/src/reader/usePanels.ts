@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { LoadPage } from "../pageImages";
-import { panelAt, WHOLE, type Area } from "../pageShape";
+import { panelAt } from "../pagePanels";
+import { WHOLE, type Area } from "../pageShape";
 import { MAX_ZOOM, MIN_ZOOM, type Point } from "./zoom";
 
 /** Parte de la ventana que ocupa la viñeta ampliada. */

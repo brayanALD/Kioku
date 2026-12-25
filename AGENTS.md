@@ -63,8 +63,9 @@ de forma sencilla y en español.
 - La vista vertical (`ui/src/reader/strip/`) corta cada página en trozos y dibuja solo los
   cercanos: una tira entera ocuparía decenas de megas y no cabe en una textura. Los bordes caen
   en puntos enteros de la pantalla, o se vería la unión.
-- La forma de una página (márgenes y viñetas) la calcula `ui/src/pageShape.ts` sobre una copia
-  pequeña, en el hilo de las páginas. Ante la duda no recorta ni inventa viñetas.
+- Los márgenes (`ui/src/pageShape.ts`) y las viñetas (`ui/src/pagePanels.ts`) se calculan sobre
+  una copia pequeña, en el hilo de las páginas. Ante la duda no se recorta ni se inventa nada.
+  Si cambias las viñetas, compruébalo con páginas reales: las de prueba son demasiado limpias.
 - En vertical, haber terminado es llegar al final de la tira, no ver la última página.
 - El texto de un PDF lo lee el proceso aislado; buscar en él ocurre en la interfaz (`text.ts`).
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso

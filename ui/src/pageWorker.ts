@@ -1,6 +1,7 @@
 // Hilo aparte que descomprime y reduce páginas. En el de la ventana, reducir una sola
 // página detiene la interfaz durante varios fotogramas.
-import { panelsOf, WHOLE, withoutMargins, type Area, type Sample } from "./pageShape";
+import { panelsOf } from "./pagePanels";
+import { WHOLE, withoutMargins, type Area, type Sample } from "./pageShape";
 
 export type Order =
   /** Con `trim` se buscan los márgenes vacíos, para no dibujarlos. */

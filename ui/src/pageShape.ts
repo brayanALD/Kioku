@@ -19,7 +19,7 @@ export interface Sample {
 }
 
 /** Diferencia con el color del papel a partir de la cual hay tinta. */
-const TOLERANCE = 30;
+export const TOLERANCE = 30;
 /** Parte del borde que debe tener el mismo color para considerarlo papel. */
 const PLAIN_BORDER = 0.55;
 
@@ -71,7 +71,7 @@ class Ink {
 }
 
 /** Color del papel: el más habitual del borde, o `null` si el dibujo llega hasta él. */
-function paperOf({ data, width, height }: Sample): number[] | null {
+export function plainBorder({ data, width, height }: Sample): number[] | null {
   const border: number[] = [];
   for (let x = 0; x < width; x++) border.push(x, (height - 1) * width + x);
   for (let y = 0; y < height; y++) border.push(y * width, y * width + width - 1);
@@ -117,7 +117,7 @@ function looksLikePaper(color: readonly number[]): boolean {
 
 /** Zona de la página sin sus márgenes vacíos. Entera si no se distinguen bien. */
 export function withoutMargins(sample: Sample): Area {
-  const paper = paperOf(sample);
+  const paper = plainBorder(sample);
   if (!paper || !looksLikePaper(paper)) return WHOLE;
   const all = { left: 0, top: 0, right: sample.width, bottom: sample.height };
   const drawn = shrink(new Ink(sample, paper), all);
@@ -129,74 +129,4 @@ export function withoutMargins(sample: Sample): Area {
   const [left, top, right, bottom] = [start(x), start(y), end(x + width), end(y + height)];
   if (left + 1 - right < MIN_TRIM && top + 1 - bottom < MIN_TRIM) return WHOLE;
   return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-/** Separación mínima entre viñetas, respecto a la página. */
-const GUTTER = 0.006;
-/** Una viñeta más pequeña es un número de página o un detalle suelto. */
-const MIN_SIDE = 0.08;
-const MIN_PANEL = 0.015;
-const MAX_CUTS = 5;
-
-/**
- * Viñetas de una página, en orden de lectura. Corta por las calles vacías, primero en
- * filas y luego en columnas, y repite dentro de cada trozo.
- *
- * Vacío si no se distinguen: una sola ilustración, viñetas sin calle entre ellas…
- */
-export function panelsOf(sample: Sample, rightToLeft: boolean): Area[] {
-  const paper = paperOf(sample);
-  if (!paper) return [];
-  const ink = new Ink(sample, paper);
-
-  function split(region: Region, axis: "row" | "column"): Region[] {
-    const [start, end, page] =
-      axis === "row" ? [region.top, region.bottom, sample.height] : [region.left, region.right, sample.width];
-    const pieces: Region[] = [];
-    const add = (from: number, to: number) => {
-      if (to > from) pieces.push(axis === "row" ? { ...region, top: from, bottom: to } : { ...region, left: from, right: to });
-    };
-    let from = start;
-    let empty = 0;
-    for (let index = start; index < end; index++) {
-      if (ink.isEmpty(region, axis, index)) {
-        empty++;
-        continue;
-      }
-      if (empty >= Math.max(2, page * GUTTER)) {
-        add(from, index - empty);
-        from = index;
-      }
-      empty = 0;
-    }
-    add(from, end);
-    return pieces;
-  }
-
-  function cut(region: Region, depth: number): Region[] {
-    const drawn = shrink(ink, region);
-    if (!drawn) return [];
-    if (depth === MAX_CUTS) return [drawn];
-    const rows = split(drawn, "row");
-    if (rows.length > 1) return rows.flatMap((row) => cut(row, depth + 1));
-    const columns = split(drawn, "column");
-    if (columns.length < 2) return [drawn];
-    if (rightToLeft) columns.reverse();
-    return columns.flatMap((column) => cut(column, depth + 1));
-  }
-
-  const panels = cut({ left: 0, top: 0, right: sample.width, bottom: sample.height }, 0)
-    .map((region) => toArea(region, sample))
-    .filter(({ width, height }) => width >= MIN_SIDE && height >= MIN_SIDE && width * height >= MIN_PANEL);
-  return panels.length > 1 ? panels : [];
-}
-
-/** Viñeta que contiene un punto o, si cae en una calle, la más cercana. */
-export function panelAt(panels: readonly Area[], x: number, y: number): number {
-  const away = ({ x: left, y: top, width, height }: Area) =>
-    Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - height));
-  return panels.reduce((best, panel, index) => {
-    const known = panels[best];
-    return known && away(known) <= away(panel) ? best : index;
-  }, 0);
 }

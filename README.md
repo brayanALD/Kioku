@@ -111,8 +111,9 @@ páginas. Al volver, sigues en el mismo punto, no solo en la misma página.
 
 ### Viñeta a viñeta
 
-Kioku busca las viñetas por las calles vacías que las separan. Si no las distingue, porque el
-dibujo ocupa toda la página o las viñetas se tocan, amplía el punto que señalas.
+Kioku busca las viñetas por las calles que las separan, rectas o inclinadas, aunque un globo las
+cruce. Si no las distingue, porque el dibujo ocupa toda la página o las viñetas se tocan, amplía
+el punto que señalas.
 
 ## Moverse por Kioku
 

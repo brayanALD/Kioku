@@ -300,7 +300,10 @@ Pruebas automáticas: 89 de Rust y 106 de la interfaz. Contraste correcto en los
   reconoce por el tamaño de sus páginas y se abre así solo.
 - **Páginas:** ir a una por su número, anterior y siguiente en la barra, miniatura al señalar la
   barra (la página no cambia hasta soltar) y miniaturas que se recorren con las flechas.
-- **Viñeta a viñeta:** corta la página por sus calles vacías. Si no las distingue, amplía el punto.
+- **Viñeta a viñeta:** corta la página por sus calles, rectas o inclinadas, aunque un globo las
+  cruce. Si no las distingue, amplía el punto. La primera versión solo veía calles vacías y rectas:
+  pasaba las pruebas, pero en 216 páginas de una biblioteca real encontraba viñetas en 74. La
+  actual, en 152; de las demás, la mayoría son portadas e ilustraciones de página entera.
 - **Márgenes:** se quitan solo si son papel claro o negro, hasta un cuarto por lado. Por cómic.
 - **Texto en PDF:** lo entrega el proceso aislado, con el sitio de cada palabra, y se resalta.
 
@@ -314,14 +317,14 @@ Medido en la versión optimizada, con un webtoon de 30 tiras de 800 × 9000:
 | Cambio de página, mediana y p95 | 13 y 16 ms |
 | Lo mismo sin márgenes | mediana 13 ms, máximo 33 |
 | Abrir un PDF de 10 MB | 194 ms |
-| Encontrar la primera viñeta | 80 ms |
+| Distinguir las viñetas de una página | mediana 81 ms, p95 270 (en otro hilo) |
 | Buscar en 40 páginas de texto | unos 0,3 s |
 | CPU en reposo, biblioteca y tira | 0,12 y 0,00 % |
 
 La memoria que tarda en bajar es del sistema gráfico de Windows, no de Kioku. La medida de CPU en
 reposo que quedó pendiente en la Fase 2 está dentro de su límite.
 
-Pruebas automáticas: 92 de Rust y 126 de la interfaz.
+Pruebas automáticas: 92 de Rust y 130 de la interfaz.
 
-Límites conocidos: las viñetas que se tocan o invaden la calle no se distinguen; y en un PDF
-escaneado no hay texto que buscar.
+Límites conocidos: no se distinguen las viñetas que se tocan, las de formas curvas ni las que
+flotan sobre un dibujo; y en un PDF escaneado no hay texto que buscar.
