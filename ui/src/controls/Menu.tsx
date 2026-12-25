@@ -6,11 +6,12 @@ interface Props {
   label: string;
   primary?: boolean;
   disabled?: boolean;
+  className?: string;
   items: { icon: LucideIcon; label: string; onSelect: () => void }[];
 }
 
 /** Botón que despliega unas pocas acciones. Se cierra al elegir, al salir o con Esc. */
-export function Menu({ icon: Icon, label, primary = false, disabled = false, items }: Props) {
+export function Menu({ icon: Icon, label, primary = false, disabled = false, className = "", items }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -24,7 +25,7 @@ export function Menu({ icon: Icon, label, primary = false, disabled = false, ite
   return (
     <div
       ref={root}
-      className="menu"
+      className={`menu ${className}`}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         event.stopPropagation();
@@ -39,11 +40,12 @@ export function Menu({ icon: Icon, label, primary = false, disabled = false, ite
         type="button"
         className={primary ? "button primary" : "button"}
         disabled={disabled}
+        title={label}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <Icon />
-        {label}
+        <span>{label}</span>
       </button>
       {open && (
         <div className="menu-items">

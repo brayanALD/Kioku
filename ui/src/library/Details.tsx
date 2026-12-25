@@ -43,6 +43,7 @@ export function Details(props: Props) {
       aria-label="Detalles del cómic"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
+        event.preventDefault();
         if (editing) setEditing(false);
         else onClose();
       }}

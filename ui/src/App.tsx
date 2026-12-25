@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { engine, type OpenedComic } from "./engine";
 import { Library } from "./library/Library";
+import { useLibrary } from "./library/useLibrary";
+import { isTyping } from "./navigation/inputs";
+import { useNavigation } from "./navigation/useNavigation";
 import { Reader } from "./reader/Reader";
 import { actionFor, keyOf, loadShortcuts } from "./reader/shortcuts";
 import { SettingsScreen } from "./settings/SettingsScreen";
@@ -15,35 +18,60 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const busy = useRef(false);
-  const [query, setQuery] = useState("");
-  // Al volver del lector, la biblioteca sigue donde estaba.
-  const scrollOffset = useRef(0);
+  const library = useLibrary();
+  const navigation = useNavigation();
 
   const report = (reason: unknown) => setError(String(reason));
 
+  /** Abre un cómic y lo muestra. Devuelve `null` si no se pudo o no había nada que abrir. */
   const open = useCallback(async (request: () => Promise<OpenedComic | null>) => {
-    if (busy.current) return;
+    if (busy.current) return null;
     busy.current = true;
     setOpening(true);
     setError(null);
     try {
       const comic = await request();
       if (comic) setOpened(comic);
+      return comic;
     } catch (reason) {
       setError(String(reason));
       // El aviso se muestra en la biblioteca.
       setConfiguring(false);
+      return null;
     } finally {
       busy.current = false;
       setOpening(false);
     }
   }, []);
 
+  const read = async (id: number) => {
+    if (await open(() => engine.openComic(id))) navigation.opened(id);
+  };
+
+  const openRequested = useEffectEvent(async () => {
+    const comic = await open(engine.startupComic);
+    if (comic?.comicId != null) navigation.opened(comic.comicId);
+  });
   useEffect(() => {
-    const openRequested = () => void open(engine.startupComic);
-    openRequested();
-    return engine.onOpenRequested(openRequested);
-  }, [open]);
+    void openRequested();
+    return engine.onOpenRequested(() => void openRequested());
+  }, []);
+
+  // Al abrir y al cerrar un cómic cambian su ficha y su avance.
+  const { refresh } = library;
+  useEffect(() => void refresh(), [refresh, opened]);
+
+  /** Atrás o Adelante. Volver a un cómic lo abre otra vez. */
+  async function step(by: -1 | 1) {
+    const stop = navigation.beside(by);
+    if (stop?.kind === "comic" && !(await open(() => engine.openComic(stop.id)))) return;
+    navigation.move(by);
+  }
+
+  function closeReader() {
+    setOpened(null);
+    if (navigation.reading) navigation.move(-1);
+  }
 
   const reading = opened !== null;
   const { reader } = useSettings();
@@ -61,8 +89,8 @@ export function App() {
     if (reading) return;
     function onKey(event: KeyboardEvent) {
       const key = keyOf(event);
-      const typing = event.target instanceof Element && event.target.matches("input, select, textarea");
-      if (!key || (typing && !/^F\d+$/.test(key)) || actionFor(loadShortcuts(), key) !== "fullscreen") return;
+      if (!key || (isTyping(event.target) && !/^F\d+$/.test(key))) return;
+      if (actionFor(loadShortcuts(), key) !== "fullscreen") return;
       event.preventDefault();
       toggleApp();
     }
@@ -71,7 +99,7 @@ export function App() {
   }, [reading]);
 
   if (opened) {
-    return <Reader key={opened.id} comic={opened} onClose={() => setOpened(null)} />;
+    return <Reader key={opened.id} comic={opened} onClose={closeReader} />;
   }
   if (configuring) {
     return (
@@ -85,14 +113,14 @@ export function App() {
     <>
       <div className="backdrop" aria-hidden="true" />
       <Library
+        data={library}
+        navigation={navigation}
         openError={error}
         onDismissError={() => setError(null)}
-        onOpen={(id) => void open(() => engine.openComic(id))}
+        onOpen={(id) => void read(id)}
+        onStep={(by) => void step(by)}
         onSettings={() => setConfiguring(true)}
         onFullscreen={toggleApp}
-        query={query}
-        onQuery={setQuery}
-        scrollOffset={scrollOffset}
       />
       {opening && (
         <p className="opening" role="status">

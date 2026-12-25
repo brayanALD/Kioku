@@ -14,6 +14,7 @@ import { Choice } from "../controls/Choice";
 import { Switch } from "../controls/Switch";
 import { engine, pageUrl, type OpenedComic, type PageSize, type PageView } from "../engine";
 import { loadPage } from "../pageImages";
+import { useSteps } from "../navigation/inputs";
 import { FITS, turnEffect, useFit, usePageTransition, type Fit } from "../preferences";
 import type { ReaderSettings } from "../settings/settings";
 import { motionAllowed, saveSettings, useSettings } from "../settings/store";
@@ -212,6 +213,11 @@ export function Reader({ comic, onClose }: Props) {
   const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
     const key = keyOf(event);
     if (key && actionFor(shortcuts, key) === "loupe") loupe.stop();
+  });
+  // Aquí Atrás sale del cómic; nunca pasa páginas.
+  useSteps({
+    onStep: (step) => step < 0 && void close(),
+    isTaken: (key) => actionFor(shortcuts, key) !== undefined,
   });
   const stopLoupe = useEffectEvent(loupe.stop);
   useEffect(() => {

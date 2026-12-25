@@ -3,11 +3,13 @@ import { Logo } from "../Logo";
 import type { Place } from "./places";
 
 /** Explica por qué un lugar no tiene cómics. */
-export function EmptyPlace({ place, query }: { place: Place; query: string | null }) {
+export function EmptyPlace({ place, name, query }: { place: Place; name: string; query: string | null }) {
   if (query !== null) {
     return (
       <Empty title="Sin resultados">
-        <p>Ningún cómic contiene "{query.trim()}" en su nombre, serie, autor, editorial o género.</p>
+        <p>
+          En {name}, ningún cómic contiene "{query.trim()}" en su nombre, serie, autor, editorial o género.
+        </p>
       </Empty>
     );
   }

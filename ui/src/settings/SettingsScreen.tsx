@@ -6,6 +6,7 @@ import { engine, type SavedLayout } from "../engine";
 import { loadLayoutId, saveLayoutId } from "../library/bento/useLayouts";
 import { SORTS } from "../library/collection";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
+import { useSteps } from "../navigation/inputs";
 import { FITS, useFit, usePageTransition, usePreference } from "../preferences";
 import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/Panel";
 import { ShortcutList } from "../reader/ShortcutList";
@@ -45,14 +46,10 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   }
 
   const leave = () => (changed ? setLeaving(true) : onClose());
+  useSteps({ onStep: (step) => step < 0 && leave(), onEscape: leave });
 
   return (
-    <div
-      className="settings"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) leave();
-      }}
-    >
+    <div className="settings">
       <nav className="sidebar surface" aria-label="Configuración">
         <button className="nav-item" onClick={leave}>
           <ArrowLeft />

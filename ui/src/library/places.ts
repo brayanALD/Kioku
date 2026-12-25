@@ -1,4 +1,3 @@
-import { useCallback, useState } from "react";
 import type { Collection, Comic } from "../engine";
 import { collator, wasOpened } from "./collection";
 
@@ -74,7 +73,8 @@ const STORAGE_KEY = "kioku.place";
 
 export const placeKey = (place: Place) => JSON.stringify(place);
 
-function load(): Place {
+/** Lugar en el que se cerró Kioku. */
+export function loadPlace(): Place {
   try {
     const place = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     const knownField = FIELDS.includes(place?.field);
@@ -88,12 +88,4 @@ function load(): Place {
   return { kind: "all" };
 }
 
-/** Lugar actual. Se recuerda al volver del lector y al reabrir Kioku. */
-export function usePlace() {
-  const [place, setPlace] = useState(load);
-  const change = useCallback((next: Place) => {
-    localStorage.setItem(STORAGE_KEY, placeKey(next));
-    setPlace(next);
-  }, []);
-  return [place, change] as const;
-}
+export const savePlace = (place: Place) => localStorage.setItem(STORAGE_KEY, placeKey(place));

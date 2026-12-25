@@ -43,8 +43,7 @@ export interface NavEntry {
 }
 
 interface Props {
-  /** `null` mientras se busca: los resultados no son de ningún lugar. */
-  place: Place | null;
+  place: Place;
   entries: NavEntry[];
   collections: Collection[];
   onPlace: (place: Place) => void;
@@ -67,9 +66,9 @@ export function Sidebar(props: Props) {
 
   function item({ place: target, name, count }: NavEntry) {
     const inside =
-      place?.kind === "group" && target.kind === "groups" && place.field === target.field;
+      place.kind === "group" && target.kind === "groups" && place.field === target.field;
     const Icon = iconOf(target);
-    const active = place !== null && (inside || placeKey(target) === placeKey(place));
+    const active = inside || placeKey(target) === placeKey(place);
     return (
       <button
         key={placeKey(target)}
