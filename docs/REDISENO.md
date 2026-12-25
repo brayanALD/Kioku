@@ -88,31 +88,31 @@ la malla en movimiento. Aplicado además a 60 tarjetas baja a 62.
 
 ## 3. Matriz de funcionalidades
 
-Prioridad: 1 es lo primero. Todas parten de estado **pendiente**. Salvo que se indique, sirven
-para todos los formatos, porque el motor siempre entrega imágenes.
+Prioridad: 1 es lo primero. Salvo que se indique, sirven para todos los formatos, porque el
+motor siempre entrega imágenes.
 
-| Funcionalidad | Qué hace | Tecnología | Dificultad | Rendimiento | Compatibilidad | Prioridad |
-|---|---|---|---|---|---|---|
-| Libro abierto | Dos páginas con curvatura, lomo y perspectiva | WebGL2 propio | Alta | Medio | Todos; sin WebGL2 se usa la doble página actual | 1 |
-| Sombra del lomo y volumen | Oscurece hacia el centro | Sombreador | Baja | Bajo | Todos | 1 |
-| Paso de hoja curvado | La hoja se dobla y muestra el reverso | WebGL2, perfil calculado | Alta | Medio | Todos | 1 |
-| Sombra dinámica de la hoja | Se mueve con ella | Cálculo directo en el sombreador | Media | Bajo | Todos | 1 |
-| Arrastrar la hoja | Sigue al cursor y se puede soltar o devolver | Eventos de puntero | Media | Bajo | Todos | 2 |
-| Varias hojas a la vez | Avanzar rápido sin esperar | Cola de hojas, máximo 3 | Media | Medio | Todos; más lento en CBR y CB7 sólidos | 2 |
-| Luz neutra regulable | Intensidad, ángulo y sombra sin alterar el color | Sombreador | Baja | Bajo | Todos | 1 |
-| Ambientes de luz | Lámpara, vela, sol y lluvia | Sombreador con texturas propias | Media | Medio | Todos | 3 |
-| Fidelidad del color | Cuánto tiñe la luz al dibujo | Mezcla en el sombreador | Baja | Nulo | Todos | 1 |
-| Parpadeo y movimiento de la luz | Vela y ventana vivas | Dibujo continuo a 30 fps | Media | Alto | Todos; se apaga solo en reposo largo | 4 |
-| Grosor del libro y tapas | Refleja cuánto falta | WebGL2 | Media | Bajo | Todos | 3 |
-| Papel | Textura, trasluz y brillo | Textura generada por código | Media | Bajo | Todos | 3 |
-| Velocidad de la animación | De 0,3 a 1,5 s | Ajuste | Baja | Nulo | Todos | 1 |
-| Otras transiciones | Deslizar, fundir y ninguna | CSS | Baja | Nulo | Todos | 2 |
-| Libro en manga | Todo invertido de derecha a izquierda | Mismo motor, reflejado | Media | Nulo | Todos | 1 |
-| Ilustraciones dobles | Una imagen ocupa las dos páginas | Repartir la textura | Media | Bajo | Todos | 1 |
-| Atenuar páginas de noche | Baja el blanco sin invertir | Filtro | Baja | Nulo | Todos | 2 |
-| Lupa | Amplía bajo el cursor | Canvas | Media | Bajo | Todos | 4 |
-| Temporizador de lectura | Avisa al terminar | Interfaz | Baja | Nulo | Todos | 5 |
-| Apertura desde la portada | La portada se abre como libro | WebGL2 | Alta | Medio | Todos | 5 |
+| Funcionalidad | Qué hace | Tecnología | Dificultad | Rendimiento | Compatibilidad | Prioridad | Estado |
+|---|---|---|---|---|---|---|---|
+| Libro abierto | Dos páginas con curvatura, lomo y perspectiva | WebGL2 propio | Alta | Medio | Todos; sin WebGL2 se usa la doble página actual | 1 | Probada |
+| Sombra del lomo y volumen | Oscurece hacia el centro | Sombreador | Baja | Bajo | Todos | 1 | Probada |
+| Paso de hoja curvado | La hoja se dobla y muestra el reverso | WebGL2, perfil calculado | Alta | Medio | Todos | 1 | Probada |
+| Sombra dinámica de la hoja | Se mueve con ella | Cálculo directo en el sombreador | Media | Bajo | Todos | 1 | Probada |
+| Arrastrar la hoja | Sigue al cursor y se puede soltar o devolver | Eventos de puntero | Media | Bajo | Todos | 2 | Probada, también con el dedo |
+| Varias hojas a la vez | Avanzar rápido sin esperar | Cola de hojas, máximo 3 | Media | Medio | Todos; más lento en CBR y CB7 sólidos | 2 | Adaptada: con prisa, cada hoja acorta a la anterior |
+| Luz neutra regulable | Intensidad, ángulo y sombra sin alterar el color | Sombreador | Baja | Bajo | Todos | 1 | Probada |
+| Ambientes de luz | Lámpara, vela, sol y lluvia | Sombreador con texturas propias | Media | Medio | Todos | 3 | Probada: lámpara, vela y ventana. Sin lluvia |
+| Fidelidad del color | Cuánto tiñe la luz al dibujo | Mezcla en el sombreador | Baja | Nulo | Todos | 1 | Probada |
+| Parpadeo y movimiento de la luz | Vela y ventana vivas | Dibujo continuo a 30 fps | Media | Alto | Todos; se apaga solo en reposo largo | 4 | Probada en la vela |
+| Grosor del libro y tapas | Refleja cuánto falta | WebGL2 | Media | Bajo | Todos | 3 | Probada |
+| Papel | Textura, trasluz y brillo | Textura generada por código | Media | Bajo | Todos | 3 | Probada |
+| Velocidad de la animación | De 0,3 a 1,5 s | Ajuste | Baja | Nulo | Todos | 1 | Probada |
+| Otras transiciones | Deslizar, fundir y ninguna | CSS | Baja | Nulo | Todos | 2 | Probada |
+| Libro en manga | Todo invertido de derecha a izquierda | Mismo motor, reflejado | Media | Nulo | Todos | 1 | Probada |
+| Ilustraciones dobles | Una imagen ocupa las dos páginas | Repartir la textura | Media | Bajo | Todos | 1 | Probada |
+| Atenuar páginas de noche | Baja el blanco sin invertir | Filtro | Baja | Nulo | Todos | 2 | Probada |
+| Lupa | Amplía bajo el cursor | Canvas | Media | Bajo | Todos | 4 | Probada: amplía toda la página bajo el cursor |
+| Temporizador de lectura | Avisa al terminar | Interfaz | Baja | Nulo | Todos | 5 | Probada |
+| Apertura desde la portada | La portada se abre como libro | WebGL2 | Alta | Medio | Todos | 5 | Probada dentro del lector; no desde la biblioteca |
 
 ### Se pueden reproducir
 
@@ -198,7 +198,7 @@ ui/src/
 | 5. Integración | Todo junto, migraciones y ajustes | Una biblioteca anterior se abre sin pérdidas |
 | 6. Validación | Temas, resoluciones, memoria y regresión | Resultados anotados en este documento |
 
-Las fases 3 y 4 están terminadas. La 5 espera aprobación.
+Las fases 3, 4 y 5 están terminadas. La 6 espera aprobación.
 
 Medidas de la fase 3 en el equipo de desarrollo, con 1.500 cómics y las portadas ya creadas:
 
@@ -229,6 +229,15 @@ La primera versión iba a 20 fps. Las causas y su arreglo, por si se toca el mot
   (`pageWorker.ts`), también para la vista plana.
 
 No se publica nada en GitHub hasta la autorización expresa.
+
+Comprobaciones de la fase 5:
+
+- Una biblioteca creada con la 0.9.0 real se abre con sus cómics, datos corregidos, avance,
+  marcadores, modos, colecciones, tema y atajos. La 0.9.0 avisa si se vuelve atrás.
+- Sin WebGL2 se leen dos páginas planas y se explica por qué.
+- AVIF, WEBP, GIF, PNG, CBT y carpetas se ven con sus colores en la vista plana y en el libro.
+- De 1.383 textos medidos en 36 pantallas de los cuatro temas, ninguno visible baja de 4,5 de
+  contraste (3 en los grandes).
 
 ## 8. Propuesta de diseño
 

@@ -2,7 +2,7 @@
 
 Las versiones siguen el formato `mayor.menor.corrección`.
 
-## Sin publicar
+## 0.10.0
 
 - Diseño nuevo de toda la interfaz.
 - Cuatro temas: Oscuro, Claro, Cristal oscuro y Cristal claro, que cambian sin reiniciar.
@@ -10,7 +10,9 @@ Las versiones siguen el formato `mayor.menor.corrección`.
   y animaciones.
 - Modo libro: las hojas se doblan y giran, con luz, sombras y papel ajustables.
 - Pantalla completa de la aplicación o solo del lector, en el monitor que elijas.
-- Lectura sin distracciones, y vista preferida para los cómics nuevos.
+- Lectura sin distracciones, y vista y sentido preferidos para los cómics nuevos.
+- Lupa, temporizador de lectura y páginas atenuadas para leer de noche.
+- Antes de actualizar la biblioteca se guarda una copia de la anterior.
 - La ventana recuerda su tamaño y su sitio.
 - Vista Bento: tarjetas de seis tamaños que se arrastran, con varias distribuciones guardadas.
 

@@ -42,7 +42,8 @@ de forma sencilla y en español.
 - La interfaz no envía rutas de archivos: abre lo elegido en el diálogo del sistema,
   lo recibido al arrancar o lo ya guardado.
 - Para cambiar la base de datos, añade un paso al final de `MIGRATIONS`
-  (`crates/library/src/schema.rs`); no edites los anteriores.
+  (`crates/library/src/schema.rs`); no edites los anteriores. Antes de actualizar se guarda una
+  copia junto a la original.
 - Un cómic es un archivo o una carpeta de imágenes (`is_comic_folder` decide cuáles).
   Se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y
@@ -55,7 +56,7 @@ de forma sencilla y en español.
 - El libro (`ui/src/reader/book/`) se separa en forma (`geometry.ts`), caras (`pages.ts`), paso
   de hoja (`turn.ts`), texturas, dibujo y `stage.ts`, que los une. Solo `BookView.tsx` y
   `BookControls.tsx` conocen React. Recibe y avisa de lo mismo que `Stage`.
-- El libro dibuja solo cuando algo cambia y guarda como mucho ocho páginas. Las imágenes se
+- El libro dibuja solo cuando algo cambia (salvo la vela, que se detiene sin actividad) y guarda como mucho ocho páginas. Las imágenes se
   envían a la tarjeta gráfica cuando no hay movimiento.
 - Con luz neutra, una página plana debe verse con los colores exactos del archivo.
 - La pantalla completa cambia siempre a través de `changeScreen`: así el lector devuelve la
@@ -68,8 +69,8 @@ de forma sencilla y en español.
 - Buscar, agrupar y ordenar ocurre en la interfaz (`ui/src/library/places.ts`), sobre la
   lista completa que ya tiene; Rust solo guarda los cambios.
 - La vista (una, dos o libro) y el sentido se guardan por cómic; el resto de ajustes, por equipo.
-- Los ajustes visuales están en `ui/src/settings/settings.ts`: tipos, valores iniciales y
-  lectura tolerante a datos dañados. `ui/src/theme/apply.ts` los convierte en variables CSS.
+- Los ajustes están en `ui/src/settings/settings.ts`: tipos, valores iniciales y lectura
+  tolerante a datos dañados. Al añadir uno, inclúyelo en su prueba de ida y vuelta. `ui/src/theme/apply.ts` los convierte en variables CSS.
 - Los colores de los temas están en `ui/src/styles/themes.css`; no escribas colores sueltos.
   Todo texto debe alcanzar un contraste de 4,5 en los cuatro temas.
 - El cristal (`backdrop-filter`) se usa en paneles, nunca en cada tarjeta. El relieve, solo en

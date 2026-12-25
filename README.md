@@ -37,7 +37,8 @@ Get-FileHash .\Kioku_*_x64-setup.exe
 Kioku se ofrece para abrir archivos `.cbz`, `.cbr`, `.cb7` y `.cbt` con doble clic. Los
 `.pdf` y `.zip` siguen abriéndose con tu programa habitual; para ellos usa "Abrir con".
 
-**Actualizar:** instala la versión nueva encima. Se conservan la biblioteca y el progreso.
+**Actualizar:** instala la versión nueva encima. Se conservan la biblioteca y el progreso, y
+queda una copia de la biblioteca anterior.
 
 **Desinstalar:** desde Configuración → Aplicaciones. Tus cómics no se tocan. La biblioteca
 se conserva por si vuelves, salvo que marques la opción de borrar los datos.
@@ -80,6 +81,7 @@ tus series y tus colecciones.
 | Bajar por la página y avanzar | `Espacio` (`Mayús + Espacio` para volver) |
 | Primera o última página | `Inicio`, `Fin` |
 | Zoom | `+`, `-`, `0`, o `Ctrl` + rueda. Arrastra para moverte |
+| Lupa | Mantén `Z` y mueve el ratón |
 | Cambiar el ajuste de página | `A` |
 | Una o dos páginas | `D` |
 | Modo libro | `L`. Arrastra una hoja para pasarla |

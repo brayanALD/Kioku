@@ -24,8 +24,9 @@ Para crear el instalador en tu equipo, `pnpm app:build` lo deja en
 ## Actualizaciones
 
 Instalar una versión nueva encima de la anterior conserva la biblioteca y el progreso.
-La base de datos se actualiza sola al abrir Kioku; una versión antigua no abre los datos
-de una más nueva, para no dañarlos.
+La base de datos se actualiza sola al abrir Kioku, y antes se guarda al lado una copia
+(`kioku.v5.db`, por ejemplo). Una versión antigua no abre los datos de una más nueva, para no
+dañarlos; para volver atrás, cierra Kioku y pon esa copia en lugar de `kioku.db`.
 
 Kioku no busca actualizaciones por sí mismo, porque no se conecta a Internet. Si algún día
 se quiere, Tauri ofrece `tauri-plugin-updater`: es gratuito y necesita una clave de firma
