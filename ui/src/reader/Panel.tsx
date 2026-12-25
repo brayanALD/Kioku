@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { Layers, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { PageView } from "../engine";
 import { FITS, turnEffect, type Fit, type PageTransition } from "../preferences";
 import { BookControls } from "./book/BookControls";
@@ -46,6 +46,10 @@ interface Props {
   onPage: (page: number) => void;
   mode: ChosenMode;
   onMode: (mode: ChosenMode) => void;
+  /** Cómics de su serie, contando este. */
+  seriesSize: number;
+  /** Aplica su sentido y su vista al resto de la serie. */
+  onSeriesMode: () => Promise<void>;
   view: PageView;
   onView: (view: PageView) => void;
   look: BookLook;
@@ -116,6 +120,9 @@ function Settings(props: Props) {
           </label>
         )}
       </Field>
+      {props.seriesSize > 1 && (
+        <SeriesMode key={JSON.stringify(mode)} count={props.seriesSize} onApply={props.onSeriesMode} />
+      )}
       {view !== "book" && (
         <Field title="Ajuste de página" hint="Se aplica a todos los cómics.">
           <Choice
@@ -150,6 +157,25 @@ function Settings(props: Props) {
       </Field>
       {view === "book" && <BookControls look={look} onChange={onLook} />}
     </div>
+  );
+}
+
+/** Aplicar a la serie es siempre una decisión expresa: nada se hereda por su cuenta. */
+function SeriesMode({ count, onApply }: { count: number; onApply: () => Promise<void> }) {
+  const [result, setResult] = useState<string | null>(null);
+  const apply = () =>
+    onApply().then(
+      () => setResult(`Los ${count} cómics de la serie se abrirán así.`),
+      (reason) => setResult(`No se pudo aplicar. ${reason}`),
+    );
+  return (
+    <section className="panel-field">
+      <button className="button" disabled={result !== null} onClick={() => void apply()}>
+        <Layers />
+        Usar este sentido y vista en toda la serie
+      </button>
+      {result && <p role="status">{result}</p>}
+    </section>
   );
 }
 

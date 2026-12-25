@@ -1,7 +1,8 @@
 // Decide qué tarjetas se ven: las elegidas, o una propuesta automática, y el resto.
 import type { Collection, Comic, Layout, Tile, TileSize, TileTarget } from "../../engine";
-import { isFinished, toContinue } from "../collection";
+import { isFinished } from "../collection";
 import { comicsIn, groupBy, plain, valuesOf, type Field, type Group, type Place } from "../places";
+import { toContinue } from "../series";
 import { DEFAULTS, MIN_COLUMNS, targetKey } from "./layout";
 
 /** Lo que dibuja una tarjeta: un cómic, o un grupo que lleva a otro lugar. */

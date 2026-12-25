@@ -22,6 +22,8 @@ export const ACTIONS = {
   direction: "Modo manga",
   bookmark: "Poner o quitar marcador",
   pages: "Panel de páginas",
+  nextVolume: "Tomo siguiente",
+  previousVolume: "Tomo anterior",
   focus: "Leer sin distracciones",
   fullscreen: "Pantalla completa",
 } as const;
@@ -52,6 +54,8 @@ const DEFAULTS: Shortcuts = {
   direction: ["m"],
   bookmark: ["b"],
   pages: ["p"],
+  nextVolume: ["Shift+PageDown"],
+  previousVolume: ["Shift+PageUp"],
   focus: ["s"],
   fullscreen: ["f", "F11"],
 };

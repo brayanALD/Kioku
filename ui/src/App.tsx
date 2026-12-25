@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { engine, type OpenedComic } from "./engine";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { engine, type Comic, type OpenedComic } from "./engine";
 import { Library } from "./library/Library";
+import { neighbours, seriesOf } from "./library/series";
 import { useLibrary } from "./library/useLibrary";
 import { isTyping } from "./navigation/inputs";
 import { useNavigation } from "./navigation/useNavigation";
@@ -68,6 +69,24 @@ export function App() {
     navigation.move(by);
   }
 
+  const { comics } = library;
+  const current = opened?.comicId ?? null;
+  const volumes = useMemo(() => neighbours(comics ?? [], current), [comics, current]);
+  const series = useMemo(() => {
+    const comic = comics?.find(({ id }) => id === current);
+    return comics && comic ? seriesOf(comics, comic).map(({ id }) => id) : [];
+  }, [comics, current]);
+
+  /** Un tomo ya leído se abre por el final si se llega a él hacia atrás. */
+  async function changeVolume(volume: Comic) {
+    const backwards = volume.finished && volumes.previous?.comic === volume;
+    const request = async () => {
+      const comic = await engine.openComic(volume.id);
+      return backwards ? { ...comic, startPage: comic.pageCount - 1 } : comic;
+    };
+    if (await open(request)) navigation.changedComic(volume.id);
+  }
+
   function closeReader() {
     setOpened(null);
     if (navigation.reading) navigation.move(-1);
@@ -99,7 +118,17 @@ export function App() {
   }, [reading]);
 
   if (opened) {
-    return <Reader key={opened.id} comic={opened} onClose={closeReader} />;
+    return (
+      <Reader
+        key={opened.id}
+        comic={opened}
+        volumes={volumes}
+        series={series}
+        error={error}
+        onClose={closeReader}
+        onVolume={(volume) => void changeVolume(volume)}
+      />
+    );
   }
   if (configuring) {
     return (

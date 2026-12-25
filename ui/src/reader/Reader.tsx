@@ -4,6 +4,8 @@ import {
   Images,
   Maximize,
   Minimize,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   ZoomIn,
   ZoomOut,
@@ -12,7 +14,8 @@ import {
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent } from "react";
 import { Choice } from "../controls/Choice";
 import { Switch } from "../controls/Switch";
-import { engine, pageUrl, type OpenedComic, type PageSize, type PageView } from "../engine";
+import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView } from "../engine";
+import type { Neighbours, Volume } from "../library/series";
 import { loadPage } from "../pageImages";
 import { useSteps } from "../navigation/inputs";
 import { FITS, turnEffect, useFit, usePageTransition, type Fit } from "../preferences";
@@ -29,6 +32,7 @@ import { canScroll } from "./gestures";
 import { Stage } from "./Stage";
 import { startMode, type ChosenMode } from "./mode";
 import { setTimer, useTimer } from "./timer";
+import { VolumeCard } from "./VolumeCard";
 import { useLoupe, useZoom, ZOOM_STEP } from "./zoom";
 
 /** Franja de arriba y de abajo que muestra los controles al leer sin distracciones. */
@@ -37,10 +41,17 @@ const SCROLL_STEP_PX = 120;
 
 interface Props {
   comic: OpenedComic;
+  volumes: Neighbours;
+  /** Fichas de su serie, incluida la suya. */
+  series: number[];
+  /** Motivo por el que no se pudo abrir otro tomo. */
+  error: string | null;
   onClose: () => void;
+  /** Cambia a otro tomo sin salir del lector. */
+  onVolume: (volume: Comic) => void;
 }
 
-export function Reader({ comic, onClose }: Props) {
+export function Reader({ comic, volumes, series, error: openError, onClose, onVolume }: Props) {
   const lastPage = comic.pageCount - 1;
   const [page, setPage] = useState(comic.startPage);
   const [bookmarks, setBookmarks] = useState(comic.bookmarks);
@@ -59,6 +70,8 @@ export function Reader({ comic, onClose }: Props) {
   const loupe = useLoupe(stage, zoom, zoomTo);
   const timer = useTimer();
   const enterAtEnd = useRef(false);
+  /** Extremo por el que se ha querido salir del tomo. */
+  const [edge, setEdge] = useState<-1 | 1 | null>(null);
 
   const [bookFails, setBookFails] = useState(false);
   const [bookNotice, setBookNotice] = useState(false);
@@ -94,15 +107,27 @@ export function Reader({ comic, onClose }: Props) {
 
   function goTo(target: number) {
     enterAtEnd.current = false;
+    setEdge(null);
     setPage(target);
   }
 
   function turn(step: number, atEnd = false) {
     const next = spreads[position + step]?.[0];
-    if (next === undefined) return;
+    if (next === undefined) {
+      // Al principio solo hay algo que ofrecer si existe un tomo anterior.
+      if (step > 0 || volumes.previous) setEdge(step > 0 ? 1 : -1);
+      return;
+    }
     enterAtEnd.current = atEnd;
     setPage(next);
   }
+
+  async function openVolume(volume: Volume | null) {
+    if (!volume) return;
+    await saver.flush();
+    onVolume(volume.comic);
+  }
+  const beyond = edge === null ? null : edge > 0 ? volumes.next : volumes.previous;
 
   /** Recorre la página por tramos y, al llegar al borde, pasa a la siguiente. */
   function readOn(step: number) {
@@ -189,13 +214,25 @@ export function Reader({ comic, onClose }: Props) {
     },
     pages: () => setPanel(panel === "pages" ? null : "pages"),
     focus: toggleFocus,
+    nextVolume: () => void openVolume(volumes.next),
+    previousVolume: () => void openVolume(volumes.previous),
     fullscreen: toggleFullscreen,
+  };
+  /** Con la tarjeta de fin de tomo a la vista, repetir el gesto cambia de tomo. */
+  const advances: Partial<Record<Action, -1 | 1>> = {
+    right: forwardSide,
+    left: forwardSide > 0 ? -1 : 1,
+    next: 1,
+    forward: 1,
+    previous: -1,
+    backward: -1,
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      if (panel) setPanel(null);
+      if (edge !== null) setEdge(null);
+      else if (panel) setPanel(null);
       // Quien siempre lee a pantalla completa espera volver a la biblioteca.
       else if (screenMode === "reader" && !settings.reader.fullscreen) toggleFullscreen();
       else void close();
@@ -208,6 +245,13 @@ export function Reader({ comic, onClose }: Props) {
     const action = actionFor(shortcuts, key);
     if (!action) return;
     event.preventDefault();
+    const step = advances[action];
+    if (edge !== null && step) {
+      if (step !== edge) setEdge(null);
+      // Mantener la tecla pulsada no debe saltar de un tomo a otro.
+      else if (!event.repeat) void openVolume(beyond);
+      return;
+    }
     actions[action]();
   });
   const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
@@ -299,6 +343,12 @@ export function Reader({ comic, onClose }: Props) {
         <div className="bar-group surface">
           <BarButton icon={ArrowLeft} label="Volver" onClick={() => void close()} />
           <h1 title={comic.title}>{comic.title}</h1>
+          {(volumes.previous || volumes.next) && (
+            <div className="volumes" role="group" aria-label="Tomos de la serie">
+              <VolumeButton icon={SkipBack} name="Anterior" volume={volumes.previous} onOpen={openVolume} />
+              <VolumeButton icon={SkipForward} name="Siguiente" volume={volumes.next} onOpen={openVolume} />
+            </div>
+          )}
         </div>
         <div className="bar-group surface">
           <BarButton
@@ -339,6 +389,8 @@ export function Reader({ comic, onClose }: Props) {
           onPage={goTo}
           mode={mode}
           onMode={changeMode}
+          seriesSize={series.length}
+          onSeriesMode={() => engine.saveModeFor(series, mode)}
           view={view}
           onView={changeView}
           look={settings.book}
@@ -396,6 +448,18 @@ export function Reader({ comic, onClose }: Props) {
           </div>
         </div>
       </footer>
+      {edge !== null && (
+        <VolumeCard
+          side={edge}
+          title={comic.title}
+          volume={beyond}
+          inSeries={series.length > 1}
+          onOpen={() => void openVolume(beyond)}
+          onLibrary={() => void close()}
+          onRestart={() => goTo(0)}
+          onClose={() => setEdge(null)}
+        />
+      )}
       {bookNotice && (
         <div className="notice reader-message" role="alert">
           <p>Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.</p>
@@ -421,9 +485,9 @@ export function Reader({ comic, onClose }: Props) {
           </button>
         </div>
       )}
-      {error && (
+      {(error ?? openError) && (
         <p className="notice error reader-message" role="alert">
-          {error}
+          {error ?? openError}
         </p>
       )}
     </main>
@@ -442,6 +506,22 @@ function BarButton({ icon: Icon, label, filled = false, ...button }: BarButtonPr
     <button className="button" aria-label={label} title={label} {...button}>
       <Icon fill={filled ? "currentColor" : "none"} />
       <span className="button-label">{label}</span>
+    </button>
+  );
+}
+
+interface VolumeButtonProps {
+  icon: LucideIcon;
+  name: string;
+  volume: Volume | null;
+  onOpen: (volume: Volume | null) => void;
+}
+
+function VolumeButton({ icon: Icon, name, volume, onOpen }: VolumeButtonProps) {
+  const label = volume ? `${name}: ${volume.comic.title}` : `${name}: no hay`;
+  return (
+    <button className="button icon-only" aria-label={label} title={label} disabled={!volume} onClick={() => onOpen(volume)}>
+      <Icon />
     </button>
   );
 }

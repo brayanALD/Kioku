@@ -23,9 +23,6 @@ export const isFinished = (comic: Comic) => comic.finished;
 export const isUnderway = (comic: Comic) =>
   wasOpened(comic) && comic.page < comic.pageCount - 1 && (!comic.finished || comic.page > 0);
 
-/** Lectura más reciente que sigue a medias. */
-export const toContinue = (comics: Comic[]): Comic | undefined => arrange(comics.filter(isUnderway), "read")[0];
-
 export function readingStatus(comic: Comic): string {
   if (comic.readOrder === null) return `Sin leer · ${comic.pageCount} págs.`;
   if (!comic.finished) return `Página ${comic.page + 1} de ${comic.pageCount}`;
