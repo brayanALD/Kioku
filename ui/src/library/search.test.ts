@@ -55,3 +55,17 @@ describe("búsqueda", () => {
     expect(suggest(comics, "faro 5", membership).map(({ criterion, key }) => [criterion, key])).toEqual([["series", "el faro de ambar"]]);
   });
 });
+
+test("lo que se recuerda entre búsquedas no se queda viejo", () => {
+  const before = [comic(1, "Faro", { details: { author: "Ana" } }), comic(2, "Luna")];
+  const alone = membershipOf([]);
+  expect(search(before, "eva", alone).comics).toEqual([]);
+  expect(suggest(before, "eva", alone)).toEqual([]);
+  // Una corrección a mano llega como otro objeto; una colección nueva, como otra pertenencia.
+  const after = [comic(1, "Faro", { details: { author: "Eva" } }), before[1]!];
+  expect(search(after, "eva", alone).comics.map(({ id }) => id)).toEqual([1]);
+  expect(suggest(after, "eva", alone).map(({ label }) => label)).toEqual(["Autor: Eva"]);
+  const summer = membershipOf([{ id: 7, name: "Verano", comics: [2], byHand: null }]);
+  expect(search(after, "verano", summer).comics.map(({ id }) => id)).toEqual([2]);
+  expect(suggest(after, "verano", summer).map(({ label }) => label)).toEqual(["Colección: Verano"]);
+});

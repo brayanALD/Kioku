@@ -5,6 +5,9 @@ import { plain } from "./places";
 
 /** Un cómic preparado para buscar en él. */
 interface Entry {
+  /** De qué se preparó: mientras sean los mismos objetos, no hay nada que comprobar. */
+  comic: Comic;
+  collections: readonly Collection[];
   source: string;
   text: string;
   words: string[];
@@ -13,15 +16,18 @@ interface Entry {
 /** Normalizar es lo que más tarda: solo se repite si los datos cambian. */
 const entries = new Map<number, Entry>();
 
-function entryOf(comic: Comic, collections: readonly Collection[]): Entry {
+const NONE: readonly Collection[] = [];
+
+function entryOf(comic: Comic, collections: readonly Collection[] = NONE): Entry {
+  const known = entries.get(comic.id);
+  if (known?.comic === comic && known.collections === collections) return known;
   const fileName = comic.path.split(/[\\/]/).pop() ?? "";
   const names = collections.map(({ name }) => name);
   const kind = comic.manga ? "manga" : "";
   const source = [comic.title, ...Object.values(comic.details), fileName, formatOf(comic), kind, ...names].join(" ");
-  const known = entries.get(comic.id);
-  if (known?.source === source) return known;
-  const text = plain(source);
-  const entry = { source, text, words: text.split(/[^\p{L}\p{N}]+/u).filter(Boolean) };
+  const text = known?.source === source ? known.text : plain(source);
+  const words = known?.source === source ? known.words : text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const entry = { comic, collections, source, text, words };
   entries.set(comic.id, entry);
   return entry;
 }
@@ -48,7 +54,7 @@ function contains(entry: Entry, term: string, unfinished: boolean): boolean {
 function find(comics: readonly Comic[], terms: string[], unfinished: boolean, membership: Membership): Comic[] {
   const matches = (exact: boolean) =>
     comics.filter((comic) => {
-      const entry = entryOf(comic, membership.get(comic.id) ?? []);
+      const entry = entryOf(comic, membership.get(comic.id));
       return terms.every((term, index) => contains(entry, term, !exact && index === terms.length - 1));
     });
   const exact = matches(true);
@@ -70,7 +76,7 @@ export function search(comics: readonly Comic[], query: string, membership: Memb
   const found = find(comics, terms, unfinished, membership);
   if (found.length > 0) return { comics: found, corrected: null };
 
-  const known = new Set(comics.flatMap((comic) => entryOf(comic, membership.get(comic.id) ?? []).words));
+  const known = new Set(comics.flatMap((comic) => entryOf(comic, membership.get(comic.id)).words));
   const corrected = terms.map((term) => closest(term, known));
   if (corrected.join() === terms.join()) return { comics: [], corrected: null };
   const others = find(comics, corrected, false, membership);
@@ -119,18 +125,31 @@ export interface Suggestion extends Facet {
 const SUGGESTED: readonly Criterion[] = ["series", "author", "collection", "publisher", "genre", "format"];
 const MAX_SUGGESTIONS = 4;
 
+interface Named {
+  comics: readonly Comic[];
+  membership: Membership;
+  facets: { criterion: Criterion; facet: Facet; text: string }[];
+}
+let named: Named | null = null;
+
+/** Todo lo que se puede sugerir. No depende de lo escrito: se cuenta una vez por biblioteca. */
+function suggestible(comics: readonly Comic[], membership: Membership): Named["facets"] {
+  if (named?.comics !== comics || named.membership !== membership) {
+    const facets = SUGGESTED.flatMap((criterion) =>
+      facetsOf(comics, NO_FILTERS, criterion, membership).map((facet) => ({ criterion, facet, text: plain(facet.name) })),
+    );
+    named = { comics, membership, facets };
+  }
+  return named.facets;
+}
+
 /** Filtros cuyo nombre se parece a lo escrito, como el autor "Lucía Ferrer" para "ferrer". */
 export function suggest(comics: readonly Comic[], query: string, membership: Membership): Suggestion[] {
   const terms = termsOf(query).filter((term) => !NUMBER.test(term));
   if (terms.join("").length < 2) return [];
-  return SUGGESTED.flatMap((criterion) =>
-    facetsOf(comics, NO_FILTERS, criterion, membership)
-      .filter(({ name }) => {
-        const text = plain(name);
-        return terms.every((term) => text.includes(term));
-      })
-      .map((facet) => ({ ...facet, criterion, label: `${CRITERION_NAMES[criterion]}: ${facet.name}` })),
-  )
+  return suggestible(comics, membership)
+    .filter(({ text }) => terms.every((term) => text.includes(term)))
+    .map(({ criterion, facet }) => ({ ...facet, criterion, label: `${CRITERION_NAMES[criterion]}: ${facet.name}` }))
     .sort((a, b) => b.count - a.count)
     .slice(0, MAX_SUGGESTIONS);
 }
