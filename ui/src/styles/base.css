@@ -110,6 +110,39 @@ h3 {
   animation: appear calc(200ms * var(--pace)) 300ms backwards;
 }
 
+/* Cubre la ventana mientras se arrastra algo desde Windows. */
+.drop-target {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  background: rgb(11 12 14 / 55%);
+  animation: appear calc(140ms * var(--pace));
+  pointer-events: none;
+}
+
+.drop-target::before {
+  content: "";
+  position: absolute;
+  inset: 1rem;
+  border: 2px dashed rgb(255 255 255 / 65%);
+  border-radius: 24px;
+}
+
+.drop-target > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 1.5rem 2.5rem;
+  text-align: center;
+}
+
+.drop-target svg {
+  width: 2rem;
+  height: 2rem;
+}
+
 @keyframes appear {
   from {
     opacity: 0;

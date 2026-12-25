@@ -131,6 +131,8 @@ pub struct AppState {
     library: Result<Mutex<Library>, String>,
     /// Archivo que Windows pide abrir, al arrancar o con Kioku ya abierto.
     startup_file: Mutex<Option<PathBuf>>,
+    /// Lo último que se ha soltado en la ventana, a la espera de que la interfaz lo pida.
+    dropped: Mutex<Vec<PathBuf>>,
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub covers_dir: PathBuf,
@@ -204,6 +206,7 @@ impl AppState {
             book: Mutex::new(None),
             library,
             startup_file: Mutex::new(startup_file),
+            dropped: Mutex::default(),
             data_dir: data_dir.to_path_buf(),
             cache_dir: cache_dir.to_path_buf(),
             covers_dir: cache_dir.join("covers"),
@@ -231,6 +234,14 @@ impl AppState {
 
     pub fn take_startup_file(&self) -> Option<PathBuf> {
         lock(&self.startup_file).take()
+    }
+
+    pub fn keep_dropped(&self, paths: Vec<PathBuf>) {
+        *lock(&self.dropped) = paths;
+    }
+
+    pub fn take_dropped(&self) -> Vec<PathBuf> {
+        std::mem::take(&mut *lock(&self.dropped))
     }
 
     /// Guarda el cómic en la biblioteca, o actualiza su ficha si ya estaba.

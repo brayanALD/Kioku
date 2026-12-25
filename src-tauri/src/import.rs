@@ -2,7 +2,7 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
-    io,
+    fs, io,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -271,6 +271,55 @@ pub fn import_files(
     import(state, permit, files, false, progress)
 }
 
+/// Importa lo que se ha soltado en la ventana: cómics sueltos, carpetas en las que buscarlos o
+/// las dos cosas a la vez.
+pub fn import_dropped(
+    state: &AppState,
+    permit: &ImportPermit,
+    dropped: &[PathBuf],
+    progress: impl Fn(ImportProgress),
+) -> Result<ImportSummary, String> {
+    let (folders, comics): (Vec<PathBuf>, Vec<PathBuf>) = dropped
+        .iter()
+        .cloned()
+        .partition(|path| path.is_dir() && !is_one_comic(path));
+    let mut summary = import_files(state, permit, &comics, &progress)?;
+    for folder in &folders {
+        if permit.is_cancelled() {
+            break;
+        }
+        let ImportSummary {
+            added,
+            known,
+            moved,
+            failed,
+            ..
+        } = import_folder(state, permit, folder, &progress)?;
+        summary.added += added;
+        summary.known += known;
+        summary.moved += moved;
+        summary.failed.extend(failed);
+    }
+    summary.cancelled = permit.is_cancelled();
+    Ok(summary)
+}
+
+/// La carpeta es un cómic en sí misma, y no un sitio donde buscarlos: recordarla para revisarla
+/// no tendría sentido.
+fn is_one_comic(folder: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return false;
+    };
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            return false;
+        }
+        files.push(entry.path());
+    }
+    comic_formats::is_comic_folder(&files)
+}
+
 /// `from_scan` indica que nadie eligió los archivos uno a uno: un ZIP sin
 /// imágenes es entonces un archivo ajeno, no un error que haya que mostrar.
 fn import(
@@ -419,6 +468,40 @@ mod tests {
         let again = import_folder(&state, &permit, &comics, |_| {}).unwrap();
         assert_eq!((again.added, again.known), (0, 2));
         assert_eq!(state.library().unwrap().comics().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn imports_what_is_dropped_whatever_it_is() {
+        let dir = TempDir::new().unwrap();
+        let folder = dir.path().join("cómics");
+        let chapter = dir.path().join("Capítulo 1");
+        for created in [&folder, &chapter] {
+            fs::create_dir_all(created).unwrap();
+        }
+        fs::write(folder.join("uno.cbz"), cbz(&["1.png"])).unwrap();
+        fs::write(folder.join("nota.txt"), b"hola").unwrap();
+        for page in ["1.png", "2.png", "3.png"] {
+            fs::write(chapter.join(page), PIXEL).unwrap();
+        }
+        let loose = dir.path().join("suelto.cbz");
+        fs::write(&loose, cbz(&["1.png", "2.png"])).unwrap();
+        let other = dir.path().join("lista.txt");
+        fs::write(&other, b"hola").unwrap();
+
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+        state.keep_dropped(vec![loose, folder.clone(), chapter, other]);
+        let dropped = state.take_dropped();
+        let summary = import_dropped(&state, &permit, &dropped, |_| {}).unwrap();
+        assert_eq!((summary.added, summary.known), (3, 0));
+        // Lo que se suelta a propósito y no es un cómic se dice; lo que hay en una carpeta, no.
+        let failed: Vec<_> = summary.failed.iter().map(|item| &item.name).collect();
+        assert_eq!(failed, ["lista.txt"]);
+        // La carpeta se revisará; la que es un cómic en sí misma, no.
+        let folders = state.library().unwrap().folders().unwrap();
+        assert_eq!(folders.len(), 1);
+        assert_eq!(folders[0].path, folder);
+        assert!(state.take_dropped().is_empty());
     }
 
     #[test]

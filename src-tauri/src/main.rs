@@ -4,6 +4,7 @@
 mod backup;
 mod commands;
 mod covers;
+mod dropping;
 mod import;
 mod layouts;
 mod memory;
@@ -22,7 +23,7 @@ use std::{
 };
 
 use comic_formats::{PDF_WORKER_ARGUMENT, serve_pdf};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, WindowEvent};
 
 use state::AppState;
 use window::WindowMemory;
@@ -93,6 +94,9 @@ fn run_application(startup_file: Option<PathBuf>) {
         })
         .on_window_event(|window, event| {
             let app = window.app_handle();
+            if let WindowEvent::DragDrop(event) = event {
+                return dropping::follow(app, event);
+            }
             if let (Some(memory), Some(window)) = (
                 app.try_state::<WindowMemory>(),
                 app.get_webview_window(window.label()),
@@ -126,6 +130,8 @@ fn run_application(startup_file: Option<PathBuf>) {
             layouts::delete_layout,
             commands::import_files,
             commands::import_folder,
+            commands::import_dropped,
+            commands::open_dropped,
             commands::review_library,
             commands::cancel_import,
             commands::library_folders,

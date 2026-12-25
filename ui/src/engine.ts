@@ -219,7 +219,17 @@ export interface Progress {
 /** Palabra de una página y su sitio en ella, en partes de 0 a 1. */
 export type Word = readonly [text: string, left: number, top: number, right: number, bottom: number];
 
-export type ImportKind = "files" | "folder";
+/** `dropped` es lo último que se ha soltado en la ventana. */
+export type ImportKind = "files" | "folder" | "dropped";
+
+/** Algo se arrastra desde Windows sobre la ventana. */
+export interface Drag {
+  phase: "over" | "left" | "dropped";
+  /** Archivos y carpetas; ninguno si es otra cosa, como un texto. */
+  items: number;
+  /** Es un solo archivo. */
+  single: boolean;
+}
 
 /** Archivo elegido para un cómic perdido: es el mismo, o su contenido es otro. */
 export type Located = { kind: "same" } | { kind: "different"; pages: number };
@@ -231,6 +241,12 @@ export const engine = {
     const listening = listen("open-requested", listener);
     return () => void listening.then((stop) => stop());
   },
+  onDrag(listener: (drag: Drag) => void) {
+    const listening = listen<Drag>("drag", ({ payload }) => listener(payload));
+    return () => void listening.then((stop) => stop());
+  },
+  /** Abre el archivo que se ha soltado en la ventana. */
+  openDropped: () => invoke<OpenedComic | null>("open_dropped"),
   libraryComics: () => invoke<Comic[]>("library_comics"),
   openComic: (id: number) => invoke<OpenedComic>("open_comic", { id }),
   /** Si el archivo de un cómic está. Si falta, queda anotado en su ficha. */

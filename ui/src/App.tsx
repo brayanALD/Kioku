@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { coverUrl, engine, type Comic, type OpenedComic, type Presence } from "./engine";
+import { DropTarget, opensOnDrop } from "./DropTarget";
+import { coverUrl, engine, type Comic, type Drag, type OpenedComic, type Presence } from "./engine";
 import { coverAppears, coverInSight, fly, onImpatience, rectOf, type Rect } from "./flight";
 import { LOST } from "./library/filters";
 import { Library } from "./library/Library";
@@ -34,6 +35,8 @@ export function App() {
    * para recibirla (`waiting`) y mientras vuelve (`out`).
    */
   const [passing, setPassing] = useState<"in" | "waiting" | "out" | null>(null);
+  /** Lo que se está arrastrando sobre la ventana. */
+  const [drag, setDrag] = useState<Drag | null>(null);
   const busy = useRef(false);
   const library = useLibrary();
   const importer = useImporter(library.refresh);
@@ -87,8 +90,9 @@ export function App() {
     if (await open(() => engine.openComic(id), id)) navigation.opened(id);
   };
 
-  const openRequested = useEffectEvent(async () => {
-    const comic = await open(engine.startupComic);
+  /** Abre lo que se ha pedido desde Windows. */
+  const openRequested = useEffectEvent(async (request = engine.startupComic) => {
+    const comic = await open(request);
     if (comic?.comicId == null) return;
     navigation.opened(comic.comicId);
     if (comic.added) setGuest({ id: comic.comicId, stays: reader.keepOpened });
@@ -97,6 +101,18 @@ export function App() {
     void openRequested();
     return engine.onOpenRequested(() => void openRequested());
   }, []);
+
+  const onDrag = useEffectEvent((next: Drag) => {
+    setDrag(next.phase === "over" && next.items > 0 ? next : null);
+    if (next.phase !== "dropped" || next.items === 0) return;
+    if (opensOnDrop(next, opened !== null)) void openRequested(engine.openDropped);
+    else if (!importer.running) {
+      // El resultado se cuenta en la biblioteca.
+      setConfiguring(null);
+      void importer.run("dropped");
+    }
+  });
+  useEffect(() => engine.onDrag((next) => onDrag(next)), []);
 
   const checkFolders = useEffectEvent(() => {
     if (checkOnStart) void importer.run("review", true);
@@ -240,6 +256,7 @@ export function App() {
           onVolume={(volume) => void changeVolume(volume)}
         />
       )}
+      {drag && <DropTarget drag={drag} reading={opened !== null} busy={importer.running} />}
       {opening && !opened && (
         <p className="opening" role="status">
           Abriendo…

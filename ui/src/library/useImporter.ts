@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { engine, type ImportProgress, type ImportSummary } from "../engine";
+import { engine, type ImportKind, type ImportProgress, type ImportSummary } from "../engine";
 
-/** Elegir archivos o una carpeta, revisar las ya conocidas, o decir dónde está ahora una. */
-export type ImportTask = "files" | "folder" | "review" | { replaces: number };
+/**
+ * Elegir archivos o una carpeta, añadir lo que se ha soltado, revisar las carpetas ya
+ * conocidas, o decir dónde está ahora una.
+ */
+export type ImportTask = ImportKind | "review" | { replaces: number };
 
 export type ImportState =
   /** `searching`: se ha pedido buscar novedades, y merece decirlo aunque aún no haya avance. */

@@ -455,6 +455,24 @@ pub fn import_folder(
     .map(Some)
 }
 
+/// Importa los archivos y carpetas que se han soltado en la ventana.
+#[tauri::command(async)]
+pub fn import_dropped(
+    state: State<'_, AppState>,
+    on_progress: Channel<ImportProgress>,
+) -> Result<ImportSummary, String> {
+    let permit = state.import.start().ok_or(IMPORT_RUNNING)?;
+    let dropped = state.take_dropped();
+    import::import_dropped(&state, &permit, &dropped, report_to(on_progress))
+}
+
+/// Abre el archivo que se ha soltado en la ventana.
+#[tauri::command(async)]
+pub fn open_dropped(state: State<'_, AppState>) -> Result<Option<OpenedComic>, String> {
+    let dropped = state.take_dropped();
+    dropped.first().map(|path| open(&state, path)).transpose()
+}
+
 /// Busca novedades en las carpetas de la biblioteca y anota los archivos que faltan.
 #[tauri::command(async)]
 pub fn review_library(
