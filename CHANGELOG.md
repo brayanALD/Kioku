@@ -17,6 +17,12 @@ Las versiones siguen el formato `mayor.menor.corrección`.
 - El libro tiene tapa del color de su portada, grosor según sus páginas y papel que se trasluce.
 - Las colecciones se pueden ordenar a mano, arrastrando o con el teclado.
 - El temporizador se puede alargar cinco minutos.
+- Buscar novedades en las carpetas de la biblioteca, a petición o al abrir Kioku.
+- Los cómics cuyo archivo falta se marcan y se pueden recuperar todos a la vez. Un disco
+  desconectado no cuenta como archivos perdidos.
+- Copia de seguridad en un archivo: progreso, marcadores, colecciones, datos corregidos, Bento y
+  ajustes. Antes de recuperarla enseña qué cambiará, y se puede deshacer.
+- Configuración dice cuánto ocupa cada cosa y permite borrar las portadas que sobran.
 - Ir a una página por su número, y miniatura de la página al señalar la barra.
 - Búsqueda de texto en los PDF que lo guardan.
 - Abre PDF de varios GB sin cargarlos en memoria.

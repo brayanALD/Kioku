@@ -16,6 +16,8 @@ Kioku significa "memoria" en japonés: recuerda dónde quedó cada lectura.
 - **Libro:** hojas que se doblan al arrastrarlas, siete luces, cuatro mesas y papel ajustable. Sale
   de la estantería al abrirlo y vuelve a su sitio al cerrarlo.
 - **Pantalla completa** en cualquier monitor, y lectura sin distracciones.
+- **Seguro:** busca novedades en tus carpetas cuando se lo pides, avisa de los archivos que faltan
+  sin borrar nada, y guarda copias de tu progreso.
 - **Privado:** no se conecta a Internet y nunca copia, mueve ni modifica tus cómics.
 
 Está hecho con Rust, Tauri 2 y React.
@@ -53,14 +55,31 @@ Kioku está pensado también para macOS y Linux, pero allí aún no se ha probad
   archivos se quedan donde están.
 - **Carpetas de imágenes:** una carpeta cuenta como cómic si contiene al menos tres imágenes,
   son mayoría entre sus archivos y no hay otros cómics en ella.
-- **Archivos movidos:** vuelve a importar su nueva carpeta y conservarán el progreso.
+- **Novedades:** Kioku recuerda las carpetas que importas. **Importar → Buscar novedades** añade lo
+  que haya de nuevo. También puede hacerlo al abrirse: se activa en Configuración → Carpetas y copias.
+- **Archivos que faltan:** esa revisión marca los cómics que ya no están en su sitio, pero no quita
+  ninguno. Si has movido la carpeta, dile dónde está ahora y conservarán el progreso. Los de un disco
+  desconectado se quedan como estaban.
 - **Datos:** la serie, el volumen y el número salen del nombre del archivo y sus carpetas. El
   autor, la editorial y el género, de `ComicInfo.xml` si el cómic lo incluye. Puedes
   corregirlos en Detalles; el archivo no cambia.
 - **Quitar un cómic** solo elimina su ficha: progreso, marcadores, datos corregidos y
-  colecciones.
+  colecciones. Una revisión no lo trae de vuelta; importarlo otra vez, sí.
 
 No se pueden leer archivos protegidos con contraseña ni RAR divididos en varias partes.
+
+### Copia de seguridad
+
+En **Configuración → Carpetas y copias** puedes guardar en un archivo tu progreso, los marcadores, las
+colecciones, los datos corregidos, el Bento y los ajustes. Los cómics no van dentro.
+
+Al recuperarla, Kioku enseña antes qué cambiará. Puedes **sumarla** a lo que hay, sin perder nada, o
+**volver** a como estaba todo entonces. En los dos casos se puede deshacer.
+
+Para cambiar de equipo, recupera la copia en el nuevo e importa allí tus cómics, estén donde estén:
+Kioku los reconoce por su contenido.
+
+La copia incluye los nombres y las carpetas de tus cómics. Tenlo en cuenta si la compartes.
 
 ## Organizar el Bento
 

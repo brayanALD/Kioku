@@ -13,7 +13,7 @@ de forma sencilla y en español.
 | `crates/core` | Modelos y reglas puras. No depende de Tauri ni de la interfaz |
 | `crates/formats` | Lee cada formato mediante el trait `ComicSource` |
 | `crates/imaging` | Reduce páginas a portadas |
-| `crates/library` | Biblioteca y progreso en SQLite; busca archivos en carpetas |
+| `crates/library` | Biblioteca y progreso en SQLite, su copia de seguridad, y archivos en carpetas |
 | `src-tauri` | Ventana, comandos y protocolo `comic://` que sirve páginas y portadas |
 | `src-tauri/installer-hooks.nsh` | Añadidos al instalador de Windows |
 | `scripts` | Tareas de mantenimiento |
@@ -22,7 +22,7 @@ de forma sencilla y en español.
 | `ui/src/library` | Biblioteca: cuadrícula, lista, el tablero (`bento/`) y la estantería (`shelf/`) |
 | `ui/src/reader` | Lector: vista plana y, en `book/`, el libro en WebGL2 |
 | `ui/src/window` | Pantalla completa: ventana, aplicación o lector |
-| `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas |
+| `ui/src/settings`, `ui/src/theme` | Ajustes, Configuración y los cuatro temas. En `data/`, carpetas, copias y espacio |
 | `ui/src/controls`, `ui/src/styles` | Controles compartidos y estilos por zonas |
 
 ## Reglas de arquitectura
@@ -50,6 +50,12 @@ de forma sencilla y en español.
 - El modo de lectura es de cada cómic: manda lo elegido, luego lo que dice su archivo y al
   final lo general. Nunca se hereda de la carpeta ni de otro cómic.
 - «Leído» se guarda (`finished`); no se deduce de la página en la que se quedó.
+- Lo que guarde de la persona una columna nueva va también en la copia (`backup.rs`); una prueba
+  lo recuerda. La copia se lee como un archivo ajeno: se comprueba todo, y no se llama a una carpeta
+  de red sin avisar antes.
+- Un archivo falta (`lost`) solo si su unidad responde (`presence.rs`). Nada se quita de la
+  biblioteca por no estar. Lo que alguien quitó no vuelve con una revisión (`removed_files`).
+- Las carpetas se revisan a petición; no hay nada vigilándolas en segundo plano.
 - Un cómic es un archivo o una carpeta de imágenes (`is_comic_folder` decide cuáles).
   Se reconoce por su ruta y, si se movió, por la huella de su contenido.
 - Los datos descriptivos salen, por este orden, de la corrección a mano, `ComicInfo.xml` y

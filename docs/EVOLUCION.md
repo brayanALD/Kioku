@@ -120,7 +120,7 @@ Prioridad: crítica, alta, media o baja. Tamaño: S, M o L. La fase es la de la 
 | P17 | Barra de Organizar | `Organizer.tsx`, `bento.css` | Tamaños en un selector compacto; quitar siempre en la misma fila | Baja | S | 2 | Resuelto |
 | P18 | Teclado | `VirtualGrid.tsx`, `ComicList.tsx`, `BentoGrid.tsx` | Una parada de Tab por lista y flechas dentro | Baja | M | 2 | Resuelto |
 | P19 | Apertura externa | `App.tsx`, `state.rs` | Aviso «Añadido a tu biblioteca» con «Quitar», y ajuste para no añadir | Baja | S | 2 | Resuelto |
-| P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Aviso hecho; revisión en la 6 |
+| P07 | Archivos perdidos | `library/lib.rs`, `commands.rs`, `ComicList.tsx`, `Details.tsx` | F2: el aviso ofrece «Localizar» o «Quitar». F6: revisión general | Media | M | 2 y 6 | Resuelto |
 | N2 | Portadas de webtoon | `imaging/lib.rs`, `covers.rs` | Recortar la parte de arriba antes de reducir | Baja | S | 3 | Resuelto |
 | P03 | Webtoon | nuevo `reader/strip/`, `reading.rs`, `pageWorker.ts`, `Reader.tsx` | Cuarta vista «Vertical» | Alta | L | 4 | Resuelto |
 | P20 | Luces iguales | `renderer.ts`, `shaders.ts`, `look.ts` | Resuelto con la habitación iluminada | Baja | M | 5 | Resuelto |
@@ -378,3 +378,44 @@ sombras desenfocadas.
 
 Sin comprobar: un equipo lento de verdad, donde actuaría el ajuste de resolución (hay pruebas de su
 lógica).
+
+## 14. Resultados de la Fase 6
+
+- **Carpetas:** Kioku recuerda las que se importan y busca en ellas a petición, desde Importar o
+  Configuración. Hay una opción, apagada, para hacerlo al abrir; entonces solo avisa si hay algo. No
+  hay nada vigilando en segundo plano.
+- **Archivos perdidos (P07):** la revisión marca los que faltan, que se ven con su propio filtro. Si la
+  carpeta se movió, basta con decir dónde está: se reconocen por su contenido y conservan todo. Nada se
+  quita solo, y lo que alguien quitó no vuelve.
+- **Unidades desconectadas:** antes de dar un archivo por perdido se mira si responde su unidad o su
+  carpeta de red. Si no, el cómic se queda como estaba y el aviso lo dice.
+- **Copia de seguridad:** un archivo `.kioku`, que por dentro es un JSON. Al recuperarla se ensaya
+  primero sobre la biblioteca y se deshace el ensayo: lo que se enseña es lo que pasará. Se puede
+  sumar, y entonces de cada cómic queda la lectura más reciente, o volver a ella. Un cómic que no está
+  en el equipo conserva su ficha y la recupera al importarlo.
+- **Seguridad de la copia:** se trata como un archivo ajeno. Se rechazan rutas que Kioku nunca
+  escribiría, se ajustan los valores imposibles y, si añade carpetas de red, se avisa antes de llamar a
+  ninguna. El archivo termina siempre en `.kioku`, así que no puede sustituir a un cómic.
+- **Espacio:** cuánto ocupa cada cosa, y botones para borrar portadas y copias automáticas.
+
+Migración 11: `folders`, `removed_files` y `comics.lost`. Una prueba avisa si una columna nueva se
+queda fuera de la copia.
+
+Medido en la versión optimizada:
+
+| Medida | 217 cómics reales | 5.000 de prueba |
+|---|---|---|
+| Buscar novedades, sin nada nuevo | 38 ms | 0,5 s |
+| Lo mismo si desaparece la carpeta | — | 0,5 s; no se quita ninguno |
+| Leer una copia y ensayar las dos formas | 177 ms | 0,4 s |
+| Recuperarla y deshacerla | 27 y 9 ms | 113 y 28 ms |
+| Tamaño de la copia | 193 kB | 3,5 MB |
+| Medir el espacio | 95 ms | 1,5 s |
+
+Comprobado en la ventana real, con los diálogos de Windows: importar, mover, borrar y añadir
+archivos; mover la carpeta entera; guardar, estropear, recuperar y deshacer; y pasar la biblioteca a
+una vacía, como en otro equipo. Pruebas automáticas: 118 de Rust y 158 de la interfaz. Contraste
+correcto en los cuatro temas.
+
+Sin comprobar: desconectar un disco de verdad durante una revisión (se ha probado con una letra que no
+existe) y una carpeta de red real.
