@@ -1,22 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { Collection, Comic, Tile, TileSize, TileTarget } from "../../engine";
+import type { Collection, Tile, TileSize, TileTarget } from "../../engine";
+import { comic } from "../../testing";
 import { arrange } from "../collection";
 import { automaticTiles, board, readShelf } from "./content";
 import { columnsFor, DEFAULTS, moveTile, pack, putTile, removeTile, stepTile, targetKey, type Slot } from "./layout";
-
-const comic = (id: number, series = "", extra: Partial<Comic> = {}): Comic => ({
-  id,
-  title: `${series || "Cómic"} ${id}`,
-  details: { series, volume: "", number: "", title: "", author: "", publisher: "", genre: "" },
-  edited: false,
-  path: `C:/${id}.cbz`,
-  page: 0,
-  pageCount: 20,
-  readOrder: null,
-  readAt: null,
-  favorite: false,
-  ...extra,
-});
 
 /** Celdas vacías por encima de la última fila en la que empieza una tarjeta. */
 function holes(slots: Slot[], columns: number): number {

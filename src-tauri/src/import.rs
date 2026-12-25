@@ -284,6 +284,57 @@ mod tests {
     }
 
     #[test]
+    fn a_detected_manga_is_the_only_one_read_backwards_in_a_mixed_folder() {
+        let dir = TempDir::new().unwrap();
+        let downloads = dir.path().join("Descargas");
+        fs::create_dir(&downloads).unwrap();
+        let manga = downloads.join("a manga.cbz");
+        let western = [downloads.join("b.cbz"), downloads.join("c.cbz")];
+        fs::write(&manga, cbz(&["1.png", "2.png", "ComicInfo.xml"])).unwrap();
+        fs::write(&western[0], cbz(&["1.png", "2.png"])).unwrap();
+        fs::write(&western[1], cbz(&["1.png", "2.png", "3.png"])).unwrap();
+        let state = state(&dir);
+        let permit = state.import.start().unwrap();
+        import_folder(&state, &permit, &downloads, |_| {}).unwrap();
+        let backwards = |path: &Path| {
+            let book = state.open_book(path).unwrap();
+            state.save_progress(book.id, 1).unwrap();
+            state.reading_data(&book).0.right_to_left
+        };
+        assert!(backwards(&manga));
+        assert!(!backwards(&western[0]));
+
+        // Cambiar uno no cambia a su vecino, y volver a importar no deshace la elección.
+        let book = state.open_book(&western[0]).unwrap();
+        let mode = comic_library::ReadingMode {
+            right_to_left: true,
+            ..Default::default()
+        };
+        state.save_mode(book.id, mode).unwrap();
+        assert!(!backwards(&western[1]));
+        let book = state.open_book(&manga).unwrap();
+        state.save_mode(book.id, Default::default()).unwrap();
+        import_folder(&state, &permit, &downloads, |_| {}).unwrap();
+        assert!(!backwards(&manga));
+    }
+
+    #[test]
+    fn a_finished_comic_opens_again_from_the_beginning() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("a.cbz");
+        fs::write(&path, cbz(&["1.png", "2.png", "3.png"])).unwrap();
+        let state = state(&dir);
+        let open_after = |page| {
+            let book = state.open_book(&path).unwrap();
+            state.save_progress(book.id, page).unwrap();
+            state.open_book(&path).unwrap().start_page
+        };
+        assert_eq!(open_after(1), 1);
+        assert_eq!(open_after(2), 0);
+        assert_eq!(open_after(1), 1, "releerlo a medias también se recuerda");
+    }
+
+    #[test]
     fn stops_when_cancelled_and_explains_unusable_files() {
         let dir = TempDir::new().unwrap();
         let empty = dir.path().join("vacio.zip");

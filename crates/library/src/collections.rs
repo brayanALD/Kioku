@@ -27,9 +27,9 @@ impl Library {
     /// recientes si nunca se abrió.
     pub fn set_read(&self, id: i64, read: bool) -> Result<(), LibraryError> {
         let change = if read {
-            "page = page_count - 1, read_order = COALESCE(read_order, 0)"
+            "page = page_count - 1, read_order = COALESCE(read_order, 0), finished = 1"
         } else {
-            "page = 0, read_order = NULL, read_at = NULL"
+            "page = 0, read_order = NULL, read_at = NULL, finished = 0"
         };
         self.connection
             .execute(&format!("UPDATE comics SET {change} WHERE id = ?1"), [id])?;

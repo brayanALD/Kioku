@@ -50,6 +50,8 @@ pub struct Comic {
     pub read_order: Option<i64>,
     /// Fecha de la última lectura, en segundos desde 1970.
     pub read_at: Option<i64>,
+    /// Se llegó al final alguna vez, o se marcó como leído. Releerlo no lo cambia.
+    pub finished: bool,
     pub details: Details,
     /// Sus datos se corrigieron a mano.
     pub edited: bool,
@@ -70,7 +72,7 @@ pub struct Library {
 }
 
 const COLUMNS: &str =
-    "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite";
+    "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -134,10 +136,12 @@ impl Library {
             .find(|comic| matches!(comic.path.try_exists(), Ok(false))))
     }
 
-    /// Guarda la página actual y marca el cómic como el último leído.
+    /// Guarda la página actual y marca el cómic como el último leído. La última página
+    /// lo da por terminado.
     pub fn save_progress(&self, id: i64, page: usize) -> Result<(), LibraryError> {
         self.connection.execute(
             "UPDATE comics SET page = MIN(?2, page_count - 1),
+                 finished = finished OR ?2 >= page_count - 1,
                  read_order = (SELECT COALESCE(MAX(read_order), 0) + 1 FROM comics),
                  read_at = unixepoch()
              WHERE id = ?1",
@@ -195,7 +199,8 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         read_at: row.get(6)?,
         edited: row.get(7)?,
         favorite: row.get(8)?,
-        details: read_details(row, 9)?,
+        finished: row.get(9)?,
+        details: read_details(row, 10)?,
     })
 }
 
@@ -230,6 +235,23 @@ mod tests {
         assert!(a.read_order > b.read_order);
         assert!(a.read_at.is_some());
         assert_eq!(library.comics().unwrap(), [a, b]);
+    }
+
+    #[test]
+    fn a_finished_comic_stays_finished_while_it_is_read_again() {
+        let dir = TempDir::new().unwrap();
+        let library = library(&dir);
+        let id = library.add(Path::new("C:/a.cbz"), "a", 10).unwrap().0.id;
+        let finished = || library.comic(id).unwrap().unwrap().finished;
+        library.save_progress(id, 8).unwrap();
+        assert!(!finished());
+        library.save_progress(id, 9).unwrap();
+        library.save_progress(id, 3).unwrap();
+        assert!(finished());
+        library.set_read(id, false).unwrap();
+        assert!(!finished());
+        library.set_read(id, true).unwrap();
+        assert!(finished());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import { BookOpen, Check, Pencil, Plus, RotateCcw, Star, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { Collection, Comic, ComicDetails } from "../engine";
-import { isFinished, readingDay, readingStatus } from "./collection";
+import { isFinished, isUnderway, readingDay, readingStatus } from "./collection";
 import { Cover } from "./Cover";
 import { DetailsForm } from "./DetailsForm";
 import { FIELDS, valuesOf, type Field } from "./places";
@@ -35,7 +35,6 @@ export function Details(props: Props) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const finished = isFinished(comic);
-  const started = comic.readOrder !== null && !finished;
   const day = readingDay(comic);
 
   return (
@@ -56,7 +55,7 @@ export function Details(props: Props) {
       </p>
       <button className="button primary" autoFocus onClick={onOpen}>
         <BookOpen />
-        {started ? "Continuar leyendo" : "Leer"}
+        {isUnderway(comic) ? "Continuar leyendo" : finished ? "Leer otra vez" : "Leer"}
       </button>
       <button className="button" aria-pressed={comic.favorite} onClick={() => onFavorite(!comic.favorite)}>
         <Star fill={comic.favorite ? "currentColor" : "none"} />

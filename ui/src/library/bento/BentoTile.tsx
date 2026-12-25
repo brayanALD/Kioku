@@ -2,7 +2,7 @@ import { Pin, Play } from "lucide-react";
 import { memo } from "react";
 import { coverUrl, type Comic } from "../../engine";
 import { SmallImage } from "../../SmallImage";
-import { isFinished, readingStatus } from "../collection";
+import { isUnderway, readingStatus } from "../collection";
 import { Cover } from "../Cover";
 import { groupStatus, nextIn } from "../ComicList";
 import { contentName, type Content } from "./content";
@@ -48,7 +48,7 @@ export const BentoTile = memo(function BentoTile({ content, shape, featured, lar
           <span className="tile-note">{readingStatus(comic)}</span>
           <span className="button primary">
             <Play />
-            {comic.readOrder === null || isFinished(comic) ? "Leer" : "Seguir leyendo"}
+            {isUnderway(comic) ? "Seguir leyendo" : "Leer"}
           </span>
         </span>
         <Cover key={comic.id} comic={comic} large={large} />

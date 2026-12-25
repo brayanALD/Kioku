@@ -87,6 +87,12 @@ const MIGRATIONS: &[&str] = &[
      UPDATE comics SET page_view = CASE double_page WHEN 1 THEN 'double' ELSE 'single' END
          WHERE right_to_left IS NOT NULL;
      ALTER TABLE comics DROP COLUMN double_page;",
+    // 8: lo que el archivo dice del sentido de lectura se guarda aparte de lo elegido,
+    // y haber terminado un cómic ya no depende de la página en la que se quedó.
+    "ALTER TABLE comics ADD COLUMN detected_rtl INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE comics ADD COLUMN finished INTEGER NOT NULL DEFAULT 0;
+     UPDATE comics SET finished = 1
+         WHERE read_order IS NOT NULL AND page = page_count - 1;",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.
@@ -187,6 +193,36 @@ mod tests {
         assert!(mode(1).right_to_left && !mode(1).first_alone);
         assert_eq!(mode(2).view, Some(PageView::Single));
         assert_eq!(mode(3).view, None);
+    }
+
+    #[test]
+    fn keeps_what_was_read_and_chosen_before_they_had_their_own_columns() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("kioku.db");
+        let old = Connection::open(&file).unwrap();
+        for step in &MIGRATIONS[..7] {
+            old.execute_batch(step).unwrap();
+        }
+        old.execute_batch(
+            "INSERT INTO comics (id, path, page, page_count, read_order, right_to_left, first_alone)
+             VALUES (1, 'C:/a/1.cbz', 8, 9, 3, 1, 1), (2, 'C:/a/2.cbz', 4, 9, 2, NULL, NULL),
+                    (3, 'C:/a/3.cbz', 0, 1, NULL, NULL, NULL);
+             PRAGMA user_version = 7;",
+        )
+        .unwrap();
+        drop(old);
+
+        let library = Library::open(&file).unwrap();
+        let finished: Vec<_> = library
+            .comics()
+            .unwrap()
+            .iter()
+            .map(|comic| comic.finished)
+            .collect();
+        assert_eq!(finished, [true, false, false]);
+        let manga = |id| library.reading_mode(id).unwrap().right_to_left;
+        assert!(manga(1), "lo que ya estaba guardado se conserva");
+        assert!(!manga(2) && !manga(3));
     }
 
     #[test]

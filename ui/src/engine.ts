@@ -21,6 +21,8 @@ export type PageSize = [number, number];
 /** Cómic abierto en el lector. Su `id` solo vale para esta apertura. */
 export interface OpenedComic {
   id: number;
+  /** Ficha en la biblioteca, o `null` si no se pudo guardar. */
+  comicId: number | null;
   title: string;
   pageCount: number;
   startPage: number;
@@ -54,6 +56,8 @@ export interface Comic {
   readOrder: number | null;
   /** Última lectura, en segundos desde 1970. */
   readAt: number | null;
+  /** Se terminó alguna vez, aunque ahora se esté releyendo. */
+  finished: boolean;
   favorite: boolean;
 }
 
@@ -147,6 +151,8 @@ export const engine = {
   cancelImport: () => invoke<void>("cancel_import"),
   saveProgress: (id: number, page: number) => invoke<void>("save_progress", { id, page }),
   saveMode: (id: number, mode: ReadingMode) => invoke<void>("save_mode", { id, mode }),
+  /** Aplica un modo a varios cómics de la biblioteca, por su ficha. */
+  saveModeFor: (comics: number[], mode: ReadingMode) => invoke<void>("save_mode_for", { comics, mode }),
   saveBookmark: (id: number, page: number, marked: boolean) =>
     invoke<void>("save_bookmark", { id, page, marked }),
   /** `null` en las páginas cuyo tamaño no se pudo conocer. */

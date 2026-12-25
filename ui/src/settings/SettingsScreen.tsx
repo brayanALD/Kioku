@@ -191,7 +191,7 @@ function Reading({ reader, onChange }: ReadingProps) {
           ]}
           onChange={(value) => onChange({ ...reader, rightToLeft: value === "rtl" })}
         />
-        <p>En el lector puedes elegir otra cosa para cada cómic. Los tomos de una misma carpeta la comparten.</p>
+        <p>En el lector puedes elegir otra cosa para cada cómic. Si su archivo dice que es manga, se abre como manga.</p>
       </div>
       <div className="settings-field">
         <h3>Ajuste de página</h3>

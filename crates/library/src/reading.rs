@@ -1,7 +1,5 @@
 //! Preferencias de lectura de cada cómic y sus marcadores.
 
-use std::path::PathBuf;
-
 use rusqlite::{OptionalExtension, Row, params};
 
 use crate::{Library, LibraryError};
@@ -52,50 +50,48 @@ impl Default for ReadingMode {
     }
 }
 
-const MODE: &str = "right_to_left, page_view, first_alone";
-
 impl Library {
-    /// Modo elegido para un cómic. Si aún no tiene, usa el del último que se leyó
-    /// en su misma carpeta: los tomos de una serie suelen compartirla.
+    /// Modo elegido para un cómic o, si aún no tiene, lo que dice su propio archivo.
+    ///
+    /// Nunca se mira a los demás: en una misma carpeta pueden convivir manga y cómic
+    /// occidental.
     pub fn reading_mode(&self, id: i64) -> Result<ReadingMode, LibraryError> {
-        let own = self
+        let mode = self
             .connection
             .query_row(
-                &format!("SELECT {MODE} FROM comics WHERE id = ?1 AND right_to_left IS NOT NULL"),
+                "SELECT right_to_left, page_view, first_alone, detected_rtl
+                 FROM comics WHERE id = ?1",
                 [id],
-                |row| read_mode(row, 0),
+                read_mode,
             )
             .optional()?;
-        if let Some(mode) = own {
-            return Ok(mode);
-        }
-        let Some(comic) = self.comic(id)? else {
-            return Ok(ReadingMode::default());
-        };
-        let mut statement = self.connection.prepare_cached(&format!(
-            "SELECT path, {MODE} FROM comics
-             WHERE right_to_left IS NOT NULL ORDER BY read_order DESC"
-        ))?;
-        let mut rows = statement.query([])?;
-        while let Some(row) = rows.next()? {
-            let path = PathBuf::from(row.get::<_, String>(0)?);
-            if path.parent() == comic.path.parent() {
-                return Ok(read_mode(row, 1)?);
-            }
-        }
-        Ok(ReadingMode::default())
+        Ok(mode.unwrap_or_default())
     }
 
-    pub fn set_reading_mode(&self, id: i64, mode: ReadingMode) -> Result<(), LibraryError> {
-        self.connection.execute(
+    /// Guarda el modo elegido para uno o varios cómics, como los de una serie.
+    pub fn set_reading_mode(&self, ids: &[i64], mode: ReadingMode) -> Result<(), LibraryError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut statement = self.connection.prepare_cached(
             "UPDATE comics SET right_to_left = ?2, page_view = ?3, first_alone = ?4
              WHERE id = ?1",
-            params![
+        )?;
+        for id in ids {
+            statement.execute(params![
                 id,
                 mode.right_to_left,
                 mode.view.map(PageView::name),
                 mode.first_alone
-            ],
+            ])?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Anota si el archivo dice que es un manga. No cambia lo que alguien haya elegido.
+    pub fn set_detected_manga(&self, id: i64, manga: bool) -> Result<(), LibraryError> {
+        self.connection.execute(
+            "UPDATE comics SET detected_rtl = ?2 WHERE id = ?1",
+            params![id, manga],
         )?;
         Ok(())
     }
@@ -124,12 +120,19 @@ impl Library {
     }
 }
 
-fn read_mode(row: &Row, first: usize) -> rusqlite::Result<ReadingMode> {
-    let view: Option<String> = row.get(first + 1)?;
+fn read_mode(row: &Row) -> rusqlite::Result<ReadingMode> {
+    // Sin sentido guardado, nadie ha elegido nada para este cómic.
+    let Some(right_to_left) = row.get(0)? else {
+        return Ok(ReadingMode {
+            right_to_left: row.get(3)?,
+            ..ReadingMode::default()
+        });
+    };
+    let view: Option<String> = row.get(1)?;
     Ok(ReadingMode {
-        right_to_left: row.get(first)?,
+        right_to_left,
         view: view.as_deref().and_then(PageView::from_name),
-        first_alone: row.get(first + 2)?,
+        first_alone: row.get(2)?,
     })
 }
 
@@ -141,33 +144,52 @@ mod tests {
     use tempfile::TempDir;
 
     #[test]
-    fn new_volumes_inherit_the_mode_of_their_folder() {
+    fn a_manga_does_not_change_the_other_comics_of_its_folder() {
         let dir = TempDir::new().unwrap();
         let library = Library::open(&dir.path().join("kioku.db")).unwrap();
         let add = |path: &str| library.add(Path::new(path), path, 10).unwrap().0.id;
-        let (first, second, other) = (
-            add("C:/manga/1.cbz"),
-            add("C:/manga/2.cbz"),
-            add("C:/otros/1.cbz"),
+        let (manga, pdf, cbt) = (
+            add("C:/Descargas/manga.cbz"),
+            add("C:/Descargas/occidental.pdf"),
+            add("C:/Descargas/otro.cbt"),
         );
-        let manga = ReadingMode {
+        let mode = |id| library.reading_mode(id).unwrap();
+        library.set_detected_manga(manga, true).unwrap();
+        library.save_progress(manga, 1).unwrap();
+        assert!(mode(manga).right_to_left);
+        assert_eq!(mode(pdf), ReadingMode::default());
+        assert_eq!(mode(cbt), ReadingMode::default());
+
+        // Elegir algo en uno, aunque sea lo último leído, tampoco toca a los demás.
+        let chosen = ReadingMode {
             right_to_left: true,
             view: Some(PageView::Book),
             first_alone: false,
         };
-        library.set_reading_mode(first, manga).unwrap();
-        library.save_progress(first, 1).unwrap();
+        library.set_reading_mode(&[pdf], chosen).unwrap();
+        library.save_progress(pdf, 1).unwrap();
+        assert_eq!(mode(pdf), chosen);
+        assert_eq!(mode(cbt), ReadingMode::default());
+    }
 
-        assert_eq!(library.reading_mode(second).unwrap(), manga);
-        assert_eq!(library.reading_mode(other).unwrap(), ReadingMode::default());
-        library
-            .set_reading_mode(second, ReadingMode::default())
-            .unwrap();
-        assert_eq!(
-            library.reading_mode(second).unwrap(),
-            ReadingMode::default()
-        );
-        assert_eq!(library.reading_mode(first).unwrap(), manga);
+    #[test]
+    fn what_a_person_chooses_wins_over_what_the_file_says() {
+        let dir = TempDir::new().unwrap();
+        let library = Library::open(&dir.path().join("kioku.db")).unwrap();
+        let add = |path: &str| library.add(Path::new(path), path, 10).unwrap().0.id;
+        let (first, second) = (add("C:/1.cbz"), add("C:/2.cbz"));
+        let western = ReadingMode {
+            view: Some(PageView::Single),
+            ..ReadingMode::default()
+        };
+        for id in [first, second] {
+            library.set_detected_manga(id, true).unwrap();
+        }
+        library.set_reading_mode(&[first, second], western).unwrap();
+        // Volver a importar los detecta otra vez.
+        library.set_detected_manga(first, true).unwrap();
+        assert_eq!(library.reading_mode(first).unwrap(), western);
+        assert_eq!(library.reading_mode(second).unwrap(), western);
     }
 
     #[test]

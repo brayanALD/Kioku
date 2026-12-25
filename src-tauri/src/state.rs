@@ -28,7 +28,7 @@ pub struct OpenBook {
     pub page_count: usize,
     pub start_page: usize,
     /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
-    comic_id: Result<i64, String>,
+    pub comic_id: Result<i64, String>,
     source: Mutex<Box<dyn ComicSource>>,
     /// Miniaturas ya creadas. Pesan unos KB cada una y se liberan al cerrar.
     thumbnails: Mutex<HashMap<usize, Vec<u8>>>,
@@ -184,13 +184,7 @@ impl AppState {
             let (saved, outcome) =
                 library.add(&comic.path, &comic.fingerprint, comic.page_count)?;
             library.set_detected_details(saved.id, &comic.details)?;
-            if outcome == AddOutcome::Added && comic.right_to_left {
-                let manga = ReadingMode {
-                    right_to_left: true,
-                    ..library.reading_mode(saved.id)?
-                };
-                library.set_reading_mode(saved.id, manga)?;
-            }
+            library.set_detected_manga(saved.id, comic.right_to_left)?;
             Ok((library.comic(saved.id)?.unwrap_or(saved), outcome))
         };
         save().map_err(|error| error.to_string())
@@ -216,7 +210,7 @@ impl AppState {
         let page_count = source.page_count();
         let (comic_id, start_page, title) =
             match NewComic::read(&path, &mut *source).and_then(|comic| self.register(&comic)) {
-                Ok((comic, _)) => (Ok(comic.id), comic.page, comic.details.label(&path)),
+                Ok((comic, _)) => (Ok(comic.id), start_of(&comic), comic.details.label(&path)),
                 Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
             };
         let book = Arc::new(OpenBook {
@@ -257,7 +251,9 @@ impl AppState {
     }
 
     pub fn save_mode(&self, id: u64, mode: ReadingMode) -> Result<(), String> {
-        self.update_book(id, |library, comic| library.set_reading_mode(comic, mode))
+        self.update_book(id, |library, comic| {
+            library.set_reading_mode(&[comic], mode)
+        })
     }
 
     pub fn save_bookmark(&self, id: u64, page: usize, marked: bool) -> Result<(), String> {
@@ -289,6 +285,15 @@ impl AppState {
             library.reading_mode(*id).unwrap_or_default(),
             library.bookmarks(*id).unwrap_or_default(),
         )
+    }
+}
+
+/// Página por la que se abre un cómic. Uno ya terminado empieza de nuevo.
+fn start_of(comic: &Comic) -> usize {
+    if comic.finished && comic.page + 1 >= comic.page_count {
+        0
+    } else {
+        comic.page
     }
 }
 

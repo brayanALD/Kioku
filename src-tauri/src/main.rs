@@ -121,6 +121,7 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::cancel_import,
             commands::save_progress,
             commands::save_mode,
+            commands::save_mode_for,
             commands::save_bookmark,
             commands::page_sizes,
             window::screens,

@@ -92,7 +92,7 @@ function Settings(props: Props) {
   const { mode, onMode, view, onView, look, onLook, fit, onFit, transition, onTransition, dim, onDim, timer } = props;
   return (
     <div className="panel-body">
-      <Field title="Sentido de lectura" hint="Se recuerda en este cómic y en los nuevos de su carpeta.">
+      <Field title="Sentido de lectura" hint="Solo cambia en este cómic.">
         <Choice
           label="Sentido de lectura"
           value={mode.rightToLeft ? "rtl" : "ltr"}

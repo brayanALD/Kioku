@@ -16,18 +16,20 @@ export const arrange = (comics: Comic[], sort: Sort): Comic[] => [...comics].sor
 /** Se abrió alguna vez. Marcarlo como leído a mano no cuenta. */
 export const wasOpened = (comic: Comic) => (comic.readOrder ?? 0) > 0;
 
-export const isFinished = (comic: Comic) =>
-  comic.readOrder !== null && comic.page === comic.pageCount - 1;
+/** Se terminó alguna vez. Releerlo no lo cambia. */
+export const isFinished = (comic: Comic) => comic.finished;
+
+/** Se está leyendo ahora, por primera vez o de nuevo. */
+export const isUnderway = (comic: Comic) =>
+  wasOpened(comic) && comic.page < comic.pageCount - 1 && (!comic.finished || comic.page > 0);
 
 /** Lectura más reciente que sigue a medias. */
-export function toContinue(comics: Comic[]): Comic | undefined {
-  return arrange(comics.filter(wasOpened), "read").find((comic) => !isFinished(comic));
-}
+export const toContinue = (comics: Comic[]): Comic | undefined => arrange(comics.filter(isUnderway), "read")[0];
 
 export function readingStatus(comic: Comic): string {
   if (comic.readOrder === null) return `Sin leer · ${comic.pageCount} págs.`;
-  if (isFinished(comic)) return "Leído";
-  return `Página ${comic.page + 1} de ${comic.pageCount}`;
+  if (!comic.finished) return `Página ${comic.page + 1} de ${comic.pageCount}`;
+  return isUnderway(comic) ? `Leído · releyendo, pág. ${comic.page + 1}` : "Leído";
 }
 
 const dayFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric" });

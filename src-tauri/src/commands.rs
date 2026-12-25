@@ -26,6 +26,8 @@ const IMPORT_RUNNING: &str = "Ya hay una importación en curso.";
 #[serde(rename_all = "camelCase")]
 pub struct OpenedComic {
     id: u64,
+    /// Ficha en la biblioteca, o `null` si no se pudo guardar.
+    comic_id: Option<i64>,
     title: String,
     page_count: usize,
     start_page: usize,
@@ -136,6 +138,8 @@ pub struct ComicSummary {
     read_order: Option<i64>,
     /// Segundos desde 1970.
     read_at: Option<i64>,
+    /// Se terminó alguna vez, aunque ahora se esté releyendo.
+    finished: bool,
     favorite: bool,
 }
 
@@ -168,6 +172,7 @@ impl From<Comic> for ComicSummary {
             page_count: comic.page_count,
             read_order: comic.read_order,
             read_at: comic.read_at,
+            finished: comic.finished,
             favorite: comic.favorite,
         }
     }
@@ -342,6 +347,17 @@ pub fn save_mode(state: State<'_, AppState>, id: u64, mode: Mode) -> Result<(), 
     state.save_mode(id, mode.into())
 }
 
+/// Aplica el mismo modo a varios cómics de la biblioteca, como los de una serie.
+#[tauri::command(async)]
+pub fn save_mode_for(
+    state: State<'_, AppState>,
+    comics: Vec<i64>,
+    mode: Mode,
+) -> Result<(), String> {
+    let mode = mode.into();
+    with_library(&state, |library| library.set_reading_mode(&comics, mode))
+}
+
 #[tauri::command(async)]
 pub fn save_bookmark(
     state: State<'_, AppState>,
@@ -371,6 +387,7 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
     let (mode, bookmarks) = state.reading_data(&book);
     Ok(OpenedComic {
         id: book.id,
+        comic_id: book.comic_id.as_ref().ok().copied(),
         title: book.title.clone(),
         page_count: book.page_count,
         start_page: book.start_page,
