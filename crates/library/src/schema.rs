@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use rusqlite::Connection;
 
 use crate::LibraryError;
@@ -90,12 +92,22 @@ const MIGRATIONS: &[&str] = &[
 /// Versión desde la que los cómics guardan sus datos descriptivos.
 pub(crate) const WITH_DETAILS: usize = 4;
 
-/// Actualiza la base de datos y devuelve la versión que tenía.
-pub(crate) fn migrate(connection: &mut Connection) -> Result<usize, LibraryError> {
+/// Actualiza la base de datos y devuelve la versión que tenía. Si va a cambiarla, deja
+/// al lado una copia de la anterior.
+pub(crate) fn migrate(connection: &mut Connection, file: &Path) -> Result<usize, LibraryError> {
     let version: usize =
         connection.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))? as usize;
     if version > MIGRATIONS.len() {
         return Err(LibraryError::NewerSchema);
+    }
+    if version > 0 && version < MIGRATIONS.len() {
+        let copy = file.with_extension(format!("v{version}.db"));
+        // Cada paso ya es todo o nada: la copia solo sirve para volver a la versión anterior.
+        if !copy.exists()
+            && let Err(error) = connection.execute("VACUUM INTO ?1", [copy.to_string_lossy()])
+        {
+            eprintln!("No se pudo copiar la biblioteca antes de actualizarla: {error}");
+        }
     }
     for (index, step) in MIGRATIONS.iter().enumerate().skip(version) {
         // Cada paso se aplica entero o no se aplica.
@@ -137,6 +149,19 @@ mod tests {
         );
         assert_eq!(comics[0].details.series, "a", "se detectan sus datos");
         assert_eq!(Library::open(&file).unwrap().comics().unwrap(), comics);
+
+        let copy = Connection::open(dir.path().join("kioku.v1.db")).unwrap();
+        let kept: i64 = copy
+            .query_row("SELECT COUNT(*) FROM reading_progress", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(kept, 2, "queda una copia de la versión anterior");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            2,
+            "una biblioteca al día no se copia"
+        );
     }
 
     #[test]

@@ -76,7 +76,7 @@ impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
     pub fn open(path: &Path) -> Result<Self, LibraryError> {
         let mut connection = Connection::open(path)?;
-        let previous = schema::migrate(&mut connection)?;
+        let previous = schema::migrate(&mut connection, path)?;
         // Escrituras rápidas sin riesgo de dañar los datos ante un corte.
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;

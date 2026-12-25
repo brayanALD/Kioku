@@ -1,11 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, parseSettings, saveMesh, serializeSettings } from "./settings";
+import { defaultSettings, parseSettings, saveMesh, serializeSettings, type Settings } from "./settings";
 
 describe("ajustes", () => {
   it("se guardan y se recuperan iguales", () => {
     const settings = saveMesh({ ...defaultSettings(), theme: "glass-dark", accent: "#0f6f8c" }, "dark", " Mi mar ");
     expect(settings.savedMeshes[0]?.name).toBe("Mi mar");
     expect(parseSettings(serializeSettings(settings))).toEqual(settings);
+  });
+
+  it("ninguno se queda sin guardar", () => {
+    const initial = defaultSettings();
+    // Todos distintos de su valor inicial. Al añadir un ajuste, TypeScript obliga a ponerlo aquí.
+    const other: Settings = {
+      theme: "glass-light",
+      followSystem: false,
+      accent: "#2f7a43",
+      relief: "none",
+      motion: "off",
+      speed: "slow",
+      meshMotion: true,
+      mesh: { dark: { ...initial.mesh.dark, blur: 9 }, light: { ...initial.mesh.light, glass: 80 } },
+      savedMeshes: [{ name: "Mar", tone: "light", mesh: initial.mesh.light }],
+      reader: {
+        view: "book",
+        rightToLeft: true,
+        dim: 30,
+        fullscreen: true,
+        screen: "Pantalla",
+        controls: "edges",
+        hideAfter: 5,
+      },
+      book: {
+        light: "window",
+        strength: 90,
+        angle: 20,
+        shadow: 10,
+        keepColor: 5,
+        paper: 0,
+        gloss: 50,
+        curve: 40,
+        thickness: false,
+        flicker: false,
+        tilt: 0,
+        duration: 500,
+      },
+    };
+    const differ = (a: object, b: object) => {
+      for (const [key, value] of Object.entries(a)) expect(value, key).not.toEqual(b[key as keyof typeof b]);
+    };
+    differ(other, initial);
+    differ(other.reader, initial.reader);
+    differ(other.book, initial.book);
+    expect(parseSettings(serializeSettings(other))).toEqual(other);
   });
 
   it("conservan el tema de la versión anterior", () => {

@@ -2,7 +2,6 @@ import { LayoutDashboard, LayoutGrid, List } from "lucide-react";
 import type { Sort } from "./collection";
 
 export const VIEWS = ["bento", "grid", "list"] as const;
-export type LibraryView = (typeof VIEWS)[number];
 
 export const VIEW_OPTIONS = [
   ["bento", "Bento", LayoutDashboard],
