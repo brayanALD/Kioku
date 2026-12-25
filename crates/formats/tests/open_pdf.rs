@@ -97,6 +97,26 @@ fn rejects_images_that_would_exhaust_the_memory() {
 }
 
 #[test]
+fn reads_the_words_of_a_page_and_where_they_are() {
+    let font = "/F <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>";
+    // Cada letra colocada aparte, como hacen algunos programas, y dos palabras seguidas.
+    let content = "BT /F 20 Tf 20 250 Td (El) Tj 30 0 Td (faro) Tj ET \
+                   BT /F 20 Tf 20 50 Td [(de) -600 (\\301mbar)] TJ ET";
+    let bytes = String::from_utf8(pdf("", content, "", b"")).unwrap();
+    let bytes = bytes.replace("/Resources <<", &format!("/Resources <</Font <<{font}>> "));
+    let words = open_bytes(bytes.as_bytes()).unwrap().read_text(0).unwrap();
+    let texts: Vec<_> = words.iter().map(|word| word.text.as_str()).collect();
+    assert_eq!(texts, ["El", "faro", "de", "Ámbar"]);
+    // La página mide 200 × 300: la primera línea está arriba y la segunda, abajo.
+    let (first, last) = (&words[0], &words[3]);
+    assert!((first.left - 0.1).abs() < 0.01 && first.top < 0.2 && first.bottom > first.top);
+    assert!(last.top > 0.75 && last.right > last.left && last.right < 0.6);
+
+    let mut scan = open_bytes(&pdf("", FULL_PAGE, SCAN, JPEG)).unwrap();
+    assert!(scan.read_text(0).unwrap().is_empty());
+}
+
+#[test]
 fn explains_why_a_pdf_cannot_be_opened() {
     let garbage = [b"%PDF-1.7\n".as_slice(), &[7; 5000]].concat();
     assert!(matches!(open_bytes(&garbage), Err(ComicError::Damaged)));

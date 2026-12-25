@@ -1,11 +1,18 @@
 import {
   ArrowLeft,
   Bookmark,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  File,
+  GalleryVertical,
   Images,
   Maximize,
   Minimize,
   MoveHorizontal,
   MoveVertical,
+  PanelsTopLeft,
   RectangleVertical,
   RotateCcw,
   Search,
@@ -18,13 +25,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Choice } from "../controls/Choice";
 import { Menu } from "../controls/Menu";
 import { Switch } from "../controls/Switch";
 import type { PageView } from "../engine";
 import type { Neighbours, Volume } from "../library/series";
 import { FITS, type Fit } from "../preferences";
-import { FIT_NAMES, VIEW_NAMES, type PanelTab } from "./Panel";
+import { FIT_NAMES, STRIP_FIT_NAMES, VIEW_NAMES } from "./names";
+import type { PanelTab } from "./Panel";
+import { Scrubber } from "./Scrubber";
+import { STRIP_FITS, type StripFit } from "./strip/StripView";
 import { ZOOM_STEP } from "./zoom";
 
 const FIT_ICONS: Record<Fit, LucideIcon> = {
@@ -36,9 +45,24 @@ const FIT_ICONS: Record<Fit, LucideIcon> = {
 
 const SHORT_FITS: Record<Fit, string> = { screen: "Entera", width: "Ancho", height: "Alto", original: "Real" };
 
+const STRIP_FIT_ICONS: Record<StripFit, LucideIcon> = {
+  comfort: RectangleVertical,
+  window: MoveHorizontal,
+  original: Square,
+};
+const SHORT_STRIP_FITS: Record<StripFit, string> = { comfort: "Cómodo", window: "Ventana", original: "Real" };
+
+const VIEW_ICONS: Record<PageView, LucideIcon> = {
+  single: File,
+  double: Columns2,
+  book: BookOpen,
+  strip: GalleryVertical,
+};
+
 interface Props {
   /** Tienen su propio sitio; si no, flotan sobre la página. */
   docked: boolean;
+  openedId: number;
   title: string;
   onClose: () => void;
   volumes: Neighbours;
@@ -48,16 +72,23 @@ interface Props {
   page: number;
   pageCount: number;
   onPage: (page: number) => void;
+  /** Avanza (1) o retrocede (-1) una vista. */
+  onStep: (step: -1 | 1) => void;
+  /** Pide escribir el número de una página. */
+  onJump: () => void;
   rightToLeft: boolean;
   onDirection: (rightToLeft: boolean) => void;
   view: PageView;
   onView: (view: PageView) => void;
   fit: Fit;
   onFit: (fit: Fit) => void;
+  stripFit: StripFit;
+  onStripFit: (fit: StripFit) => void;
   zoom: number;
   onZoom: (factor: number) => void;
   onZoomReset: () => void;
   onLoupe: () => void;
+  onPanels: () => void;
   marked: boolean;
   onMark: () => void;
   panel: PanelTab | null;
@@ -90,23 +121,53 @@ export function Bars(props: Props) {
       {group(
         "bar-pages",
         <>
-          <input
-            type="range"
-            dir={props.rightToLeft ? "rtl" : "ltr"}
-            aria-label="Página"
-            aria-valuetext={`Página ${shown} de ${pageCount}`}
-            min={0}
-            max={pageCount - 1}
-            disabled={pageCount === 1}
-            value={page}
-            onChange={(event) => props.onPage(Number(event.target.value))}
+          <Scrubber
+            openedId={props.openedId}
+            shown={shown}
+            page={page}
+            pageCount={pageCount}
+            rightToLeft={props.rightToLeft}
+            onPage={props.onPage}
           />
-          <output>
-            {shown} / {pageCount}
-          </output>
-          <Choice label="Vista" value={view} options={VIEW_NAMES} onChange={props.onView} />
-          <Switch className="bar-switch" label="Manga" checked={props.rightToLeft} onChange={props.onDirection} />
-          {view !== "book" && (
+          <div className="page-steps" role="group" aria-label="Páginas">
+            <PageStep side={-1} rightToLeft={props.rightToLeft} onStep={props.onStep} />
+            <button className="page-number" title="Ir a una página (G)" onClick={props.onJump}>
+              <output>
+                {shown} / {pageCount}
+              </output>
+            </button>
+            <PageStep side={1} rightToLeft={props.rightToLeft} onStep={props.onStep} />
+          </div>
+          <Menu
+            className="bar-view"
+            icon={VIEW_ICONS[view]}
+            label={VIEW_NAMES.find(([name]) => name === view)?.[1] ?? ""}
+            title="Vista"
+            items={VIEW_NAMES.map(([option, name]) => ({
+              icon: VIEW_ICONS[option],
+              label: name,
+              checked: option === view,
+              onSelect: () => props.onView(option),
+            }))}
+          />
+          {view !== "strip" && (
+            <Switch className="bar-switch" label="Manga" checked={props.rightToLeft} onChange={props.onDirection} />
+          )}
+          {view === "strip" && (
+            <Menu
+              className="bar-fit"
+              icon={STRIP_FIT_ICONS[props.stripFit]}
+              label={SHORT_STRIP_FITS[props.stripFit]}
+              title="Ancho de la tira"
+              items={STRIP_FITS.map((option) => ({
+                icon: STRIP_FIT_ICONS[option],
+                label: STRIP_FIT_NAMES[option],
+                checked: option === props.stripFit,
+                onSelect: () => props.onStripFit(option),
+              }))}
+            />
+          )}
+          {(view === "single" || view === "double") && (
             <Menu
               className="bar-fit"
               icon={FIT_ICONS[fit]}
@@ -132,6 +193,9 @@ export function Bars(props: Props) {
                 { icon: ZoomOut, label: "Alejar", onSelect: () => props.onZoom(1 / ZOOM_STEP) },
                 { icon: RotateCcw, label: "Quitar el zoom", onSelect: props.onZoomReset },
                 { icon: Search, label: "Lupa", onSelect: props.onLoupe },
+                ...(view === "single" || view === "double"
+                  ? [{ icon: PanelsTopLeft, label: "Viñeta a viñeta", onSelect: props.onPanels }]
+                  : []),
               ]}
             />
             <button className="button icon-only round" aria-label="Acercar" onClick={() => props.onZoom(ZOOM_STEP)}>
@@ -170,6 +234,23 @@ export function Bars(props: Props) {
         </>,
       )}
     </div>
+  );
+}
+
+interface PageStepProps {
+  /** Lado de la barra: la izquierda (-1) avanza en los manga. */
+  side: -1 | 1;
+  rightToLeft: boolean;
+  onStep: (step: -1 | 1) => void;
+}
+
+function PageStep({ side, rightToLeft, onStep }: PageStepProps) {
+  const step = rightToLeft ? ((-side) as -1 | 1) : side;
+  const label = step > 0 ? "Página siguiente" : "Página anterior";
+  return (
+    <button className="button icon-only round" aria-label={label} title={label} onClick={() => onStep(step)}>
+      {side < 0 ? <ChevronLeft /> : <ChevronRight />}
+    </button>
   );
 }
 

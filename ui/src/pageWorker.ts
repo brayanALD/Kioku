@@ -1,33 +1,82 @@
 // Hilo aparte que descomprime y reduce páginas. En el de la ventana, reducir una sola
 // página detiene la interfaz durante varios fotogramas.
+import { panelsOf, WHOLE, withoutMargins, type Area, type Sample } from "./pageShape";
 
 export type Order =
-  | { kind: "open"; id: number; file: Blob }
-  | { kind: "resize"; id: number; file: Blob; width: number; height: number; quality: ResizeQuality }
+  /** Con `trim` se buscan los márgenes vacíos, para no dibujarlos. */
+  | { kind: "open"; id: number; file: Blob; trim: boolean }
+  /** `area` es la parte de la imagen que se quiere, en puntos. */
+  | (Work & { kind: "resize"; width: number; height: number; quality: ResizeQuality })
+  | (Work & { kind: "panels"; rightToLeft: boolean })
   | { kind: "release"; id: number };
 
-export type Reply = { size: [number, number] } | { bitmap: ImageBitmap } | { error: string };
+interface Work {
+  id: number;
+  file: Blob;
+  area: Pixels;
+  /** La página sigue en uso: conviene guardar su original para los próximos encargos. */
+  keep: boolean;
+}
 
-/** Originales a la espera de su primera reducción: así no se descomprimen dos veces. */
+export type Pixels = readonly [x: number, y: number, width: number, height: number];
+
+export type Reply =
+  | { size: [number, number]; drawn: Area }
+  | { bitmap: ImageBitmap }
+  | { panels: Area[] }
+  | { error: string };
+
+/** Originales en uso: así no se descomprimen otra vez para cada trozo. */
 const originals = new Map<number, ImageBitmap>();
+
+/** Bastan pocos puntos para distinguir márgenes y viñetas. */
+const SAMPLE_WIDTH = 440;
+
+function sampleOf(image: ImageBitmap, [x, y, width, height]: Pixels): Sample {
+  const size = { width: Math.min(SAMPLE_WIDTH, width), height: 0 };
+  size.height = Math.max(1, Math.round((height * size.width) / width));
+  const context = new OffscreenCanvas(size.width, size.height).getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("No se puede examinar la página");
+  context.drawImage(image, x, y, width, height, 0, 0, size.width, size.height);
+  return { data: context.getImageData(0, 0, size.width, size.height).data, ...size };
+}
+
+/** Original de una página. Si el hilo se renovó mientras estaba en uso, se vuelve a leer. */
+async function originalOf(
+  { id, file }: { id: number; file: Blob },
+  keep: boolean,
+): Promise<{ image: ImageBitmap; done: () => void }> {
+  const known = originals.get(id);
+  if (known) return { image: known, done: () => undefined };
+  const image = await createImageBitmap(file);
+  if (!keep) return { image, done: () => image.close() };
+  originals.get(id)?.close();
+  originals.set(id, image);
+  return { image, done: () => undefined };
+}
 
 async function obey(order: Order): Promise<Reply | null> {
   switch (order.kind) {
     case "open": {
-      const original = await createImageBitmap(order.file);
-      originals.set(order.id, original);
-      return { size: [original.width, original.height] };
+      const { image } = await originalOf(order, true);
+      const { width, height } = image;
+      return { size: [width, height], drawn: order.trim ? withoutMargins(sampleOf(image, [0, 0, width, height])) : WHOLE };
     }
     case "resize": {
-      const known = originals.get(order.id);
-      const original = known ?? (await createImageBitmap(order.file));
-      const bitmap = await createImageBitmap(original, {
+      const { image, done } = await originalOf(order, order.keep);
+      const bitmap = await createImageBitmap(image, ...order.area, {
         resizeWidth: order.width,
         resizeHeight: order.height,
         resizeQuality: order.quality,
       });
-      if (!known) original.close();
+      done();
       return { bitmap };
+    }
+    case "panels": {
+      const { image, done } = await originalOf(order, order.keep);
+      const panels = panelsOf(sampleOf(image, order.area), order.rightToLeft);
+      done();
+      return { panels };
     }
     case "release":
       originals.get(order.id)?.close();

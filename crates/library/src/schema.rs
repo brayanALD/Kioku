@@ -93,6 +93,9 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE comics ADD COLUMN finished INTEGER NOT NULL DEFAULT 0;
      UPDATE comics SET finished = 1
          WHERE read_order IS NOT NULL AND page = page_count - 1;",
+    // 9: en una tira vertical, a qué altura de la página se quedó; y recorte de márgenes.
+    "ALTER TABLE comics ADD COLUMN page_offset REAL NOT NULL DEFAULT 0;
+     ALTER TABLE comics ADD COLUMN trim_margins INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Versión desde la que los cómics guardan sus datos descriptivos.

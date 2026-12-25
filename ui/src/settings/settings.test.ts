@@ -29,6 +29,7 @@ describe("ajustes", () => {
         screen: "Pantalla",
         controls: "edges",
         hideAfter: 5,
+        stripGap: 24,
         keepOpened: false,
       },
       book: {

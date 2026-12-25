@@ -2,8 +2,8 @@
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-/** Páginas de una en una, por parejas o como un libro abierto. */
-export type PageView = "single" | "double" | "book";
+/** Páginas de una en una, por parejas, como un libro abierto o seguidas en vertical. */
+export type PageView = "single" | "double" | "book" | "strip";
 
 /** Modo de lectura, propio de cada cómic. */
 export interface ReadingMode {
@@ -13,6 +13,8 @@ export interface ReadingMode {
   view: PageView | null;
   /** Por parejas, la primera va sola. */
   firstAlone: boolean;
+  /** Los márgenes vacíos no se dibujan. */
+  trim: boolean;
 }
 
 /** Ancho y alto en píxeles. */
@@ -28,6 +30,12 @@ export interface OpenedComic {
   title: string;
   pageCount: number;
   startPage: number;
+  /** Parte de esa página ya leída, si se lee en vertical. */
+  startOffset: number;
+  /** Parece un webtoon. */
+  strip: boolean;
+  /** Su formato puede guardar el texto de las páginas. */
+  searchable: boolean;
   mode: ReadingMode;
   bookmarks: number[];
 }
@@ -125,6 +133,18 @@ export interface ImportSummary {
   failed: { name: string; reason: string }[];
 }
 
+/** Por dónde va una lectura. */
+export interface Progress {
+  page: number;
+  /** Parte de la página ya leída, de 0 a 1. Solo importa en vertical. */
+  offset: number;
+  /** Se ha llegado al final. */
+  ended: boolean;
+}
+
+/** Palabra de una página y su sitio en ella, en partes de 0 a 1. */
+export type Word = readonly [text: string, left: number, top: number, right: number, bottom: number];
+
 export type ImportKind = "files" | "folder";
 
 /** Archivo elegido para un cómic perdido: es el mismo, o su contenido es otro. */
@@ -168,7 +188,7 @@ export const engine = {
     return invoke<ImportSummary | null>(`import_${kind}`, { onProgress });
   },
   cancelImport: () => invoke<void>("cancel_import"),
-  saveProgress: (id: number, page: number) => invoke<void>("save_progress", { id, page }),
+  saveProgress: (id: number, progress: Progress) => invoke<void>("save_progress", { id, ...progress }),
   saveMode: (id: number, mode: ReadingMode) => invoke<void>("save_mode", { id, mode }),
   /** Aplica un modo a varios cómics de la biblioteca, por su ficha. */
   saveModeFor: (comics: number[], mode: ReadingMode) => invoke<void>("save_mode_for", { comics, mode }),
@@ -176,6 +196,8 @@ export const engine = {
     invoke<void>("save_bookmark", { id, page, marked }),
   /** `null` en las páginas cuyo tamaño no se pudo conocer. */
   pageSizes: (id: number) => invoke<(PageSize | null)[]>("page_sizes", { id }),
+  /** Texto de una página. Vacío si solo tiene imágenes. */
+  pageWords: (id: number, page: number) => invoke<Word[]>("page_words", { id, page }),
   screens: () => invoke<Screen[]>("screens"),
   /** `screen` es el nombre de un monitor; `null`, el que ocupa la ventana. */
   setFullscreen: (fullscreen: boolean, screen: string | null) =>

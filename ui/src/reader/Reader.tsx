@@ -1,33 +1,39 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
-import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView } from "../engine";
+import { engine, pageUrl, type Comic, type OpenedComic, type PageSize, type PageView, type Progress } from "../engine";
 import type { Neighbours, Volume } from "../library/series";
-import { useSteps } from "../navigation/inputs";
-import { loadPage } from "../pageImages";
-import { FITS, turnEffect, useFit, usePageTransition, type Fit } from "../preferences";
+import { isTyping, useSteps } from "../navigation/inputs";
+import { loadPage, type LoadPage } from "../pageImages";
+import { FITS, turnEffect, useFit, usePageTransition, usePreference, type Fit } from "../preferences";
 import { leavesTurn, motionAllowed, saveSettings, useSettings } from "../settings/store";
 import { changeScreen, toggled, useScreenMode } from "../window/fullscreen";
 import { useActivity } from "./activity";
 import { Bars } from "./Bars";
 import { BookView } from "./book/BookView";
-import type { LoadPage } from "./book/textures";
 import { canScroll, type Zone } from "./gestures";
 import { useHint } from "./hint";
 import { Loupe } from "./Loupe";
 import { startMode, type ChosenMode } from "./mode";
-import { FIT_NAMES, Panel, type PanelTab } from "./Panel";
+import { FIT_NAMES, STRIP_FIT_NAMES } from "./names";
+import { Notices } from "./Notices";
+import { PageJump } from "./PageJump";
+import { Panel, type PanelTab } from "./Panel";
 import { createProgressSaver } from "./progress";
 import { actionFor, keyOf, useShortcuts, type Action } from "./shortcuts";
 import { buildSpreads } from "./spreads";
 import { Stage } from "./Stage";
-import { setTimer, useTimer } from "./timer";
+import type { Spot } from "./strip/layout";
+import { STRIP_FITS, StripView, type Jump, type StripFit } from "./strip/StripView";
+import type { Mark } from "./text";
+import { useTimer } from "./timer";
+import { useLoupe } from "./useLoupe";
+import { usePanels } from "./usePanels";
+import { useTextSearch } from "./useTextSearch";
 import { VolumeCard } from "./VolumeCard";
-import { useBookLoupe, useZoom, ZOOM_STEP, type Point } from "./zoom";
+import { useZoom, ZOOM_STEP, type Point } from "./zoom";
 
 const SCROLL_STEP_PX = 120;
-/** Soltar la tecla de la lupa antes de este tiempo la deja fija. */
-const TAP_MS = 250;
-/** Ya se explicó por qué las hojas del libro no giran solas. */
-const STILL_LEAVES_KEY = "kioku.stillLeaves";
+/** En vertical, pausa tras la que se guarda por dónde se va. */
+const SAVE_DELAY_MS = 250;
 
 interface Props {
   comic: OpenedComic;
@@ -54,7 +60,7 @@ export function Reader(props: Props) {
   const [panel, setPanel] = useState<PanelTab | null>(null);
   const [error, setError] = useState<string | null>(null);
   const settings = useSettings();
-  const [mode, setMode] = useState(() => startMode(comic.mode, settings.reader));
+  const [mode, setMode] = useState(() => startMode(comic.mode, settings.reader, comic.strip));
   const screenMode = useScreenMode();
   const fullscreen = screenMode !== "window";
   const { controls } = settings.reader;
@@ -66,23 +72,21 @@ export function Reader(props: Props) {
   const { shortcuts, assign, restore } = useShortcuts();
   const stage = useRef<HTMLDivElement>(null);
   const { zoom, zoomBy, zoomTo, resetZoom } = useZoom(stage);
-  const bookLoupe = useBookLoupe(stage, zoom, zoomTo);
-  /** Dónde se abrió la lupa de la vista plana, o `null` si está cerrada. */
-  const [lens, setLens] = useState<Point | null>(null);
-  const pointer = useRef<Point>({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-  const loupeSince = useRef(0);
   const timer = useTimer();
   const enterAtEnd = useRef(false);
   /** Extremo por el que se ha querido salir del tomo. */
   const [edge, setEdge] = useState<-1 | 1 | null>(null);
 
   const [bookFails, setBookFails] = useState(false);
-  const [bookNotice, setBookNotice] = useState(false);
-  const [guestNotice, setGuestNotice] = useState(guest !== null);
-  const [explained, setExplained] = useState(() => localStorage.getItem(STILL_LEAVES_KEY) !== null);
   const view: PageView = mode.view === "book" && bookFails ? "double" : mode.view;
-  const paired = view !== "single";
-  const sizes = usePageSizes(comic.id, paired);
+  const inStrip = view === "strip";
+  const paired = view === "double" || view === "book";
+  const sizes = usePageSizes(comic.id, paired || inStrip);
+  const [stripFit, setStripFit] = usePreference<StripFit>("stripFit", STRIP_FITS);
+  /** Último sitio de la tira al que se ha pedido ir. */
+  const [jump, setJump] = useState<Jump>({ page: comic.startPage, offset: comic.startOffset });
+  const [jumping, setJumping] = useState(false);
+  const text = useTextSearch(comic.id, comic.pageCount);
   const spreads = useMemo(
     () => buildSpreads(comic.pageCount, { paired, firstAlone: mode.firstAlone }, sizes),
     [comic.pageCount, paired, mode.firstAlone, sizes],
@@ -94,13 +98,14 @@ export function Reader(props: Props) {
 
   const effect = turnEffect(transition);
   const load = useCallback<LoadPage>(
-    (target, urgent, signal) => loadPage(pageUrl(comic.id, target), urgent, signal),
-    [comic.id],
+    (target, urgent, signal) => loadPage(pageUrl(comic.id, target), urgent, signal, mode.trim),
+    [comic.id, mode.trim],
   );
+  const loupe = useLoupe({ stage, zoom, zoomTo, book: view === "book" });
 
   const saver = useMemo(
     () =>
-      createProgressSaver(
+      createProgressSaver<Progress>(
         (value) => engine.saveProgress(comic.id, value).then(() => setError(null)),
         (reason) => setError(`No se está guardando tu progreso. ${reason}`),
       ),
@@ -108,16 +113,39 @@ export function Reader(props: Props) {
   );
   // Ver la última página, aunque sea en pareja, cuenta como terminar.
   const reached = spread.includes(lastPage) ? lastPage : page;
-  useEffect(() => saver.push(reached), [saver, reached]);
+  useEffect(() => {
+    if (!inStrip) saver.push({ page: reached, offset: 0, ended: reached === lastPage });
+  }, [saver, reached, lastPage, inStrip]);
+
+  // En vertical se avanza sin parar: se guarda al hacer una pausa y al cerrar.
+  const unsaved = useRef<{ progress: Progress; timer: number } | null>(null);
+  function saveStrip() {
+    if (!unsaved.current) return;
+    window.clearTimeout(unsaved.current.timer);
+    saver.push(unsaved.current.progress);
+    unsaved.current = null;
+  }
+  function onSpot(spot: Spot, ended: boolean) {
+    setPage(spot.page);
+    window.clearTimeout(unsaved.current?.timer);
+    unsaved.current = { progress: { ...spot, ended }, timer: window.setTimeout(saveStrip, SAVE_DELAY_MS) };
+  }
+  const save = () => {
+    saveStrip();
+    return saver.flush();
+  };
 
   function goTo(target: number) {
     enterAtEnd.current = false;
     setEdge(null);
+    panels.stop();
     setPage(target);
+    setJump({ page: target, offset: 0 });
   }
 
   function turn(step: number, atEnd = false) {
-    const next = spreads[position + step]?.[0];
+    // En la tira solo se llega aquí desde sus extremos.
+    const next = inStrip ? undefined : spreads[position + step]?.[0];
     if (next === undefined) {
       // Al principio solo hay algo que ofrecer si existe un tomo anterior.
       if (step > 0 || volumes.previous) setEdge(step > 0 ? 1 : -1);
@@ -129,7 +157,7 @@ export function Reader(props: Props) {
 
   async function openVolume(volume: Volume | null) {
     if (!volume) return;
-    await saver.flush();
+    await save();
     onVolume(volume.comic);
   }
   const beyond = edge === null ? null : edge > 0 ? volumes.next : volumes.previous;
@@ -148,33 +176,62 @@ export function Reader(props: Props) {
       .catch((reason) => setError(`No se pudo recordar el modo de lectura. ${reason}`));
   }
 
-  const changeView = (next: PageView) => {
-    stopLoupe();
+  const panels = usePanels({
+    stage,
+    load,
+    pageCount: comic.pageCount,
+    rightToLeft: mode.rightToLeft,
+    zoom,
+    zoomTo,
+    onPage: (target) => {
+      enterAtEnd.current = false;
+      setPage(target);
+    },
+    onLeave: (step) => turn(step),
+    say,
+  });
+  /** Acercar o alejar a mano deja de seguir las viñetas. */
+  function freeZoom(factor: number, point?: Point) {
+    panels.drop();
+    zoomBy(factor, point);
+  }
+  function endZoom() {
+    panels.stop();
     resetZoom();
+  }
+  function togglePanels(at: Point) {
+    if (panels.active) panels.stop();
+    else if (view === "book" || inStrip) say("Las viñetas se siguen en las vistas Una y Dos");
+    else void panels.start(at);
+  }
+
+  const changeView = (next: PageView) => {
+    loupe.stop();
+    endZoom();
+    setJump({ page, offset: 0 });
     changeMode({ ...mode, view: next });
   };
 
   function changeFit(next: Fit) {
-    resetZoom();
+    endZoom();
     setFit(next);
     say(`Ajuste: ${FIT_NAMES[next]}`);
+  }
+  function changeStripFit(next: StripFit) {
+    resetZoom();
+    setStripFit(next);
+    say(`Ancho: ${STRIP_FIT_NAMES[next]}`);
+  }
+  const nextOf = <T,>(options: readonly T[], current: T) => options[(options.indexOf(current) + 1) % options.length] ?? current;
+
+  function changeTrim(trim: boolean) {
+    changeMode({ ...mode, trim });
+    say(trim ? "Sin los márgenes vacíos" : "Con sus márgenes");
   }
 
   function changeDirection(rightToLeft: boolean) {
     changeMode({ ...mode, rightToLeft });
     say(rightToLeft ? "Manga: se avanza hacia la izquierda" : "Occidental: se avanza hacia la derecha");
-  }
-
-  const magnifying = lens !== null || bookLoupe.active;
-  function startLoupe() {
-    if (magnifying) return stopLoupe();
-    loupeSince.current = performance.now();
-    if (view === "book") bookLoupe.start(pointer.current);
-    else setLens(pointer.current);
-  }
-  function stopLoupe() {
-    setLens(null);
-    bookLoupe.stop();
   }
 
   /** Muestra u oculta los controles, estén donde estén. */
@@ -185,10 +242,39 @@ export function Reader(props: Props) {
   }
 
   function press(zone: Zone) {
-    if (magnifying) stopLoupe();
-    else if (zone === 0) toggleControls();
+    if (loupe.active) loupe.stop();
+    else if (panels.active) {
+      if (zone === 0) panels.stop();
+      else void panels.step((zone * forwardSide) as -1 | 1);
+    } else if (zone === 0) toggleControls();
+    else if (inStrip) readOn(zone);
     else turn(zone * forwardSide);
   }
+
+  function showHit(index: number) {
+    const hit = text.hits[index];
+    if (!hit) return;
+    text.choose(index);
+    panels.stop();
+    setPage(hit.page);
+    // Con algo de sitio por encima, para que se lea lo de alrededor.
+    setJump({ page: hit.page, offset: Math.max(hit.areas[0]?.y ?? 0, 0.001) });
+  }
+  // La primera coincidencia se enseña sola; las demás, al pedirlas.
+  const firstHit = text.hits.length > 0 ? text.query : null;
+  const showFirst = useEffectEvent(() => showHit(0));
+  useEffect(() => {
+    if (firstHit !== null) showFirst();
+  }, [firstHit]);
+  const marks = useMemo<Mark[]>(
+    () =>
+      panel === "text"
+        ? text.hits.flatMap(({ page: at, areas }, index) =>
+            areas.map((area) => ({ page: at, area, current: index === text.current })),
+          )
+        : [],
+    [panel, text.hits, text.current],
+  );
 
   const markedHere = bookmarks.filter((marked) => spread.includes(marked));
   async function toggleBookmark() {
@@ -216,33 +302,43 @@ export function Reader(props: Props) {
   }
 
   async function close() {
-    await saver.flush();
+    await save();
     onClose();
     engine.closeComic(comic.id).catch(console.error);
   }
 
-  const forwardSide = mode.rightToLeft ? -1 : 1;
+  const forwardSide = mode.rightToLeft && !inStrip ? -1 : 1;
+  function stripPage(step: -1 | 1) {
+    if (page + step < 0 || page + step > lastPage) turn(step);
+    else goTo(page + step);
+  }
   const actions: Record<Action, () => void> = {
-    right: () => turn(forwardSide),
-    left: () => turn(-forwardSide),
-    next: () => turn(1),
-    previous: () => turn(-1),
+    // En vertical, las flechas van al principio de cada página y las demás bajan por ella.
+    right: () => (inStrip ? stripPage(1) : turn(forwardSide)),
+    left: () => (inStrip ? stripPage(-1) : turn(-forwardSide)),
+    next: () => (inStrip ? readOn(1) : turn(1)),
+    previous: () => (inStrip ? readOn(-1) : turn(-1)),
     forward: () => readOn(1),
     backward: () => readOn(-1),
     down: () => stage.current?.scrollBy({ top: SCROLL_STEP_PX, behavior: "smooth" }),
     up: () => stage.current?.scrollBy({ top: -SCROLL_STEP_PX, behavior: "smooth" }),
     first: () => goTo(0),
     last: () => goTo(lastPage),
-    zoomIn: () => zoomBy(ZOOM_STEP),
-    zoomOut: () => zoomBy(1 / ZOOM_STEP),
-    zoomReset: resetZoom,
-    loupe: startLoupe,
+    zoomIn: () => freeZoom(ZOOM_STEP),
+    zoomOut: () => freeZoom(1 / ZOOM_STEP),
+    zoomReset: endZoom,
+    loupe: loupe.toggle,
+    panels: () => togglePanels(loupe.pointer.current),
     fit: () => {
       if (view === "book") say("En el libro la página siempre se ve entera");
-      else changeFit(FITS[(FITS.indexOf(fit) + 1) % FITS.length] ?? "screen");
+      else if (inStrip) changeStripFit(nextOf(STRIP_FITS, stripFit));
+      else changeFit(nextOf(FITS, fit));
     },
     doublePage: () => changeView(view === "double" ? "single" : "double"),
     book: () => changeView(view === "book" ? "double" : "book"),
+    strip: () => changeView(inStrip ? "single" : "strip"),
+    trim: () => changeTrim(!mode.trim),
+    goTo: () => setJumping(true),
     direction: () => changeDirection(!mode.rightToLeft),
     bookmark: () => void toggleBookmark(),
     pages: () => setPanel(panel === "pages" ? null : "pages"),
@@ -262,10 +358,17 @@ export function Reader(props: Props) {
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.ctrlKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      if (comic.searchable) setPanel("text");
+      else say("Solo se puede buscar texto en los PDF");
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       if (edge !== null) setEdge(null);
-      else if (magnifying) stopLoupe();
+      else if (loupe.active) loupe.stop();
+      else if (panels.active) panels.stop();
       else if (panel) setPanel(null);
       // Quien siempre lee a pantalla completa espera volver a la biblioteca.
       else if (screenMode === "reader" && !settings.reader.fullscreen) toggleFullscreen();
@@ -275,7 +378,7 @@ export function Reader(props: Props) {
     const key = keyOf(event);
     // Espacio sobre un control con foco debe pulsar ese control.
     const onControl = event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement;
-    if (!key || (onControl && key.endsWith(" "))) return;
+    if (!key || (onControl && key.endsWith(" ")) || isTyping(event.target)) return;
     const action = actionFor(shortcuts, key);
     if (!action) return;
     event.preventDefault();
@@ -287,19 +390,19 @@ export function Reader(props: Props) {
       else if (!event.repeat) void openVolume(beyond);
       return;
     }
+    if (panels.active && step) return void panels.step(step);
     actions[action]();
   });
   const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
     const key = keyOf(event);
-    if (!key || actionFor(shortcuts, key) !== "loupe") return;
-    if (performance.now() - loupeSince.current > TAP_MS) stopLoupe();
+    if (key && actionFor(shortcuts, key) === "loupe") loupe.released();
   });
   // Aquí Atrás sale del cómic; nunca pasa páginas.
   useSteps({
     onStep: (step) => step < 0 && void close(),
     isTaken: (key) => actionFor(shortcuts, key) !== undefined,
   });
-  const left = useEffectEvent(stopLoupe);
+  const left = useEffectEvent(loupe.stop);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onKey(event);
     const released = (event: KeyboardEvent) => onKeyUp(event);
@@ -324,7 +427,8 @@ export function Reader(props: Props) {
     floating && !activity.controls && !panel && "controls-hidden",
     !activity.pointer && !panel && "pointer-hidden",
     panel && "with-panel",
-    magnifying && "with-loupe",
+    loupe.active && "with-loupe",
+    panels.active && "with-panels",
     settings.reader.dim > 0 && "dimmed",
   ];
 
@@ -334,11 +438,15 @@ export function Reader(props: Props) {
       data-theme="glass-dark"
       style={{ "--page-light": 1 - settings.reader.dim / 100 } as CSSProperties}
       onMouseMove={(event) => {
-        pointer.current = { x: event.clientX, y: event.clientY };
-        bookLoupe.onPointer(pointer.current);
+        loupe.onPointer({ x: event.clientX, y: event.clientY });
         activity.onMouseMove(event);
       }}
       onFocus={activity.show}
+      onContextMenu={(event) => {
+        if (!(event.target instanceof Element) || !event.target.closest(".stage")) return;
+        event.preventDefault();
+        togglePanels({ x: event.clientX, y: event.clientY });
+      }}
       onMouseDown={(event) => {
         // Un botón pulsado con el ratón no se queda con el teclado.
         if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
@@ -358,16 +466,29 @@ export function Reader(props: Props) {
           zoom={zoom}
           onTurn={turn}
           onPress={press}
-          onZoom={zoomBy}
-          onUnavailable={() => {
-            setBookFails(true);
-            setBookNotice(true);
-          }}
+          onZoom={freeZoom}
+          onUnavailable={() => setBookFails(true)}
+        />
+      ) : inStrip ? (
+        <StripView
+          ref={stage}
+          load={load}
+          pageCount={comic.pageCount}
+          sizes={sizes}
+          fit={stripFit}
+          gap={settings.reader.stripGap}
+          zoom={zoom}
+          jump={jump}
+          marks={marks}
+          onSpot={onSpot}
+          onTurn={turn}
+          onPress={press}
+          onZoom={freeZoom}
         />
       ) : (
         <Stage
           ref={stage}
-          openedId={comic.id}
+          load={load}
           spread={spread}
           neighbors={neighbors}
           rightToLeft={mode.rightToLeft}
@@ -375,17 +496,19 @@ export function Reader(props: Props) {
           zoom={zoom}
           effect={effect}
           enterAtEnd={enterAtEnd}
+          marks={marks}
           onTurn={turn}
           onPress={press}
-          onZoom={zoomBy}
+          onZoom={freeZoom}
         />
       )}
 
-      {lens && <Loupe load={load} start={lens} />}
+      {loupe.lens && <Loupe load={load} start={loupe.lens} />}
 
       {showBars && (
         <Bars
           docked={docked}
+          openedId={comic.id}
           title={comic.title}
           onClose={() => void close()}
           volumes={volumes}
@@ -394,16 +517,21 @@ export function Reader(props: Props) {
           page={reached}
           pageCount={comic.pageCount}
           onPage={goTo}
-          rightToLeft={mode.rightToLeft}
+          onStep={(step) => (inStrip ? stripPage(step) : turn(step))}
+          onJump={() => setJumping(true)}
+          rightToLeft={mode.rightToLeft && !inStrip}
           onDirection={changeDirection}
           view={view}
           onView={changeView}
           fit={fit}
           onFit={changeFit}
+          stripFit={stripFit}
+          onStripFit={changeStripFit}
           zoom={zoom}
-          onZoom={zoomBy}
-          onZoomReset={resetZoom}
-          onLoupe={startLoupe}
+          onZoom={freeZoom}
+          onZoomReset={endZoom}
+          onLoupe={loupe.toggle}
+          onPanels={() => togglePanels({ x: window.innerWidth / 2, y: window.innerHeight / 3 })}
           marked={markedHere.length > 0}
           onMark={() => void toggleBookmark()}
           panel={panel}
@@ -435,12 +563,27 @@ export function Reader(props: Props) {
           timer={timer}
           fit={fit}
           onFit={changeFit}
+          stripFit={stripFit}
+          onStripFit={changeStripFit}
+          stripGap={settings.reader.stripGap}
+          onStripGap={(stripGap) => saveSettings({ ...settings, reader: { ...settings.reader, stripGap } })}
+          onTrim={changeTrim}
+          text={comic.searchable ? text : null}
+          onHit={showHit}
           transition={transition}
           onTransition={setTransition}
           shortcuts={shortcuts}
           onAssign={assign}
           onRestore={restore}
         />
+      )}
+      {jumping && (
+        <PageJump page={page} pageCount={comic.pageCount} onPage={goTo} onClose={() => setJumping(false)} />
+      )}
+      {panels.place && !hint && (
+        <p className="reader-hint surface" role="status">
+          Viñeta {panels.place}
+        </p>
       )}
       {hint && (
         <p key={hint} className="reader-hint surface" role="status">
@@ -459,72 +602,20 @@ export function Reader(props: Props) {
           onClose={() => setEdge(null)}
         />
       )}
-      {view === "book" && !explained && !leavesTurn(settings.book) && settings.book.turning === "system" && (
-        <div className="notice reader-message" role="status">
-          <p>Windows tiene las animaciones reducidas, así que las hojas no giran solas. Puedes arrastrarlas.</p>
-          <button
-            className="button primary"
-            onClick={() => saveSettings({ ...settings, book: { ...settings.book, turning: "on" } })}
-          >
-            Girar las hojas
-          </button>
-          <button
-            className="button"
-            onClick={() => {
-              localStorage.setItem(STILL_LEAVES_KEY, "1");
-              setExplained(true);
-            }}
-          >
-            Así está bien
-          </button>
-        </div>
-      )}
-      {guest && guestNotice && (
-        <div className="notice reader-message" role="status">
-          <p>{guest.stays ? "Se ha añadido a tu biblioteca." : "Al cerrarlo no quedará en tu biblioteca."}</p>
-          <button className="button" onClick={() => onGuest(!guest.stays)}>
-            {guest.stays ? "No guardarlo" : "Guardarlo"}
-          </button>
-          <button className="button primary" onClick={() => setGuestNotice(false)}>
-            Entendido
-          </button>
-        </div>
-      )}
-      {bookNotice && (
-        <div className="notice reader-message" role="alert">
-          <p>Este equipo no puede mostrar el modo libro. Se ven dos páginas a la vez.</p>
-          <button className="button" onClick={() => setBookNotice(false)}>
-            Entendido
-          </button>
-        </div>
-      )}
-      {timer.finished && (
-        <div className="notice reader-message" role="alert">
-          <p>Han pasado los {timer.minutes} minutos.</p>
-          <button className="button" onClick={() => setTimer(0)}>
-            Seguir leyendo
-          </button>
-          <button
-            className="button primary"
-            onClick={() => {
-              setTimer(0);
-              void close();
-            }}
-          >
-            Terminar
-          </button>
-        </div>
-      )}
-      {(error ?? openError) && (
-        <p className="notice error reader-message" role="alert">
-          {error ?? openError}
-        </p>
-      )}
+      <Notices
+        stillLeaves={view === "book" && !leavesTurn(settings.book) && settings.book.turning === "system"}
+        noBook={bookFails}
+        guest={guest}
+        onGuest={onGuest}
+        timer={timer}
+        onFinish={() => void close()}
+        error={error ?? openError}
+      />
     </main>
   );
 }
 
-/** Tamaños de las páginas; solo se piden si hacen falta para formar parejas. */
+/** Tamaños de las páginas; solo se piden si hacen falta para colocarlas. */
 function usePageSizes(openedId: number, needed: boolean): (PageSize | null)[] {
   const [sizes, setSizes] = useState<(PageSize | null)[]>([]);
   useEffect(() => {

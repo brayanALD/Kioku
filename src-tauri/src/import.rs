@@ -193,7 +193,7 @@ mod tests {
     use std::{cell::Cell, fs};
 
     use super::*;
-    use crate::test_support::{PIXEL, cbz, state};
+    use crate::test_support::{PIXEL, at, cbz, state};
     use comic_core::Details;
     use tempfile::TempDir;
 
@@ -241,7 +241,7 @@ mod tests {
         assert_eq!((first.added, first.failed.len()), (1, 0));
         let book = state.open_book(&volume).unwrap();
         assert_eq!((book.page_count, book.title.as_str()), (3, "Serie Vol. 2"));
-        state.save_progress(book.id, 1).unwrap();
+        state.save_progress(book.id, at(1)).unwrap();
         state.close_book(book.id);
 
         let moved = comics.join("Vol. 2 (leído)");
@@ -299,7 +299,7 @@ mod tests {
         import_folder(&state, &permit, &downloads, |_| {}).unwrap();
         let backwards = |path: &Path| {
             let book = state.open_book(path).unwrap();
-            state.save_progress(book.id, 1).unwrap();
+            state.save_progress(book.id, at(1)).unwrap();
             state.reading_data(&book).0.right_to_left == Some(true)
         };
         assert!(backwards(&manga));
@@ -331,7 +331,11 @@ mod tests {
         let state = state(&dir);
         let open_after = |page| {
             let book = state.open_book(&path).unwrap();
-            state.save_progress(book.id, page).unwrap();
+            let progress = comic_library::Progress {
+                ended: page == 2,
+                ..at(page)
+            };
+            state.save_progress(book.id, progress).unwrap();
             state.open_book(&path).unwrap().start_page
         };
         assert_eq!(open_after(1), 1);

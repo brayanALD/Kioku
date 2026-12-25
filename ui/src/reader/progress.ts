@@ -2,19 +2,19 @@
  * Guarda las páginas de una en una y en orden. Si se avanza más rápido de lo
  * que se guarda, omite las intermedias y conserva siempre la última.
  */
-export function createProgressSaver(
-  save: (page: number) => Promise<void>,
+export function createProgressSaver<T>(
+  save: (progress: T) => Promise<void>,
   onError: (error: unknown) => void,
 ) {
-  let pending: number | null = null;
+  let pending: T | null = null;
   let running: Promise<void> | null = null;
 
   async function drain() {
     while (pending !== null) {
-      const page = pending;
+      const progress = pending;
       pending = null;
       try {
-        await save(page);
+        await save(progress);
       } catch (error) {
         onError(error);
       }
@@ -23,8 +23,8 @@ export function createProgressSaver(
   }
 
   return {
-    push(page: number) {
-      pending = page;
+    push(progress: T) {
+      pending = progress;
       running ??= drain();
     },
     /** Termina cuando no queda nada por guardar. */

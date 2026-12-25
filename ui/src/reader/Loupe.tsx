@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { LoadPage } from "./book/textures";
+import type { LoadPage } from "../pageImages";
 import type { Point } from "./zoom";
 
 /** Diámetro de la lente, en píxeles de la interfaz. */
@@ -54,14 +54,23 @@ export function Loupe({ load, start }: Props) {
       canvas.style.translate = `${point.x - SIZE / 2}px ${point.y - SIZE / 2}px`;
       paint.fillStyle = "#0a0a0c";
       paint.fillRect(0, 0, canvas.width, canvas.height);
-      for (const drawn of document.querySelectorAll<HTMLCanvasElement>(".stage canvas.page:not(.waiting)")) {
-        const box = drawn.getBoundingClientRect();
+      /** Dibuja lo que ocupa un elemento, ampliado desde el puntero. Devuelve si asoma. */
+      const magnify = (element: Element, image: CanvasImageSource | null) => {
+        const box = element.getBoundingClientRect();
         const at = (edge: number, center: number) => ((edge - center) * power + SIZE / 2) * scale;
         const [x, y] = [at(box.left, point.x), at(box.top, point.y)];
         const [width, height] = [box.width * power * scale, box.height * power * scale];
-        if (width === 0 || x > canvas.width || y > canvas.height || x + width < 0 || y + height < 0) continue;
-        const page = Number(drawn.dataset.page);
-        paint.drawImage(sharp.get(page) ?? drawn, x, y, width, height);
+        if (width === 0 || x > canvas.width || y > canvas.height || x + width < 0 || y + height < 0) return false;
+        if (image) paint.drawImage(image, x, y, width, height);
+        return true;
+      };
+      for (const shown of document.querySelectorAll<HTMLElement>(".stage canvas.page:not(.waiting), .strip-page")) {
+        const page = Number(shown.dataset.page);
+        const box = shown.getBoundingClientRect();
+        const image = sharp.get(page) ?? null;
+        if (!magnify(shown, image)) continue;
+        // Hasta tener la página ampliada, se estira lo ya dibujado.
+        if (!image) for (const drawn of shown instanceof HTMLCanvasElement ? [shown] : shown.querySelectorAll("canvas")) magnify(drawn, drawn);
         if (!sharp.has(page)) {
           // Con detalle de sobra para acercar algo más sin volver a pedirla.
           const detail = POWER.initial * 1.4 * scale;

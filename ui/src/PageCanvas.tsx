@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { PageSize } from "./engine";
-import { loadPage, type PageImage } from "./pageImages";
+import type { LoadPage, PageImage } from "./pageImages";
+import type { Area } from "./pageShape";
 
 const REPAINT_DELAY_MS = 120;
 
@@ -10,16 +11,17 @@ export interface Box {
 }
 
 interface Props {
-  /** Número de página, para reconocer su dibujo desde fuera. */
-  page?: number;
-  src: string;
+  page: number;
+  /** Si cambia, la página se carga otra vez. */
+  load: LoadPage;
   label: string;
   className?: string;
   /** Tamaño en pantalla, o `undefined` si aún no se conoce. */
   box: Box | undefined;
   /** Las páginas vecinas se preparan, pero no se ven. */
   visible: boolean;
-  onSize?: (size: PageSize) => void;
+  /** Tamaño de lo que se ve, y qué parte del archivo es. */
+  onSize?: (size: PageSize, drawn: Area) => void;
   onPainted?: () => void;
   onUnmount?: () => void;
   onError: () => void;
@@ -32,12 +34,12 @@ interface Props {
  * original, que puede ocupar 50 MB. Aquí solo queda la copia reducida.
  */
 export function PageCanvas(props: Props) {
-  const { src, label, className = "page", box, visible, onSize, onPainted, onUnmount, onError } = props;
+  const { page, load, label, className = "page", box, visible, onSize, onPainted, onUnmount, onError } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [picture, setPicture] = useState<PageImage | null>(null);
   const painted = useRef(false);
   const isVisible = useEffectEvent(() => visible);
-  const sizeKnown = useEffectEvent((size: PageSize) => onSize?.(size));
+  const sizeKnown = useEffectEvent((image: PageImage) => onSize?.(image.size, image.drawn));
   const paintDone = useEffectEvent(() => onPainted?.());
   const failed = useEffectEvent(onError);
   const unmounted = useEffectEvent(() => onUnmount?.());
@@ -45,12 +47,12 @@ export function PageCanvas(props: Props) {
   useEffect(() => {
     const closing = new AbortController();
     let loaded: PageImage | null = null;
-    loadPage(src, isVisible(), closing.signal).then(
+    load(page, isVisible(), closing.signal).then(
       (image) => {
         if (closing.signal.aborted) return image.release();
         loaded = image;
         setPicture(image);
-        sizeKnown(image.size);
+        sizeKnown(image);
       },
       () => {
         if (!closing.signal.aborted) failed();
@@ -60,7 +62,7 @@ export function PageCanvas(props: Props) {
       closing.abort();
       loaded?.release();
     };
-  }, [src]);
+  }, [load, page]);
 
   // Al volver a crearse habrá que dibujarla otra vez.
   useEffect(() => () => unmounted(), []);
@@ -101,7 +103,7 @@ export function PageCanvas(props: Props) {
   return (
     <canvas
       ref={canvas}
-      data-page={props.page}
+      data-page={page}
       className={visible ? className : `${className} waiting`}
       style={visible ? box : undefined}
       role={label ? "img" : undefined}

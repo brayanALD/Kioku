@@ -1,6 +1,5 @@
 // Páginas de muestra para ver el modo libro sin abrir un cómic. Se dibujan aquí mismo.
-import { openPage } from "../pageImages";
-import type { LoadPage } from "../reader/book/textures";
+import { openPage, type LoadPage } from "../pageImages";
 
 export const SAMPLE_PAGES = 6;
 const [WIDTH, HEIGHT] = [800, 1200];

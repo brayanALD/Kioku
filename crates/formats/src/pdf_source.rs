@@ -18,10 +18,11 @@ use hayro::{
 };
 
 use crate::{
-    ComicError, ComicSource, PageImage,
+    ComicError, ComicSource, PageImage, PageWord,
     bmp::{self, HEADER_BYTES},
     guard,
     image::detect_mime,
+    pdf_text::words,
 };
 
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024 * 1024;
@@ -162,6 +163,11 @@ impl ComicSource for PdfSource {
             }
             draw(page)
         })
+    }
+
+    fn read_text(&mut self, index: usize) -> Result<Vec<PageWord>, ComicError> {
+        let page = self.page(index)?;
+        guard(|| Ok(words(page)))
     }
 
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError> {

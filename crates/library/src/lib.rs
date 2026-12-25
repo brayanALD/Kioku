@@ -8,6 +8,8 @@ mod layouts;
 mod reading;
 mod scan;
 mod schema;
+#[cfg(test)]
+mod testing;
 
 use std::path::{Path, PathBuf};
 
@@ -59,13 +61,15 @@ fn database_reason(error: &rusqlite::Error) -> String {
 }
 
 /// Cómic guardado en la biblioteca. `page` empieza en 0.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Comic {
     /// Crece con cada cómic añadido, así que también indica el orden de llegada.
     pub id: i64,
     pub path: PathBuf,
     pub fingerprint: Option<String>,
     pub page: usize,
+    /// En una tira vertical, parte de la página ya leída, de 0 a 1.
+    pub page_offset: f64,
     pub page_count: usize,
     /// Orden de la última lectura; `None` si no se ha empezado y 0 si solo se marcó
     /// como leído.
@@ -82,6 +86,16 @@ pub struct Comic {
     pub favorite: bool,
 }
 
+/// Por dónde va una lectura.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Progress {
+    pub page: usize,
+    /// Parte de la página ya leída, de 0 a 1. Solo importa en una tira vertical.
+    pub offset: f64,
+    /// Se ha llegado al final. En una tira, ver la última página no basta.
+    pub ended: bool,
+}
+
 /// Qué ocurrió al añadir un cómic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddOutcome {
@@ -96,7 +110,7 @@ pub struct Library {
 }
 
 const COLUMNS: &str = "id, path, fingerprint, page, page_count, read_order, read_at, edited, favorite, finished, \
-     COALESCE(right_to_left, detected_rtl)";
+     COALESCE(right_to_left, detected_rtl), page_offset";
 
 impl Library {
     /// Abre la base de datos, la crea si no existe y la actualiza si es antigua.
@@ -183,16 +197,20 @@ impl Library {
             .find(|comic| matches!(comic.path.try_exists(), Ok(false))))
     }
 
-    /// Guarda la página actual y marca el cómic como el último leído. La última página
-    /// lo da por terminado.
-    pub fn save_progress(&self, id: i64, page: usize) -> Result<(), LibraryError> {
+    /// Guarda por dónde se va y marca el cómic como el último leído.
+    pub fn save_progress(&self, id: i64, progress: Progress) -> Result<(), LibraryError> {
         self.connection.execute(
-            "UPDATE comics SET page = MIN(?2, page_count - 1),
-                 finished = finished OR ?2 >= page_count - 1,
+            "UPDATE comics SET page = MIN(?2, page_count - 1), page_offset = ?3,
+                 finished = finished OR ?4,
                  read_order = (SELECT COALESCE(MAX(read_order), 0) + 1 FROM comics),
                  read_at = unixepoch()
              WHERE id = ?1",
-            params![id, page as i64],
+            params![
+                id,
+                progress.page as i64,
+                progress.offset.clamp(0.0, 1.0),
+                progress.ended
+            ],
         )?;
         Ok(())
     }
@@ -260,13 +278,15 @@ fn read_comic(row: &Row) -> rusqlite::Result<Comic> {
         favorite: row.get(8)?,
         finished: row.get(9)?,
         manga: row.get(10)?,
-        details: read_details(row, 11)?,
+        page_offset: row.get(11)?,
+        details: read_details(row, 12)?,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::at;
     use tempfile::TempDir;
 
     fn library(dir: &TempDir) -> Library {
@@ -281,8 +301,8 @@ mod tests {
             let (a, outcome) = library.add(Path::new("C:/Ñ/a.cbz"), "aa", 20).unwrap();
             assert_eq!(outcome, AddOutcome::Added);
             let (b, _) = library.add(Path::new("C:/b.cbz"), "bb", 5).unwrap();
-            library.save_progress(b.id, 99).unwrap();
-            library.save_progress(a.id, 7).unwrap();
+            library.save_progress(b.id, at(99)).unwrap();
+            library.save_progress(a.id, at(7)).unwrap();
             (a.id, b.id)
         };
 
@@ -303,10 +323,17 @@ mod tests {
         let library = library(&dir);
         let id = library.add(Path::new("C:/a.cbz"), "a", 10).unwrap().0.id;
         let finished = || library.comic(id).unwrap().unwrap().finished;
-        library.save_progress(id, 8).unwrap();
+        // En una tira, ver la última página no es haberla terminado.
+        library.save_progress(id, at(9)).unwrap();
         assert!(!finished());
-        library.save_progress(id, 9).unwrap();
-        library.save_progress(id, 3).unwrap();
+        let end = Progress {
+            page: 9,
+            offset: 7.0,
+            ended: true,
+        };
+        library.save_progress(id, end).unwrap();
+        assert_eq!(library.comic(id).unwrap().unwrap().page_offset, 1.0);
+        library.save_progress(id, at(3)).unwrap();
         assert!(finished());
         library.set_read(&[id], false).unwrap();
         assert!(!finished());
@@ -325,7 +352,7 @@ mod tests {
         );
         std::fs::write(&old, "x").unwrap();
         let (comic, _) = library.add(&old, "huella", 10).unwrap();
-        library.save_progress(comic.id, 6).unwrap();
+        library.save_progress(comic.id, at(6)).unwrap();
 
         std::fs::rename(&old, &new).unwrap();
         let (moved, outcome) = library.add(&new, "huella", 10).unwrap();
@@ -343,7 +370,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let library = library(&dir);
         let id = library.add(Path::new("C:/a.cbz"), "a", 20).unwrap().0.id;
-        library.save_progress(id, 15).unwrap();
+        library.save_progress(id, at(15)).unwrap();
         library.set_bookmark(id, 3, true).unwrap();
         library
             .relocate(id, Path::new("D:/a.cbz"), "otra", 12)
@@ -365,7 +392,7 @@ mod tests {
         let library = library(&dir);
         let path = Path::new("C:/a.cbz");
         let (comic, _) = library.add(path, "antes", 20).unwrap();
-        library.save_progress(comic.id, 15).unwrap();
+        library.save_progress(comic.id, at(15)).unwrap();
         let (changed, outcome) = library.add(path, "ahora", 8).unwrap();
         assert_eq!(outcome, AddOutcome::AlreadyKnown);
         assert_eq!((changed.page, changed.page_count), (7, 8));

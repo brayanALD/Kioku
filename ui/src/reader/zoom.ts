@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 5;
+export const MIN_ZOOM = 0.5;
+export const MAX_ZOOM = 5;
 export const ZOOM_STEP = 1.25;
 
 export interface Point {

@@ -4,7 +4,7 @@ import { DRAG_START_PX, pressHandlers, useDragScroll, useWheel, type OnPress, ty
 import type { BookLook } from "./look";
 import { openings, usualHeight } from "./pages";
 import { BookStage, type BookState } from "./stage";
-import type { LoadPage } from "./textures";
+import type { LoadPage } from "../../pageImages";
 
 /** Proporción supuesta hasta conocer el tamaño de las páginas. */
 const USUAL_HEIGHT = 1.5;

@@ -129,6 +129,7 @@ fn run_application(startup_file: Option<PathBuf>) {
             commands::save_mode_for,
             commands::save_bookmark,
             commands::page_sizes,
+            commands::page_words,
             window::screens,
             window::set_fullscreen,
             commands::close_comic,

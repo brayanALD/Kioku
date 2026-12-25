@@ -10,10 +10,11 @@ use std::{
 };
 
 use comic_core::{Details, io_reason};
-use comic_formats::{ComicError, ComicSource, PageImage};
+use comic_formats::{ComicError, ComicSource, PageImage, PageWord};
 use comic_imaging::THUMBNAIL;
 use comic_library::{
-    AddOutcome, Comic, Library, LibraryError, ReadingMode, fingerprint, folder_fingerprint,
+    AddOutcome, Comic, Library, LibraryError, Progress, ReadingMode, fingerprint,
+    folder_fingerprint,
 };
 use serde::Serialize;
 
@@ -27,6 +28,8 @@ pub struct OpenBook {
     pub title: String,
     pub page_count: usize,
     pub start_page: usize,
+    /// Parte de esa página ya leída, si es una tira vertical.
+    pub start_offset: f64,
     /// Ficha en la biblioteca, o el motivo por el que no se pudo guardar.
     pub comic_id: Result<i64, String>,
     /// No estaba en la biblioteca: se ha añadido al abrirlo.
@@ -35,6 +38,8 @@ pub struct OpenBook {
     /// Miniaturas ya creadas. Pesan unos KB cada una y se liberan al cerrar.
     thumbnails: Mutex<HashMap<usize, Vec<u8>>>,
     sizes: OnceLock<Vec<Option<PageSize>>>,
+    /// Palabras de cada página, a medida que se piden.
+    texts: Mutex<HashMap<usize, Arc<[PageWord]>>>,
 }
 
 /// Ancho y alto de una página en píxeles.
@@ -43,6 +48,8 @@ pub struct PageSize(u32, u32);
 
 /// Bytes que bastan casi siempre para encontrar el tamaño de una imagen.
 const SIZE_SAMPLE: u64 = 64 * 1024;
+/// Páginas que se miran para saber si un cómic es una tira vertical.
+const STRIP_SAMPLE: usize = 4;
 
 impl OpenBook {
     pub fn read_page(&self, index: usize) -> Result<PageImage, ComicError> {
@@ -59,6 +66,30 @@ impl OpenBook {
                 .map(|index| self.page_size(index))
                 .collect()
         })
+    }
+
+    /// Parece un webtoon: casi todas sus primeras páginas son tiras muy altas. La primera
+    /// no cuenta si hay más, porque suele ser una portada normal.
+    pub fn looks_like_strip(&self) -> bool {
+        let first = usize::from(self.page_count > 2);
+        let sizes: Vec<_> = (first..self.page_count.min(first + STRIP_SAMPLE))
+            .filter_map(|index| self.page_size(index))
+            .collect();
+        let strips = sizes
+            .iter()
+            .filter(|PageSize(width, height)| comic_imaging::is_strip((*width, *height)))
+            .count();
+        strips * 2 > sizes.len()
+    }
+
+    /// Palabras de una página. Vacío si el formato no guarda texto.
+    pub fn words(&self, index: usize) -> Result<Arc<[PageWord]>, ComicError> {
+        if let Some(words) = lock(&self.texts).get(&index) {
+            return Ok(Arc::clone(words));
+        }
+        let words: Arc<[PageWord]> = lock(&self.source).read_text(index)?.into();
+        lock(&self.texts).insert(index, Arc::clone(&words));
+        Ok(words)
     }
 
     /// Tamaño de una página, o `None` si no se puede conocer sin mostrarla.
@@ -85,7 +116,7 @@ impl OpenBook {
         }
         let page = self.read_page(index)?;
         // Formatos que no sabemos reducir: los mostrará la propia ventana.
-        let Ok(bytes) = comic_imaging::reduce(&page.bytes, THUMBNAIL) else {
+        let Ok(bytes) = comic_imaging::cover(&page.bytes, THUMBNAIL) else {
             return Ok(page);
         };
         lock(&self.thumbnails).insert(index, bytes.clone());
@@ -271,20 +302,26 @@ impl AppState {
         let registered =
             NewComic::read(&path, &mut *source).and_then(|comic| self.register(&comic));
         let added = matches!(registered, Ok((_, AddOutcome::Added)));
-        let (comic_id, start_page, title) = match registered {
+        let (comic_id, (start_page, start_offset), title) = match registered {
             Ok((comic, _)) => (Ok(comic.id), start_of(&comic), comic.details.label(&path)),
-            Err(reason) => (Err(reason), 0, Details::from_path(&path).label(&path)),
+            Err(reason) => (
+                Err(reason),
+                (0, 0.0),
+                Details::from_path(&path).label(&path),
+            ),
         };
         let book = Arc::new(OpenBook {
             id: new_id(),
             title,
             page_count,
             start_page,
+            start_offset,
             comic_id,
             added,
             source: Mutex::new(source),
             thumbnails: Mutex::default(),
             sizes: OnceLock::new(),
+            texts: Mutex::default(),
         });
         *lock(&self.book) = Some(Arc::clone(&book));
         Ok(book)
@@ -309,8 +346,8 @@ impl AppState {
         book.thumbnail(index, &self.cover_turns)
     }
 
-    pub fn save_progress(&self, id: u64, page: usize) -> Result<(), String> {
-        self.update_book(id, |library, comic| library.save_progress(comic, page))
+    pub fn save_progress(&self, id: u64, progress: Progress) -> Result<(), String> {
+        self.update_book(id, |library, comic| library.save_progress(comic, progress))
     }
 
     pub fn save_mode(&self, id: u64, mode: ReadingMode) -> Result<(), String> {
@@ -351,12 +388,12 @@ impl AppState {
     }
 }
 
-/// Página por la que se abre un cómic. Uno ya terminado empieza de nuevo.
-fn start_of(comic: &Comic) -> usize {
+/// Por dónde se abre un cómic: página y altura. Uno ya terminado empieza de nuevo.
+fn start_of(comic: &Comic) -> (usize, f64) {
     if comic.finished && comic.page + 1 >= comic.page_count {
-        0
+        (0, 0.0)
     } else {
-        comic.page
+        (comic.page, comic.page_offset)
     }
 }
 
@@ -434,7 +471,7 @@ mod tests {
 
     #[test]
     fn a_lost_comic_is_found_and_another_one_needs_confirmation() {
-        use crate::test_support::{cbz, state};
+        use crate::test_support::{at, cbz, state};
         let dir = tempfile::TempDir::new().unwrap();
         let state = state(&dir);
         let [old, new, other] = ["a.cbz", "b.cbz", "c.cbz"].map(|name| dir.path().join(name));
@@ -442,7 +479,7 @@ mod tests {
         let book = state.open_book(&old).unwrap();
         assert!(book.added);
         let id = book.comic_id.clone().unwrap();
-        state.save_progress(book.id, 1).unwrap();
+        state.save_progress(book.id, at(1)).unwrap();
         assert!(!state.open_book(&old).unwrap().added);
         assert!(state.missing(&[id]).unwrap().is_empty());
 
@@ -460,6 +497,24 @@ mod tests {
         let comic = state.comic(id).unwrap();
         assert_eq!((comic.path, comic.page, comic.page_count), (other, 1, 3));
         assert!(state.use_located(id).is_err());
+    }
+
+    #[test]
+    fn recognizes_a_webtoon_by_its_pages() {
+        use crate::test_support::{cbz_of, sized_page, state};
+        let dir = tempfile::TempDir::new().unwrap();
+        let state = state(&dir);
+        let strip = |name: &str, pages: &[(u32, u32)]| {
+            let path = dir.path().join(name);
+            let pages: Vec<_> = pages.iter().map(|size| sized_page(*size)).collect();
+            fs::write(&path, cbz_of(&pages)).unwrap();
+            state.open_book(&path).unwrap().looks_like_strip()
+        };
+        let (page, tall) = ((800, 1200), (800, 9000));
+        assert!(strip("a.cbz", &[tall, tall]));
+        assert!(strip("b.cbz", &[page, tall, tall, tall]), "con portada");
+        assert!(!strip("c.cbz", &[page, page, tall, page]));
+        assert!(!strip("d.cbz", &[page]));
     }
 
     #[test]

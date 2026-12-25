@@ -2,7 +2,8 @@
 import { imageArea, pagesOf, type Face, type Opening } from "./pages";
 import { flame, type BookLook } from "./look";
 import { BLANK, BookRenderer, type Print } from "./renderer";
-import { MAX_PAGES, PageTextures, type LoadPage, type Wanted } from "./textures";
+import type { LoadPage } from "../../pageImages";
+import { MAX_PAGES, PageTextures, type Wanted } from "./textures";
 import { PageTurn } from "./turn";
 
 /** Lo que la interfaz quiere ver. */

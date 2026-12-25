@@ -9,6 +9,7 @@ mod error;
 mod folder_source;
 mod image;
 mod pdf_source;
+mod pdf_text;
 mod pdf_worker;
 mod rar_source;
 mod read;
@@ -44,10 +45,25 @@ pub trait ComicSource: Send {
     /// Basta para conocer su tamaño sin descomprimirla entera.
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError>;
 
+    /// Palabras de una página, si el formato guarda su texto. Vacío si solo hay imágenes.
+    fn read_text(&mut self, _index: usize) -> Result<Vec<PageWord>, ComicError> {
+        Ok(Vec::new())
+    }
+
     /// Datos que el propio cómic trae en `ComicInfo.xml`, si los tiene.
     fn info(&mut self) -> Option<ComicInfo> {
         None
     }
+}
+
+/// Palabra escrita en una página. Las medidas son partes de la página, de 0 a 1.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageWord {
+    pub text: String,
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
 }
 
 /// Un fallo interno de una biblioteca solo afecta a lo pedido, no cierra Kioku.

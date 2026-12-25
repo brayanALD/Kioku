@@ -19,7 +19,7 @@ use std::{
 use comic_core::io_reason;
 
 use crate::{
-    ComicError, ComicSource, PageImage,
+    ComicError, ComicSource, PageImage, PageWord,
     pdf_source::{MapFile, PdfSource},
     read::MAX_PAGE_BYTES,
 };
@@ -31,8 +31,9 @@ pub const PDF_WORKER_ARGUMENT: &str = "--leer-pdf";
 const OPEN_TIMEOUT: Duration = Duration::from_secs(120);
 const PAGE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Valor de `limit` para pedir una página entera.
+/// Valores de `limit` para pedir una página entera o su texto.
 const WHOLE_PAGE: u64 = u64::MAX;
+const TEXT: u64 = u64::MAX - 1;
 
 type Reply = Result<PageImage, ComicError>;
 
@@ -52,13 +53,16 @@ where
     write_ok(&mut output, 0, &(source.page_count() as u64).to_le_bytes())?;
 
     while let Some((index, limit)) = read_request(&mut input)? {
-        let reply = if limit == WHOLE_PAGE {
-            source.read_page(index)
-        } else {
-            source.read_page_start(index, limit).map(|bytes| PageImage {
-                mime: MIMES[0],
-                bytes,
-            })
+        let plain = |bytes| PageImage {
+            mime: MIMES[0],
+            bytes,
+        };
+        let reply = match limit {
+            WHOLE_PAGE => source.read_page(index),
+            TEXT => source
+                .read_text(index)
+                .map(|words| plain(encode_words(&words))),
+            limit => source.read_page_start(index, limit).map(plain),
         };
         match reply {
             Ok(page) => {
@@ -129,6 +133,10 @@ impl ComicSource for IsolatedPdf {
 
     fn read_page_start(&mut self, index: usize, limit: u64) -> Result<Vec<u8>, ComicError> {
         Ok(self.ask(index, limit.min(MAX_PAGE_BYTES))?.bytes)
+    }
+
+    fn read_text(&mut self, index: usize) -> Result<Vec<PageWord>, ComicError> {
+        Ok(decode_words(&self.ask(index, TEXT)?.bytes))
     }
 }
 
@@ -221,6 +229,38 @@ fn read_request(input: &mut impl Read) -> io::Result<Option<(usize, u64)>> {
     }
 }
 
+// Texto: una palabra por línea, con sus cuatro medidas delante.
+
+fn encode_words(words: &[PageWord]) -> Vec<u8> {
+    let mut lines = String::new();
+    for word in words {
+        let text = word.text.replace(['\n', '\r'], "");
+        lines += &format!(
+            "{} {} {} {} {text}\n",
+            word.left, word.top, word.right, word.bottom
+        );
+    }
+    lines.into_bytes()
+}
+
+fn decode_words(bytes: &[u8]) -> Vec<PageWord> {
+    let read = |line: &str| {
+        let mut parts = line.splitn(5, ' ');
+        let mut number = || parts.next()?.parse().ok();
+        Some(PageWord {
+            left: number()?,
+            top: number()?,
+            right: number()?,
+            bottom: number()?,
+            text: parts.next()?.to_owned(),
+        })
+    };
+    String::from_utf8_lossy(bytes)
+        .lines()
+        .filter_map(read)
+        .collect()
+}
+
 // Respuesta: código (0 si todo fue bien), tipo de imagen, longitud y contenido.
 
 fn write_ok(output: &mut impl Write, mime: u8, bytes: &[u8]) -> io::Result<()> {
@@ -295,6 +335,20 @@ fn error_of(code: u8, detail: &[u8]) -> ComicError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_survive_the_trip() {
+        let word = |text: &str| PageWord {
+            text: text.into(),
+            left: 0.125,
+            top: 0.5,
+            right: 0.25,
+            bottom: 0.75,
+        };
+        let words = [word("¿Ámbar?"), word("a b")];
+        assert_eq!(decode_words(&encode_words(&words)), words);
+        assert!(decode_words(b"basura\n1 2 3\n").is_empty());
+    }
 
     #[test]
     fn replies_survive_the_trip() {

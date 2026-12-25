@@ -4,12 +4,14 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use crate::{Library, LibraryError};
 
-/// Cómo se ven las páginas: de una en una, por parejas o como un libro abierto.
+/// Cómo se ven las páginas: de una en una, por parejas, como un libro abierto o seguidas en
+/// una tira vertical.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageView {
     Single,
     Double,
     Book,
+    Strip,
 }
 
 impl PageView {
@@ -18,12 +20,13 @@ impl PageView {
             Self::Single => "single",
             Self::Double => "double",
             Self::Book => "book",
+            Self::Strip => "strip",
         }
     }
 
     /// Un nombre desconocido equivale a no haber elegido nada.
     fn from_name(name: &str) -> Option<Self> {
-        [Self::Single, Self::Double, Self::Book]
+        [Self::Single, Self::Double, Self::Book, Self::Strip]
             .into_iter()
             .find(|view| view.name() == name)
     }
@@ -39,6 +42,8 @@ pub struct ReadingMode {
     pub view: Option<PageView>,
     /// Por parejas, la primera va sola, como la portada de un tomo impreso.
     pub first_alone: bool,
+    /// Los márgenes vacíos no se dibujan. El archivo no cambia.
+    pub trim: bool,
 }
 
 impl Default for ReadingMode {
@@ -47,6 +52,7 @@ impl Default for ReadingMode {
             right_to_left: None,
             view: None,
             first_alone: true,
+            trim: false,
         }
     }
 }
@@ -60,7 +66,7 @@ impl Library {
         let mode = self
             .connection
             .query_row(
-                "SELECT right_to_left, page_view, first_alone, detected_rtl
+                "SELECT right_to_left, page_view, first_alone, detected_rtl, trim_margins
                  FROM comics WHERE id = ?1",
                 [id],
                 read_mode,
@@ -73,12 +79,14 @@ impl Library {
     pub fn set_reading_mode(&self, ids: &[i64], mode: ReadingMode) -> Result<(), LibraryError> {
         self.for_each(
             ids,
-            "UPDATE comics SET right_to_left = ?2, page_view = ?3, first_alone = ?4
+            "UPDATE comics SET right_to_left = ?2, page_view = ?3, first_alone = ?4,
+                 trim_margins = ?5
              WHERE id = ?1",
             &[
                 &mode.right_to_left,
                 &mode.view.map(PageView::name),
                 &mode.first_alone,
+                &mode.trim,
             ],
         )
     }
@@ -140,6 +148,7 @@ fn read_mode(row: &Row) -> rusqlite::Result<ReadingMode> {
         right_to_left: Some(right_to_left),
         view: view.as_deref().and_then(PageView::from_name),
         first_alone: row.get(2)?,
+        trim: row.get(4)?,
     })
 }
 
@@ -148,6 +157,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::testing::at;
     use tempfile::TempDir;
 
     #[test]
@@ -162,7 +172,7 @@ mod tests {
         );
         let mode = |id| library.reading_mode(id).unwrap();
         library.set_detected_manga(manga, true).unwrap();
-        library.save_progress(manga, 1).unwrap();
+        library.save_progress(manga, at(1)).unwrap();
         assert_eq!(mode(manga).right_to_left, Some(true));
         assert_eq!(mode(pdf), ReadingMode::default());
         assert_eq!(mode(cbt), ReadingMode::default());
@@ -172,9 +182,10 @@ mod tests {
             right_to_left: Some(true),
             view: Some(PageView::Book),
             first_alone: false,
+            trim: true,
         };
         library.set_reading_mode(&[pdf], chosen).unwrap();
-        library.save_progress(pdf, 1).unwrap();
+        library.save_progress(pdf, at(1)).unwrap();
         assert_eq!(mode(pdf), chosen);
         assert_eq!(mode(cbt), ReadingMode::default());
     }
@@ -189,6 +200,7 @@ mod tests {
             right_to_left: Some(false),
             view: Some(PageView::Book),
             first_alone: false,
+            trim: true,
         };
         library.set_reading_mode(&[book], mode).unwrap();
         library.set_direction(&[fresh, book], true).unwrap();

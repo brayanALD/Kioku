@@ -1,18 +1,29 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { pageUrl, type PageSize } from "../engine";
+import type { PageSize } from "../engine";
 import type { Fit, TurnEffect } from "../preferences";
 import { animationPace } from "../settings/store";
 import { PageCanvas, type Box } from "../PageCanvas";
+import type { Area } from "../pageShape";
+import type { LoadPage } from "../pageImages";
 import { pressHandlers, useDragScroll, useWheel, type OnPress, type OnTurn, type OnZoom } from "./gestures";
+import { Marks } from "./Marks";
+import type { Mark } from "./text";
 
 const TURN_MS = { slide: 160, fade: 260 };
 const TURN_PX = 36;
 /** Tamaño supuesto de una página que no se pudo leer. */
 const UNKNOWN_SIZE: PageSize = [1000, 1500];
 
+/** Página cargada: su tamaño y la parte del archivo que se ve. */
+interface Loaded {
+  size: PageSize;
+  drawn: Area;
+}
+
 interface Props {
   ref: RefObject<HTMLDivElement | null>;
-  openedId: number;
+  /** Debe ser siempre la misma función para un mismo cómic. */
+  load: LoadPage;
   /** Páginas visibles, en orden de lectura. */
   spread: number[];
   /** Vistas vecinas, que conviene tener listas. */
@@ -24,6 +35,8 @@ interface Props {
   effect: TurnEffect;
   /** Al retroceder leyendo, la página anterior se muestra desde su final. */
   enterAtEnd: RefObject<boolean>;
+  /** Texto encontrado que hay que resaltar. */
+  marks: readonly Mark[];
   onTurn: OnTurn;
   onPress: OnPress;
   onZoom: OnZoom;
@@ -31,11 +44,11 @@ interface Props {
 
 /** Zona de lectura: coloca las páginas y permite desplazarse por ellas. */
 export function Stage(props: Props) {
-  const { ref, openedId, spread, neighbors, rightToLeft, fit, zoom, effect, enterAtEnd, onTurn, onPress, onZoom } = props;
+  const { ref, load, spread, neighbors, rightToLeft, fit, zoom, effect, enterAtEnd, marks, onTurn, onPress, onZoom } = props;
   const view = useSize(ref);
-  // Tamaño original de cada página ya cargada, o "error" si no se pudo mostrar.
-  const [loaded, setLoaded] = useState<Record<number, PageSize | "error">>({});
-  const mark = (page: number, result: PageSize | "error") =>
+  // Lo que se ve de cada página ya cargada, o "error" si no se pudo mostrar.
+  const [loaded, setLoaded] = useState<Record<number, Loaded | "error">>({});
+  const mark = (page: number, result: Loaded | "error") =>
     setLoaded((current) => ({ ...current, [page]: result }));
 
   const [painted, setPainted] = useState<ReadonlySet<number>>(new Set());
@@ -107,28 +120,34 @@ export function Stage(props: Props) {
         {mounted.map((page) => {
           const visible = ready && spread.includes(page);
           const box = boxes.get(page);
-          return loaded[page] === "error" ? (
-            <p
-              key={page}
-              className={visible ? "page page-error" : "page waiting"}
-              style={visible ? box : undefined}
-              role={visible ? "alert" : undefined}
-            >
-              No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
-            </p>
-          ) : (
-            <PageCanvas
-              key={page}
+          const result = loaded[page];
+          if (result === "error") {
+            return (
+              <p
+                key={page}
+                className={visible ? "page page-error" : "page waiting"}
+                style={visible ? box : undefined}
+                role={visible ? "alert" : undefined}
+              >
+                No se pudo mostrar la página {page + 1}. Puede estar dañada; las demás siguen disponibles.
+              </p>
+            );
+          }
+          return (
+            <div key={page} className={visible ? "leaf" : "leaf waiting"}>
+              <PageCanvas
               page={page}
-              src={pageUrl(openedId, page)}
+              load={load}
               label={`Página ${page + 1}`}
               box={box}
               visible={visible}
-              onSize={(size) => mark(page, size)}
+              onSize={(size, drawn) => mark(page, { size, drawn })}
               onPainted={() => markPainted(page, true)}
               onUnmount={() => markPainted(page, false)}
               onError={() => mark(page, "error")}
-            />
+              />
+              {visible && result && <Marks marks={marks} page={page} drawn={result.drawn} />}
+            </div>
           );
         })}
       </div>
@@ -137,8 +156,8 @@ export function Stage(props: Props) {
   );
 }
 
-function sizeOf(result: PageSize | "error" | undefined): PageSize {
-  return result && result !== "error" ? result : UNKNOWN_SIZE;
+function sizeOf(result: Loaded | "error" | undefined): PageSize {
+  return result && result !== "error" ? result.size : UNKNOWN_SIZE;
 }
 
 /** Medidas en pantalla de cada página. Las parejas comparten la misma altura. */
@@ -162,7 +181,8 @@ function layout(sizes: PageSize[], view: PageSize, fit: Fit, zoom: number) {
   }));
 }
 
-function useSize(ref: RefObject<HTMLElement | null>): PageSize | null {
+/** Tamaño visible de un elemento, o `null` hasta medirlo. */
+export function useSize(ref: RefObject<HTMLElement | null>): PageSize | null {
   const [size, setSize] = useState<PageSize | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;

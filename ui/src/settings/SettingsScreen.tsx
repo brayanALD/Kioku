@@ -8,7 +8,7 @@ import { SORTS } from "../library/collection";
 import { SORT_OPTIONS, VIEW_OPTIONS, VIEWS } from "../library/views";
 import { isTyping, useSteps } from "../navigation/inputs";
 import { COVER_SIZE, FITS, useCoverSize, useFit, usePageTransition, usePreference } from "../preferences";
-import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/Panel";
+import { FIT_NAMES, TRANSITION_OPTIONS, VIEW_NAMES } from "../reader/names";
 import { ShortcutList } from "../reader/ShortcutList";
 import { useShortcuts } from "../reader/shortcuts";
 import { Appearance } from "./Appearance";

@@ -27,9 +27,9 @@ impl Library {
     /// recientes si nunca se abrieron.
     pub fn set_read(&self, ids: &[i64], read: bool) -> Result<(), LibraryError> {
         let change = if read {
-            "page = page_count - 1, read_order = COALESCE(read_order, 0), finished = 1"
+            "page = page_count - 1, page_offset = 1, read_order = COALESCE(read_order, 0), finished = 1"
         } else {
-            "page = 0, read_order = NULL, read_at = NULL, finished = 0"
+            "page = 0, page_offset = 0, read_order = NULL, read_at = NULL, finished = 0"
         };
         self.for_each(
             ids,
@@ -139,6 +139,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::testing::at;
     use tempfile::TempDir;
 
     fn library(dir: &TempDir) -> (Library, [i64; 2]) {
@@ -202,7 +203,7 @@ mod tests {
         library.set_favorite(&[a], true).unwrap();
         assert!(read(a).favorite && !read(b).favorite);
 
-        library.save_progress(a, 3).unwrap();
+        library.save_progress(a, at(3)).unwrap();
         library.set_read(&[a, b], true).unwrap();
         assert_eq!((read(a).page, read(a).read_order), (9, Some(1)));
         assert_eq!((read(b).page, read(b).read_order), (9, Some(0)));

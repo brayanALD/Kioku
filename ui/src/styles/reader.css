@@ -29,7 +29,7 @@
 }
 
 /* De noche se atenúa la página, no los controles. */
-.dimmed :is(.spread, .book-canvas) {
+.dimmed :is(.spread, .strip, .book-canvas) {
   filter: brightness(var(--page-light));
 }
 
@@ -113,8 +113,14 @@
   padding-inline: 0.625rem;
 }
 
+/* Hoja: la página y lo que se resalta en ella. */
+.leaf {
+  position: relative;
+  flex: none;
+}
+
 /* Páginas vecinas: se cargan, pero aún no se ven. */
-.page.waiting {
+.waiting {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -174,17 +180,201 @@
   gap: 0.75rem 1rem;
 }
 
-.bar-pages input[type="range"] {
+.scrubber {
+  position: relative;
   flex: 1 1 6rem;
+  display: flex;
   min-width: 4rem;
 }
 
-.bar-pages output {
-  min-width: 5rem;
+.scrubber input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Miniatura de la página que se señala. */
+.scrub-preview {
+  position: absolute;
+  top: calc(100% + 16px);
+  z-index: 6;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 8px;
+  border-radius: 14px;
+  background: #15151a;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.bars:not(.docked) .scrub-preview {
+  top: auto;
+  bottom: calc(100% + 20px);
+}
+
+.scrub-image {
+  position: relative;
+  width: 116px;
+  height: 168px;
+}
+
+.scrub-image :is(img, .small-image) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+
+.page-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.page-number {
+  min-width: 4.75rem;
+  min-height: 34px;
+  padding: 0 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-align: center;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-number:hover {
+  border-color: var(--line);
+  background: var(--raised);
+}
+
+.page-jump {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.125rem;
+  translate: -50% -50%;
+}
+
+.page-jump label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.page-jump .field {
+  width: 5.5rem;
+  text-align: center;
+}
+
+/* Tira vertical. */
+.strip {
+  position: relative;
+  flex: none;
+}
+
+.strip-page {
+  position: absolute;
+  left: 0;
+  overflow: hidden;
+  background: #17171b;
+}
+
+.strip-slice {
+  position: absolute;
+  left: 0;
+  display: block;
+  width: 100%;
+}
+
+.strip-page .page-error {
+  height: 100%;
+  margin: 0;
+}
+
+/* Texto encontrado. */
+.found {
+  position: absolute;
+  border-radius: 3px;
+  background: rgb(255 208 64 / 42%);
+  box-shadow: 0 0 0 2px rgb(255 208 64 / 42%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.found.current {
+  background: rgb(255 140 30 / 55%);
+  box-shadow: 0 0 0 3px rgb(255 120 20 / 85%);
+}
+
+.panel > .search {
+  flex: none;
+  max-width: none;
+}
+
+.text-found {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.text-found span {
+  flex: 1;
+}
+
+.hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hits button {
+  display: grid;
+  gap: 0.125rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hits button:hover {
+  background: var(--raised);
+}
+
+.hits [aria-current] {
+  border-color: var(--accent);
+  background: var(--sunken);
+}
+
+.hits small {
+  color: var(--ink-soft);
+}
+
+.hits mark {
+  border-radius: 3px;
+  background: #ffd040;
+  color: #1a191d;
 }
 
 .bar-switch {
@@ -287,8 +477,22 @@
 }
 
 @container bars (max-width: 66rem) {
-  .bar-pages > .segmented {
+  /* Las flechas del teclado y los lados de la página hacen lo mismo. */
+  .page-steps > .button {
     display: none;
+  }
+
+  .bar-view > .button {
+    width: 38px;
+    padding: 0;
+  }
+
+  .bar-view > .button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -312,7 +516,7 @@
 }
 
 @container bars (max-width: 50rem) {
-  .bar-pages .zoom {
+  .bar-pages :is(.zoom, .bar-fit) {
     display: none;
   }
 
@@ -372,13 +576,13 @@
 
 /* Con el panel abierto y poco sitio, sus opciones ya están en él. */
 @media (max-width: 90rem) {
-  .with-panel .bars:not(.docked) .bar-pages > :is(.segmented, .bar-switch) {
+  .with-panel .bars:not(.docked) .bar-pages > :is(.bar-view, .bar-switch) {
     display: none;
   }
 }
 
 @media (max-width: 66rem) {
-  .bars:not(.docked) .bar-pages > :is(.segmented, .bar-switch) {
+  .bars:not(.docked) .bar-pages > .bar-switch {
     display: none;
   }
 }

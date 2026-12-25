@@ -1,20 +1,33 @@
 // Descarga y reducción de páginas, compartidas por la vista plana y el libro.
-import type { Order, Reply } from "./pageWorker";
+import type { Area } from "./pageShape";
+import type { Order, Pixels, Reply } from "./pageWorker";
 
 const MAX_DECODING = 2;
 
 /** Página descargada. Su imagen original está en otro hilo hasta llamar a `release`. */
 export interface PageImage {
+  /** Tamaño de lo que se ve, ya sin los márgenes recortados. */
   size: [width: number, height: number];
-  /** Copia a un tamaño exacto. Tras `release` también funciona, pero tarda más. */
-  resize: (width: number, height: number, urgent: boolean) => Promise<ImageBitmap>;
+  /** Parte del archivo que se ve, de 0 a 1. */
+  drawn: Area;
+  /**
+   * Copia a un tamaño exacto. Tras `release` también funciona, pero tarda más. `rows` pide
+   * solo una franja: las filas de la imagen que van de una a otra.
+   */
+  resize: (width: number, height: number, urgent: boolean, rows?: readonly [from: number, to: number]) => Promise<ImageBitmap>;
+  /** Viñetas en orden de lectura, en partes de lo que se ve. */
+  panels: (rightToLeft: boolean) => Promise<Area[]>;
   release: () => void;
 }
 
-export async function loadPage(src: string, urgent: boolean, signal: AbortSignal): Promise<PageImage> {
+/** Carga una página por su número. La usan todas las vistas del lector. */
+export type LoadPage = (page: number, urgent: boolean, signal: AbortSignal) => Promise<PageImage>;
+
+/** Descarga una página. Con `trim`, sus márgenes vacíos no cuentan. */
+export async function loadPage(src: string, urgent: boolean, signal: AbortSignal, trim = false): Promise<PageImage> {
   const response = await fetch(src, { signal });
   if (!response.ok) throw new Error(`Página no disponible (${response.status})`);
-  return openPage(await response.blob(), urgent);
+  return openPage(await response.blob(), urgent, trim);
 }
 
 let lastId = 0;
@@ -23,7 +36,7 @@ let held = 0;
 let opened = 0;
 
 /** Prepara una imagen que ya se tiene. */
-export async function openPage(file: Blob, urgent: boolean): Promise<PageImage> {
+export async function openPage(file: Blob, urgent: boolean, trim = false): Promise<PageImage> {
   const id = ++lastId;
   held += 1;
   opened += 1;
@@ -35,16 +48,29 @@ export async function openPage(file: Blob, urgent: boolean): Promise<PageImage> 
     tell({ kind: "release", id });
     renewWorker();
   };
-  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file })).catch((reason) => {
+  const reply = await inTurn(urgent, () => ask({ kind: "open", id, file, trim })).catch((reason) => {
     release();
     throw reason;
   });
   if (!("size" in reply)) throw new Error("La imagen no se pudo leer");
+  const [fullWidth, fullHeight] = reply.size;
+  const { drawn } = reply;
+  const [x, y] = [Math.round(drawn.x * fullWidth), Math.round(drawn.y * fullHeight)];
+  const size: PageImage["size"] = [
+    Math.max(1, Math.round(drawn.width * fullWidth)),
+    Math.max(1, Math.round(drawn.height * fullHeight)),
+  ];
   return {
-    size: reply.size,
-    async resize(width, height, soon) {
+    size,
+    drawn,
+    async panels(rightToLeft) {
+      const found = await inTurn(true, () => ask({ kind: "panels", id, file, area: [x, y, ...size], keep: !released, rightToLeft }));
+      return "panels" in found ? found.panels : [];
+    },
+    async resize(width, height, soon, [from, to] = [0, size[1]]) {
+      const area: Pixels = [x, y + from, size[0], to - from];
       const resized = await inTurn(soon, () =>
-        ask({ kind: "resize", id, file, width, height, quality: "high" }),
+        ask({ kind: "resize", id, file, area, keep: !released, width, height, quality: "high" }),
       );
       if (!("bitmap" in resized)) throw new Error("La imagen no se pudo reducir");
       return resized.bitmap;
@@ -53,15 +79,17 @@ export async function openPage(file: Blob, urgent: boolean): Promise<PageImage> 
   };
 }
 
-/** Páginas tras las que se cambia el hilo por uno nuevo. */
+/** Páginas tras las que se cambia el hilo por uno nuevo, si ninguna está en uso. */
 const RENEW_AFTER = 24;
+/** Al leer seguido siempre hay alguna en uso: se cambia igual, y se volverá a leer. */
+const RENEW_ANYWAY = 60;
 
 /**
  * El navegador apenas limpia la memoria de un hilo tan pequeño, y cada archivo leído
  * seguiría ocupando la suya. Al terminar el hilo se libera todo de una vez.
  */
 function renewWorker() {
-  if (opened < RENEW_AFTER || held > 0 || waiting.size > 0) return;
+  if (opened < (held > 0 ? RENEW_ANYWAY : RENEW_AFTER) || waiting.size > 0) return;
   worker?.terminate();
   worker = null;
   opened = 0;

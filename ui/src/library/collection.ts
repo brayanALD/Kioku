@@ -21,7 +21,7 @@ export const isFinished = (comic: Comic) => comic.finished;
 
 /** Se está leyendo ahora, por primera vez o de nuevo. */
 export const isUnderway = (comic: Comic) =>
-  wasOpened(comic) && comic.page < comic.pageCount - 1 && (!comic.finished || comic.page > 0);
+  wasOpened(comic) && (!comic.finished || (comic.page > 0 && comic.page < comic.pageCount - 1));
 
 export function readingStatus(comic: Comic): string {
   if (comic.readOrder === null) return `Sin leer · ${comic.pageCount} págs.`;

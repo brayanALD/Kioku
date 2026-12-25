@@ -1,12 +1,7 @@
 // Páginas guardadas en la tarjeta gráfica. Solo están las pedidas: nunca más de ocho.
 import type { PageSize } from "../../engine";
-import type { PageImage } from "../../pageImages";
+import type { LoadPage, PageImage } from "../../pageImages";
 
-export type LoadPage = (
-  page: number,
-  urgent: boolean,
-  signal: AbortSignal,
-) => Promise<PageImage>;
 
 export const MAX_PAGES = 8;
 /** Una textura mayor no aporta detalle y puede no caber en equipos modestos. */

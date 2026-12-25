@@ -7,13 +7,15 @@ describe("modo inicial", () => {
   const preferred = { view: "book", rightToLeft: true } as const;
 
   test("lo elegido para un cómic manda sobre lo preferido", () => {
-    const own = { rightToLeft: false, view: "double", firstAlone: false } as const;
+    const own = { rightToLeft: false, view: "double", firstAlone: false, trim: true } as const;
     expect(startMode(own, preferred)).toEqual(own);
+    expect(startMode(own, preferred, true)).toEqual(own);
   });
 
   test("un cómic nuevo usa lo preferido, y un manga sigue siendo manga", () => {
-    const fresh = { rightToLeft: null, view: null, firstAlone: true };
-    expect(startMode(fresh, preferred)).toEqual({ rightToLeft: true, view: "book", firstAlone: true });
+    const fresh = { rightToLeft: null, view: null, firstAlone: true, trim: false };
+    expect(startMode(fresh, preferred)).toEqual({ ...fresh, rightToLeft: true, view: "book" });
+    expect(startMode(fresh, preferred, true).view).toBe("strip");
     const manga = { ...fresh, rightToLeft: true };
     expect(startMode(manga, { view: "single", rightToLeft: false })).toEqual({ ...manga, view: "single" });
     // Decidir solo el sentido, como al cambiar varios a la vez, también manda.

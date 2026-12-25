@@ -21,7 +21,9 @@ export type Controls = (typeof CONTROLS)[number];
 /** Segundos de quietud antes de ocultar los controles. */
 export const HIDE_AFTER = [1, 8] as const;
 
-const PAGE_VIEWS: readonly PageView[] = ["single", "double", "book"];
+export const STRIP_GAP = [0, 120] as const;
+
+const PAGE_VIEWS: readonly PageView[] = ["single", "double", "book", "strip"];
 
 export interface ReaderSettings {
   /** Vista de los cómics para los que no se ha elegido ninguna. */
@@ -36,6 +38,8 @@ export interface ReaderSettings {
   screen: string | null;
   controls: Controls;
   hideAfter: number;
+  /** Separación entre páginas en la vista vertical, en píxeles. */
+  stripGap: number;
   /** Un archivo abierto desde Windows se queda en la biblioteca. */
   keepOpened: boolean;
 }
@@ -88,7 +92,7 @@ export function defaultSettings(): Settings {
     meshMotion: false,
     mesh: { dark: parseMesh(null, "dark"), light: parseMesh(null, "light") },
     savedMeshes: [],
-    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5, keepOpened: true },
+    reader: { view: "single", rightToLeft: false, dim: 0, fullscreen: false, screen: null, controls: "docked", hideAfter: 2.5, stripGap: 0, keepOpened: true },
     book: defaultLook(),
   };
 }
@@ -150,6 +154,7 @@ function parseReader(saved: unknown, initial: ReaderSettings): ReaderSettings {
     screen: typeof data.screen === "string" ? data.screen : initial.screen,
     controls: oneOf(CONTROLS, data.controls, initial.controls),
     hideAfter: number(data.hideAfter, HIDE_AFTER, initial.hideAfter),
+    stripGap: number(data.stripGap, STRIP_GAP, initial.stripGap),
     keepOpened: boolean(data.keepOpened, initial.keepOpened),
   };
 }

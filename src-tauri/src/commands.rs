@@ -11,7 +11,7 @@ use std::{
 
 use comic_core::{ComicFormat, Details};
 use comic_library::{
-    Collection, Comic, DetailsChange, Library, LibraryError, PageView, ReadingMode,
+    Collection, Comic, DetailsChange, Library, LibraryError, PageView, Progress, ReadingMode,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, ipc::Channel};
@@ -36,6 +36,11 @@ pub struct OpenedComic {
     title: String,
     page_count: usize,
     start_page: usize,
+    start_offset: f64,
+    /// Parece un webtoon: sin otra elección, se abre en vertical.
+    strip: bool,
+    /// Su formato puede guardar el texto de las páginas.
+    searchable: bool,
     mode: Mode,
     bookmarks: Vec<usize>,
 }
@@ -49,6 +54,8 @@ pub struct Mode {
     /// `null` si aún no se ha elegido.
     view: Option<View>,
     first_alone: bool,
+    /// Los márgenes vacíos no se dibujan.
+    trim: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -57,6 +64,7 @@ enum View {
     Single,
     Double,
     Book,
+    Strip,
 }
 
 impl From<ReadingMode> for Mode {
@@ -67,8 +75,10 @@ impl From<ReadingMode> for Mode {
                 PageView::Single => View::Single,
                 PageView::Double => View::Double,
                 PageView::Book => View::Book,
+                PageView::Strip => View::Strip,
             }),
             first_alone: mode.first_alone,
+            trim: mode.trim,
         }
     }
 }
@@ -81,8 +91,10 @@ impl From<Mode> for ReadingMode {
                 View::Single => PageView::Single,
                 View::Double => PageView::Double,
                 View::Book => PageView::Book,
+                View::Strip => PageView::Strip,
             }),
             first_alone: mode.first_alone,
+            trim: mode.trim,
         }
     }
 }
@@ -423,8 +435,46 @@ pub fn cancel_import(state: State<'_, AppState>) {
 }
 
 #[tauri::command(async)]
-pub fn save_progress(state: State<'_, AppState>, id: u64, page: usize) -> Result<(), String> {
-    state.save_progress(id, page)
+pub fn save_progress(
+    state: State<'_, AppState>,
+    id: u64,
+    page: usize,
+    offset: f64,
+    ended: bool,
+) -> Result<(), String> {
+    state.save_progress(
+        id,
+        Progress {
+            page,
+            offset,
+            ended,
+        },
+    )
+}
+
+/// Palabra de una página y su sitio en ella, en partes de 0 a 1.
+#[derive(Serialize)]
+pub struct Word(String, f32, f32, f32, f32);
+
+/// Texto de una página del cómic abierto. Vacío si solo tiene imágenes.
+#[tauri::command(async)]
+pub fn page_words(state: State<'_, AppState>, id: u64, page: usize) -> Result<Vec<Word>, String> {
+    let Some(book) = state.book(id) else {
+        return Ok(Vec::new());
+    };
+    let words = book.words(page).map_err(|error| error.to_string())?;
+    Ok(words
+        .iter()
+        .map(|word| {
+            Word(
+                word.text.clone(),
+                word.left,
+                word.top,
+                word.right,
+                word.bottom,
+            )
+        })
+        .collect())
 }
 
 #[tauri::command(async)]
@@ -477,6 +527,10 @@ fn open(state: &AppState, path: &Path) -> Result<OpenedComic, String> {
         title: book.title.clone(),
         page_count: book.page_count,
         start_page: book.start_page,
+        start_offset: book.start_offset,
+        // Solo hace falta saberlo si nadie ha elegido cómo verlo.
+        strip: mode.view.is_none() && book.looks_like_strip(),
+        searchable: ComicFormat::from_path(path) == Some(ComicFormat::Pdf),
         mode: mode.into(),
         bookmarks,
     })

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { PageCanvas, type Box } from "./PageCanvas";
+import { loadPage, type LoadPage } from "./pageImages";
 
 /** Las portadas y miniaturas normales nunca superan este ancho; las grandes, este otro. */
 const REDUCED_WIDTH = 400;
@@ -20,10 +21,12 @@ interface Props {
  */
 export function SmallImage({ src, maxWidth = REDUCED_WIDTH, onSize, onError }: Props) {
   const [box, setBox] = useState<Box | null>(null);
+  const load = useCallback<LoadPage>((_, urgent, signal) => loadPage(src, urgent, signal), [src]);
   if (box) {
     return (
       <PageCanvas
-        src={src}
+        page={0}
+        load={load}
         label=""
         className="small-image"
         box={box}
